@@ -42,6 +42,12 @@ test('Chráněný test vyžaduje heslo také pro soubory, odmítá cizí původ 
       req.end(form);
     });
   const entry = await call('/');
+  assert.equal(entry.headers['referrer-policy'], 'same-origin');
+  const loginPage = await call('/login');
+  assert.equal(loginPage.code, 303);
+  assert.equal(loginPage.headers.location, '/');
+  assert.equal(loginPage.headers['set-cookie'], undefined);
+  assert.equal((await call('/login', 'password=invalid', '', 'null')).code, 403);
   assert.match(entry.text, /Přístupové heslo/);
   assert.doesNotMatch(entry.text, /orderList/);
   assert.equal((await call('/healthz')).code, 200);

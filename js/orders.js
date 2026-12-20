@@ -4,12 +4,13 @@
   const host = document.getElementById('ordersRoot');
   const root = host.attachShadow({ mode: 'open' });
   const demo = document.documentElement.hasAttribute('data-example');
+  const evidenceEnabled = document.documentElement.hasAttribute('data-evidence') && !demo;
   const embedded = document.getElementById('orderTheme');
   root.innerHTML = `${embedded ? '<style>' + embedded.textContent + '</style>' : '<link rel="stylesheet" href="./jobs.css">'}
 <header class="top"><div class="topinner">
 <div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M2 10 16 3 30 10 16 17Z" fill="currentColor"/><path d="m2 16 14 7 14-7M2 22l14 7 14-7"/></svg><b>PUR</b><span>Realizace zakázky</span></div>
 <div class="topend"><button class="button ghost" type="button" data-act="quote">Kalkulačka</button><button class="button ghost" type="button" data-act="list" id="listBtn">Zakázky</button></div></div></header>
-<main id="stage"></main><footer class="bottom"><span id="local" role="status"></span><span>${demo ? 'Ukázka · Použijte smyšlené údaje a zkušební podpis.' : 'Místní verze · Data a soubory jsou jen v tomto prohlížeči.'}</span></footer>
+<main id="stage"></main><footer class="bottom"><span id="local" role="status"></span><span>${evidenceEnabled ? 'Zkušební provoz · Používejte smyšlené údaje.' : demo ? 'Ukázka · Použijte smyšlené údaje a zkušební podpis.' : 'Místní verze · Data a soubory jsou jen v tomto prohlížeči.'}</span></footer>
 <dialog id="sheet" aria-labelledby="modalHeading"><div id="modal"></div></dialog>`;
   const by = (id) => root.getElementById(id);
   const sheet = by('sheet');
@@ -21,7 +22,8 @@
     working = false,
     inkPad,
     currentPreview = '',
-    incoming;
+    incoming,
+    evidencePreview;
   let chain = Promise.resolve(),
     saveError = null;
   const e = (value) =>
@@ -133,6 +135,8 @@
         copy.version = target.version;
         target.version = await db.commit(copy);
         saveError = null;
+        if (rec === target && evidenceEnabled && by('evidenceState'))
+          by('evidenceState').textContent = evidenceState();
         status('Uloženo v prohlížeči');
       })
       .catch((err) => {
@@ -300,11 +304,166 @@
  <section class="card"><div class="cardhead filters">
  <input id="find" aria-label="Hledat zakázku" type="search" placeholder="Číslo, jméno nebo místo">
  <select id="filter" aria-label="Filtr zakázek"><option value="all">Všechny zakázky</option><option value="plan">Kalendář podle termínu</option>${options.map((v) => '<option>' + e(v) + '</option>').join('')}</select>
- </div><div class="pad stack" id="entries"></div></section>`;
+ </div><div class="pad stack" id="entries"></div></section>${
+   evidenceEnabled
+     ? card(
+         'Firemní evidence',
+         'box',
+         '<div id="evidenceEntries" class="stack"></div>',
+         btn('evidence-list', 'Načíst zakázky z evidence', 'link', 'list')
+       )
+     : ''
+ }`;
     by('find').oninput = jobRows;
     by('filter').onchange = jobRows;
     jobRows();
     window.scrollTo(0, 0);
+  }
+
+  const evidencePath = '/api/evidence';
+  async function evidenceRequest(path = '', options) {
+    let response;
+    try {
+      response = await fetch(evidencePath + path, {
+        ...options,
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+    } catch {
+      throw Error('Připojení k firemní evidenci se přerušilo. Zkuste akci znovu.');
+    }
+    if (response.status === 401) throw Error('Přihlášení vypršelo. Znovu se přihlaste a akci zopakujte.');
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw Error(error.message || 'Firemní evidence je dočasně nedostupná.');
+    }
+    return response;
+  }
+  const evidenceJson = async (path, options) => (await evidenceRequest(path, options)).json();
+  const evidenceRecordPath = (id) => '/' + encodeURIComponent(id);
+  const evidenceFilePath = (id, fileId) => evidenceRecordPath(id) + '/files/' + encodeURIComponent(fileId);
+
+  async function listEvidence() {
+    const panel = by('evidenceEntries');
+    status('Načítám firemní zakázky…');
+    const { items } = await evidenceJson('');
+    panel.innerHTML =
+      items
+        .map(
+          (item) => `<button type="button" class="picker entry" data-act="evidence-open-${e(item.id)}">
+ <span><b>${e(item.customer)}</b><small>${e(item.reference)}</small></span>
+ <span><b>${e(item.from ? visitText(item) : 'Bez termínu')}</b></span>
+ <span class="state">Verze ${e(item.version)}</span></button>`
+        )
+        .join('') || '<p class="empty">Firemní evidence zatím neobsahuje žádné zakázky.</p>';
+    status('Firemní evidence načtena');
+  }
+
+  async function saveEvidence() {
+    const stored = await db.get(rec.id);
+    if (!stored) throw Error('Zakázku se nepodařilo načíst z prohlížeče.');
+    const { evidence, ...record } = stored;
+    if (evidence?.localVersion === record.version) {
+      status('Tato verze už je ve firemní evidenci');
+      return;
+    }
+    const expectedVersion = evidence?.version || 0;
+    const encoded = new TextEncoder().encode(JSON.stringify({ expectedVersion, record }));
+    if (encoded.length > 1024 * 1024) throw Error('Záznam zakázky překročil limit 1 MiB.');
+    // The same version can safely be retried after a network interruption, including after reload.
+    const requestId = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', encoded)), (v) =>
+      v.toString(16).padStart(2, '0')
+    ).join('');
+    const known = new Set(evidence?.documents);
+    for (const meta of record.documents) {
+      if (known.has(meta.id)) continue;
+      const file = await db.file(meta.id);
+      if (!file?.blob) throw Error('V prohlížeči chybí příloha „' + meta.name + '“.');
+      const type = await attachmentMime(file.blob, meta.kind === 'photo');
+      if (!type) throw Error('Formát přílohy „' + meta.name + '“ se nepodařilo rozpoznat.');
+      status('Ukládám přílohy do firemní evidence…');
+      await evidenceRequest(evidenceFilePath(record.id, meta.id), {
+        method: 'POST',
+        headers: { 'Content-Type': type },
+        body: file.blob,
+      });
+    }
+    status('Ukládám zakázku do firemní evidence…');
+    const result = await evidenceJson(evidenceRecordPath(record.id), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ record, expectedVersion, requestId }),
+    });
+    rec.evidence = await db.markArchived(record.id, {
+      version: result.version,
+      localVersion: record.version,
+      documents: record.documents.map((doc) => doc.id),
+    });
+    by('evidenceState').textContent = evidenceState();
+    status('Uloženo do firemní evidence');
+  }
+
+  function evidenceState() {
+    if (!rec.evidence) return 'Změny se zatím ukládají do tohoto prohlížeče.';
+    const revision = 'Verze ' + rec.evidence.version + ' ve firemní evidenci.';
+    return rec.evidence.localVersion === rec.version
+      ? revision
+      : revision + ' Místní změny čekají na uložení.';
+  }
+
+  async function openEvidence(id) {
+    status('Načítám zakázku a přílohy…');
+    const { record, version } = await evidenceJson(evidenceRecordPath(id));
+    const local = await db.get(id);
+    const sameOffer = data.cases.some((job) => job.id !== id && job.sourceKey === record.sourceKey);
+    if (sameOffer || (local && local.version !== local.evidence?.localVersion)) {
+      evidencePreview = record;
+      status('Dokumenty firemní verze načteny');
+      return dialog(
+        'Zakázka ve firemní evidenci',
+        '<p><b>' +
+          e(record.reference) +
+          '</b> · ' +
+          e(record.s.client.name) +
+          '</p>' +
+          (sameOffer
+            ? '<p>K této nabídce je v prohlížeči už založená zakázka. '
+            : '<p>Místní zakázka obsahuje změny. ') +
+          'Tady můžete otevřít dokumenty z firemní verze ' +
+          e(version) +
+          '.</p>' +
+          '<div class="docs">' +
+          record.documents
+            .map((doc) => btn('evidence-file-' + doc.id, e(doc.name), 'link', 'file'))
+            .join('') +
+          '</div>'
+      );
+    }
+    if (local && local.evidence.version >= version) {
+      status('Načtena uložená zakázka');
+      return loadCase(local);
+    }
+    const files = [];
+    const localFiles = new Set(local?.documents.map((doc) => doc.id));
+    for (const meta of record.documents) {
+      if (localFiles.has(meta.id) && (await db.file(meta.id))?.blob) continue;
+      const response = await evidenceRequest(evidenceFilePath(id, meta.id));
+      files.push({ ...meta, blob: await response.blob() });
+    }
+    const localVersion = local?.version || 0;
+    const next = {
+      ...record,
+      version: localVersion,
+      evidence: {
+        version,
+        localVersion: localVersion + 1,
+        documents: record.documents.map((doc) => doc.id),
+      },
+    };
+    next.version = await db.commit(next, files, { fromEvidence: true });
+    await refresh();
+    loadCase(next);
+    status('Otevřeno z firemní evidence');
   }
 
   const payment = (s) => {
@@ -544,10 +703,23 @@
       `<nav class="steps" aria-label="Postup zakázky">${nav.map((label, i) => `<button class="step ${step === i ? 'active' : i < rec.phase ? 'done' : 'later'}" data-act="step${i}" ${i === step ? 'aria-current="step"' : ''}><span class="num">${i < rec.phase ? icon('check', 15) : i + 1}</span><span>${label}</span></button>`).join('')}</nav>
  <div class="titlebar"><div><h1>${heading}</h1><p class="sub">${e(join([rec.reference, s.client.name, s.client.worksite]))}</p></div><span class="state ${rec.phase === 1 ? 'draft' : ''}">${stateName(rec)}</span></div>
  <div id="problem" role="alert" class="failure" tabindex="-1" hidden></div>
- <div class="grid"><div class="stack">${left}${step === 3 && signedOff() ? economy() : ''}</div><aside class="stack">${right}${documentsView()}</aside></div>`;
+ <div class="grid"><div class="stack">${left}${step === 3 && signedOff() ? economy() : ''}</div><aside class="stack">${right}${documentsView()}${
+   evidenceEnabled
+     ? card(
+         'Firemní evidence',
+         'box',
+         '<p id="evidenceState" class="sub">' +
+           e(evidenceState()) +
+           '</p>' +
+           btn('evidence-save', 'Uložit do firemní evidence', 'secondary', 'check')
+       )
+     : ''
+ }</aside></div>`;
     if (rec.cancelled)
       by('stage')
-        .querySelectorAll('input,textarea,button:not(.step,[data-act^="doc-"],[data-act="download-offer"])')
+        .querySelectorAll(
+          'input,textarea,button:not(.step,[data-act^="doc-"],[data-act="download-offer"],[data-act="evidence-save"])'
+        )
         .forEach((el) => (el.disabled = true));
     live();
     if (signedOff()) updateResult();
@@ -1127,16 +1299,22 @@
     const files = [];
     for (const file of batch) {
       if (!file.size || file.size > 12 * 1024 * 1024) throw Error('Soubor musí mít velikost do 12 MB.');
-      const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-      const ascii = String.fromCharCode(...bytes);
-      const ok = agreement
-        ? ascii.startsWith('%PDF-')
-        : (bytes[0] === 255 && bytes[1] === 216) || ascii.slice(1, 4) === 'PNG' || ascii.slice(8) === 'WEBP';
-      if (!ok) throw Error(agreement ? 'Vyberte soubor PDF.' : 'Vyberte fotografii JPG, PNG nebo WebP.');
+      const type = await attachmentMime(file, !agreement);
+      if (!type) throw Error(agreement ? 'Vyberte soubor PDF.' : 'Vyberte fotografii JPG, PNG nebo WebP.');
       files.push(attachment(agreement ? 'contract' : 'photo', file, file.name));
     }
     await commit(structuredClone(rec), agreement ? 'Přiložena smlouva' : 'Přiloženy fotografie', files);
     render(false);
+  }
+
+  async function attachmentMime(blob, photo) {
+    const bytes = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+    const ascii = String.fromCharCode(...bytes);
+    if (!photo) return ascii.startsWith('%PDF-') ? 'application/pdf' : '';
+    if ([255, 216, 255].every((v, i) => bytes[i] === v)) return 'image/jpeg';
+    if ([137, 80, 78, 71, 13, 10, 26, 10].every((v, i) => bytes[i] === v)) return 'image/png';
+    if (ascii.startsWith('RIFF') && ascii.slice(8) === 'WEBP') return 'image/webp';
+    return '';
   }
 
   function applyExample() {
@@ -1180,6 +1358,19 @@
     if (a === 'step0') return fileFor(rec.documents.find((f) => f.kind === 'offer').id);
     if (a === 'take') return pick();
     if (a === 'accept') return accept();
+    if (evidenceEnabled) {
+      if (a === 'evidence-list') return listEvidence();
+      if (a === 'evidence-save' && rec) return saveEvidence();
+      if (a.startsWith('evidence-open-')) return openEvidence(a.slice('evidence-open-'.length));
+      if (a.startsWith('evidence-file-')) {
+        const meta = evidencePreview?.documents.find((doc) => a === 'evidence-file-' + doc.id);
+        if (meta) {
+          const response = await evidenceRequest(evidenceFilePath(evidencePreview.id, meta.id));
+          const file = { ...meta, blob: await response.blob() };
+          return download(file);
+        }
+      }
+    }
     if (a.startsWith('open-')) {
       await refresh();
       return loadCase(data.cases.find((c) => c.id === a.slice(5)));

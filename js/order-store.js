@@ -171,7 +171,7 @@
         req.onsuccess = () => resolve(req.result);
       });
     }
-    async function commit(record, attachments = []) {
+    async function commit(record, attachments = [], { fromEvidence = false } = {}) {
       const conn = await db();
       return new Promise((resolve, reject) => {
         const tx = conn.transaction(['jobs', 'files'], 'readwrite');
@@ -187,8 +187,16 @@
           );
         const req = jobs.get(record.id);
         req.onsuccess = () => {
-          if ((req.result?.version ?? 0) !== record.version) {
+          const current = req.result;
+          if ((current?.version ?? 0) !== record.version) {
             issue = Error('Zakázku mezitím změnilo jiné okno. Zkopírujte rozepsané údaje a obnovte stránku.');
+            tx.abort();
+            return;
+          }
+          const newerEvidence =
+            current?.evidence && current.evidence.version > (record.evidence?.version || 0);
+          if (fromEvidence && newerEvidence) {
+            issue = Error('Zakázka v evidenci mezitím dostala novější verzi. Načtěte ji znovu.');
             tx.abort();
             return;
           }
@@ -197,7 +205,9 @@
               if (!file.blob?.size) throw Error('Prázdný soubor nelze uložit.');
               tx.objectStore('files').add(file);
             }
-            jobs.put({ ...record, version: record.version + 1 });
+            const next = { ...record, version: record.version + 1 };
+            if (newerEvidence) next.evidence = current.evidence;
+            jobs.put(next);
           } catch (err) {
             issue = err;
             tx.abort();
@@ -205,7 +215,34 @@
         };
       });
     }
-    return { commit, all: () => read('jobs'), file: (id) => read('files', id) };
+    async function markArchived(id, evidence) {
+      const conn = await db();
+      return new Promise((resolve, reject) => {
+        const tx = conn.transaction('jobs', 'readwrite');
+        const jobs = tx.objectStore('jobs');
+        const request = jobs.get(id);
+        let current;
+        tx.oncomplete = () => resolve(current);
+        tx.onabort = () =>
+          reject(tx.error || Error('Stav firemního uložení se nepodařilo uložit v prohlížeči.'));
+        request.onsuccess = () => {
+          const record = request.result;
+          if (!record || record.version < evidence.localVersion) return tx.abort();
+          current = record.evidence;
+          if (!current || current.version < evidence.version) {
+            current = evidence;
+            jobs.put({ ...record, evidence });
+          }
+        };
+      });
+    }
+    return {
+      commit,
+      markArchived,
+      all: () => read('jobs'),
+      get: (id) => read('jobs', id),
+      file: (id) => read('files', id),
+    };
   }
   return { snapshot, create, conflict, evaluation, repository };
 });

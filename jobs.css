@@ -40,6 +40,12 @@
   text-align: center;
   line-height: 1.55;
 }
+#stage > .card + .card {
+  margin-top: 16px;
+}
+#evidenceState {
+  margin-bottom: 12px;
+}
 .entry.picker {
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) max-content;
   gap: 12px;
