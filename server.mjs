@@ -12,7 +12,8 @@ const logout =
 const safeHeaders = {
   'Cache-Control': 'private, no-store',
   'X-Robots-Tag': 'noindex, nofollow',
-  'Referrer-Policy': 'no-referrer',
+  // Chromium sends Origin: null for a POST form under no-referrer.
+  'Referrer-Policy': 'same-origin',
   'X-Frame-Options': 'DENY',
   'X-Content-Type-Options': 'nosniff',
   'Content-Security-Policy':
@@ -47,6 +48,8 @@ export function preview(worker, { password, origin, mapKey }) {
       if (req.url === '/healthz' && ['GET', 'HEAD'].includes(req.method)) return send(200, 'ok');
       const url = new URL(req.url, origin);
       if (url.origin !== origin || req.headers.host !== url.host) return send(403);
+      if (url.pathname === '/login' && ['GET', 'HEAD'].includes(req.method))
+        return send(303, '', { Location: '/' });
       const post = req.method === 'POST';
       if (post && req.headers.origin !== origin) return send(403);
       const now = Date.now();
