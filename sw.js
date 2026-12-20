@@ -3,10 +3,10 @@
 const ROOT = new URL('./', self.location.href).href;
 const PREFIX = 'pur-pwa-' + encodeURIComponent(new URL(ROOT).pathname) + '-';
 // Change the release suffix whenever an app-shell file changes.
-const RELEASE = 'pur-orders-12';
+const RELEASE = 'pur-orders-13';
 const CACHE = PREFIX + RELEASE;
 const ASSETS = [
-  './jobs.css', './js/order-store.js', './js/orders.js',
+  './jobs.css', './js/order-store.js', './js/orders.js', './js/workspace-sync.js',
   './', './styles.css', './workspace.css', './client.css', './offer.css', './js/calculator.js', './js/storage.js',
   './js/offers.js', './js/mapy-config.js', './js/maps.js', './js/routing.js', './js/app.js', './public/mapy/logo.svg', './manifest.webmanifest', './apple-touch-icon.png',
   './icon-192.png', './icon-512.png', './icon-maskable.png',

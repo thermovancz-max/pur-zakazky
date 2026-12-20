@@ -1657,3 +1657,13 @@ body.clientMode :is(#newOfferBtn, #settingsBtn, #workspaceTabs, #pricingControls
     display: block;
   }
 }
+
+#cloudStatus { color: #d3efba; font-size: 12px; line-height: 1.2; margin-right: 4px; max-width: 130px; }
+#cloudStatus.syncError { color: #ffde9e; }
+#cloudWarning:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+#cloudWarning #cloudMessage { flex: 1 1 260px; }
+body.clientMode #cloudWarning, body.clientMode #cloudStatus { display: none; }
+@media (max-width: 1000px) {
+  #cloudStatus:not([hidden]) { order: 20; flex-basis: 100%; max-width: none; text-align: right; }
+  #workspaceHeader .bar:has(#cloudStatus:not([hidden])) { flex-wrap: wrap; }
+}

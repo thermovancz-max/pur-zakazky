@@ -16,7 +16,7 @@ FILES = (
     'styles.css', 'workspace.css', 'client.css', 'offer.css', 'jobs.css',
     'js/order-store.js', 'js/orders.js',
     'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png',
-    'js/app.js', 'js/calculator.js', 'js/storage.js', 'js/offers.js',
+    'js/app.js', 'js/calculator.js', 'js/storage.js', 'js/workspace-sync.js', 'js/offers.js',
     'js/maps.js', 'js/routing.js', CONFIG, 'public/mapy/logo.svg',
     'public/pdf/offer-model-pdf.js', 'public/pdf/offer-pdf.js',
     'public/pdf/pdfmake.min.js', 'public/pdf/pdfmake-LICENSE.txt',

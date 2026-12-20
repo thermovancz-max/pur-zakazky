@@ -2,6 +2,9 @@
 import { randomUUID } from 'node:crypto';
 const MiB = 1024 * 1024;
 export const MAX_ARCHIVE_FILE = 12 * MiB;
+const MAX_WORKSPACE_CHANGES = 250;
+const MAX_WORKSPACE_BYTES = 8 * MiB;
+const MAX_WORKSPACE_VALUE = 3 * MiB;
 const fileTypes = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
 export const isArchiveFileType = (type) => fileTypes.has(type);
 const reasons = new Set([
@@ -17,15 +20,41 @@ const reasons = new Set([
   'MISSING_FILE',
   'INTEGRITY',
 ]);
-function failure(code, version) {
+function failure(code, version, key) {
   const err = Object.assign(new Error('Google storage: ' + code), { code });
   if (Number.isSafeInteger(version)) err.version = version;
+  if (code === 'CONFLICT' && isWorkspaceKey(key)) err.key = key;
   return err;
 }
 export const isArchiveId = (id) =>
   typeof id === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
 function validVersion(value) {
   return Number.isSafeInteger(value) && value >= 0;
+}
+export const isWorkspaceKey = (key) =>
+  key === 'settings' ||
+  key === 'draft' ||
+  (typeof key === 'string' && /^quote:[A-Za-z0-9_-]{1,100}$/.test(key));
+function validWorkspaceValue(key, value) {
+  const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  if (key === 'settings') return isObject(value) && value.version === 1 && isObject(value.rates);
+  if (key === 'draft')
+    return (
+      isObject(value) &&
+      value.version === 1 &&
+      isObject(value.job) &&
+      (value.customerAres === undefined || isObject(value.customerAres))
+    );
+  return (
+    value === null ||
+    (isObject(value) &&
+      value.id === key.slice(6) &&
+      isObject(value.state?.job) &&
+      isObject(value.state?.rates) &&
+      isObject(value.quote) &&
+      Number.isFinite(value.quote.price) &&
+      (value.savedAt === undefined || typeof value.savedAt === 'string'))
+  );
 }
 export function googleArchive({ endpoint, secret, fetchImpl = globalThis.fetch }) {
   if (
@@ -61,7 +90,11 @@ export function googleArchive({ endpoint, secret, fetchImpl = globalThis.fetch }
       throw failure('TRANSPORT');
     }
     if (result?.ok !== true)
-      throw failure(reasons.has(result?.error) ? result.error : 'STORAGE_ERROR', result?.version);
+      throw failure(
+        reasons.has(result?.error) ? result.error : 'STORAGE_ERROR',
+        result?.version,
+        result?.key
+      );
     return result;
   }
   async function file(id, fileId) {
@@ -127,7 +160,11 @@ export function googleArchive({ endpoint, secret, fetchImpl = globalThis.fetch }
     for (const { id, blob } of attachments) {
       if (big) await stage(record.id, id, blob);
       else
-        files.push({ id, mimeType: blob.type, base64: Buffer.from(await blob.arrayBuffer()).toString('base64') });
+        files.push({
+          id,
+          mimeType: blob.type,
+          base64: Buffer.from(await blob.arrayBuffer()).toString('base64'),
+        });
     }
     const saved = await call('save', { expectedVersion, requestId, record, files });
     if (saved.id !== record.id || saved.version !== expectedVersion + 1) throw failure('INTEGRITY');
@@ -146,5 +183,56 @@ export function googleArchive({ endpoint, secret, fetchImpl = globalThis.fetch }
       throw failure('INTEGRITY');
     return items;
   }
-  return { get, save, list, file, stage, requestId: randomUUID };
+  async function workspace() {
+    const { items } = await call('workspace');
+    const keys = new Set();
+    if (!Array.isArray(items)) throw failure('INTEGRITY');
+    for (const item of items) {
+      if (
+        !isWorkspaceKey(item?.key) ||
+        keys.has(item.key) ||
+        !validVersion(item.version) ||
+        item.version === 0 ||
+        !validWorkspaceValue(item.key, item.value)
+      )
+        throw failure('INTEGRITY');
+      keys.add(item.key);
+    }
+    return { items };
+  }
+  async function saveWorkspace({ changes, requestId } = {}) {
+    if (
+      !isArchiveId(requestId) ||
+      !Array.isArray(changes) ||
+      !changes.length ||
+      changes.length > MAX_WORKSPACE_CHANGES
+    )
+      throw failure('INVALID');
+    const keys = new Set();
+    for (const item of changes) {
+      if (
+        !isWorkspaceKey(item?.key) ||
+        keys.has(item.key) ||
+        !validVersion(item.expectedVersion) ||
+        item.expectedVersion >= Number.MAX_SAFE_INTEGER ||
+        !validWorkspaceValue(item.key, item.value)
+      )
+        throw failure('INVALID');
+      keys.add(item.key);
+      if (Buffer.byteLength(JSON.stringify(item.value)) > MAX_WORKSPACE_VALUE) throw failure('TOO_LARGE');
+    }
+    if (Buffer.byteLength(JSON.stringify({ changes, requestId })) > MAX_WORKSPACE_BYTES)
+      throw failure('TOO_LARGE');
+    const { versions } = await call('saveWorkspace', { changes, requestId });
+    if (
+      !versions ||
+      Object.keys(versions).length !== keys.size ||
+      changes.some(
+        ({ key, expectedVersion }) => !Object.hasOwn(versions, key) || versions[key] !== expectedVersion + 1
+      )
+    )
+      throw failure('INTEGRITY');
+    return { versions };
+  }
+  return { get, save, list, file, stage, workspace, saveWorkspace, requestId: randomUUID };
 }

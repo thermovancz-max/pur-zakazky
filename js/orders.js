@@ -4,6 +4,9 @@
   const host = document.getElementById('ordersRoot');
   const root = host.attachShadow({ mode: 'open' });
   const demo = document.documentElement.hasAttribute('data-example');
+  const fieldId = document.documentElement.dataset.field || '';
+  const staff = JSON.parse(decodeURIComponent(document.documentElement.dataset.crew || '[]'));
+  const clientView = () => !fieldId && clientMode;
   const applicatorDemo = document.documentElement.dataset.example === 'applicator';
   const salesDemo = document.documentElement.dataset.example === 'sales';
   const calendarDemo = applicatorDemo || salesDemo;
@@ -12,18 +15,18 @@
   root.innerHTML = `${embedded ? '<style>' + embedded.textContent + '</style>' : '<link rel="stylesheet" href="./jobs.css">'}
 <header class="top"><div class="topinner">
 <div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M2 10 16 3 30 10 16 17Z" fill="currentColor"/><path d="m2 16 14 7 14-7M2 22l14 7 14-7"/></svg><b>PUR</b><span id="orderArea">Zakázky</span></div>
- <nav class="topend" aria-label="Hlavní navigace">${applicatorDemo ? '' : '<button class="button ghost" type="button" data-act="quote">Kalkulačka</button><button class="button ghost" type="button" data-act="jobs-home" id="registerBtn">Zakázky</button>'}<button class="button ghost" type="button" data-act="list" id="listBtn">Kalendář</button></nav></div></header>
+ <nav class="topend" aria-label="Hlavní navigace">${applicatorDemo || fieldId ? '' : '<button class="button ghost" type="button" data-act="quote">Kalkulačka</button><button class="button ghost" type="button" data-act="jobs-home" id="registerBtn">Zakázky</button>'}<button class="button ghost" type="button" data-act="list" id="listBtn">Kalendář</button>${fieldId ? '<form method="post" action="/logout"><button type="submit" class="button ghost">Odhlásit</button></form>' : ''}</nav></div></header>
 <main id="stage"></main><footer class="bottom"><span id="local" role="status"></span><span>${evidenceEnabled ? 'Zkušební provoz · Používejte smyšlené údaje.' : demo ? 'Ukázka · Použijte smyšlené údaje a zkušební podpis.' : 'Místní verze · Data a soubory jsou jen v tomto prohlížeči.'}</span></footer>
 <dialog id="sheet" aria-labelledby="modalHeading"><div id="modal"></div></dialog>`;
   const by = (id) => root.getElementById(id);
   const sheet = by('sheet');
   const wideCalendar = window.matchMedia('(min-width: 1041px)');
   const demoDatabase = applicatorDemo ? 'pur-vzor-aplikator-1' : salesDemo ? 'pur-vzor-obchod-1' : 'pur-vzor-zakazky-1';
-  const db = PUROrders.repository(demo ? demoDatabase : 'pur-zakazky-1');
+  const db = PUROrders.repository(fieldId ? 'pur-vyjezdy-' + fieldId : demo ? demoDatabase : 'pur-zakazky-1');
   let data = { cases: [] },
     rec,
     office = false,
-    workerCalendar = applicatorDemo,
+    workerCalendar = Boolean(fieldId || applicatorDemo),
     calendarDate,
     calendarMode,
     showAllJobs = false,
@@ -149,7 +152,7 @@
     if (sheet.open) issue(message);
     else if (by('planningError')) planningError(message);
     else if (!host.hidden && by('problem')) warn(message);
-    else {
+    else if (!fieldId) {
       notify(message, true);
       document.getElementById('notice').scrollIntoView({ block: 'center' });
     }
@@ -173,7 +176,8 @@
         saveError = null;
         if (rec === target && evidenceEnabled && by('evidenceState'))
           by('evidenceState').textContent = evidenceState();
-        status('Uloženo v prohlížeči');
+        status(evidenceEnabled ? 'Čeká na uložení do firemní evidence' : 'Uloženo v prohlížeči');
+        queueJob(target.id);
       })
       .catch((err) => {
         saveError = err;
@@ -194,10 +198,11 @@
     next.version = await db.commit(next, files);
     rec = next;
     data.cases = [rec, ...data.cases.filter((c) => c.id !== rec.id)];
-    status('Uloženo v prohlížeči');
+    status(evidenceEnabled ? 'Čeká na uložení do firemní evidence' : 'Uloženo v prohlížeči');
+    queueJob(next.id);
   }
   function openHost() {
-    if (clientMode) throw Error('Nejdřív se vraťte do firmy.');
+    if (clientView()) throw Error('Nejdřív se vraťte do firmy.');
     document.body.classList.add('inOrders');
     host.hidden = false;
   }
@@ -214,7 +219,9 @@
     const view = workerCalendar && !applicatorDemo ? '/aplikator' :
       id && office ? '/detail' : !id && showAllJobs ? '/seznam' : '';
     const hash = '#zakazky' + (id ? '/' + encodeURIComponent(id) : '') + view;
-    if (location.hash !== hash) history.replaceState(null, '', hash);
+    const viewState = { calendarDate, calendarMode, filters, showAllJobs, workerCalendar };
+    const push = id && (by('entries') || by('calendarDays')) && location.hash !== hash;
+    history[push ? 'pushState' : 'replaceState']({ purView: viewState }, '', hash);
   }
   function setNavigation() {
     by('orderArea').textContent = workerCalendar ? 'Aplikátor' : 'Kalkulačka zakázek';
@@ -263,13 +270,22 @@
   }
   async function pick(id) {
     await flushed();
-    if (clientMode) return;
+    if (clientView()) return;
     let source;
     try {
       const archive = id && PURStorage.readArchive(storage).find((c) => c.id === id);
       if (id && !archive) throw Error('Tato nabídka už v seznamu není.');
       const value = archive ? PURStorage.normalize(archive.state, DEFAULT, { snapshot: true }) : state;
       source = PUROrders.snapshot(value, archive?.quote);
+      if (archive) source.archiveId = archive.id;
+      else {
+        try {
+          const snapshot = JSON.stringify(value);
+          const saved = PURStorage.readArchive(storage).find(row =>
+            row.quote.total === source.s.totals.total && JSON.stringify(row.state) === snapshot);
+          if (saved) source.archiveId = saved.id;
+        } catch { /* Intake of a fresh quote remains independent of the saved list. */ }
+      }
     } catch (err) {
       if (!id && err.field) {
         showQuote();
@@ -280,7 +296,7 @@
       throw err;
     }
     await refresh();
-    if (clientMode) return;
+    if (clientView()) return;
     if (host.hidden) {
       workerCalendar = false;
       showAllJobs = true;
@@ -310,28 +326,83 @@
  <span><b>${e(c.s.client.name)}</b><small>${e(join([c.reference, c.s.client.worksite]))}</small></span>
  <span><b>${e(c.phase >= 2 && visit(c).from ? visitText(visit(c)) : 'Bez termínu')}</b></span>
  <span class="state${c.phase === 1 ? ' draft' : ''}">${e(stateName(c))}</span></button>`;
+  let filters = { query: '', phase: '' }, summaries = null, savedOffers = [];
+  const fold = (str) => String(str || '').toLocaleLowerCase('cs').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const states = {
+    offer: 'Nabídka', contract: 'Návrh smlouvy', waiting: 'Bez termínu', planned: 'Naplánováno',
+    active: 'V realizaci', handover: 'Čeká na předání', done: 'Předáno', defect: 'Převzato s výhradami',
+    refused: 'Nepřevzato', cancelled: 'Zrušeno',
+  };
   function jobRows() {
-    const query = by('find')?.value.trim().toLocaleLowerCase('cs') || '';
-    const rows = data.cases.filter((c) =>
-      join([
-        c.reference,
-        c.s.no,
-        c.form.no,
-        c.s.client.name,
-        c.s.client.worksite,
-        visit(c).from,
-        visit(c).to,
-        visitText(visit(c)),
-        stateName(c),
-      ]).toLocaleLowerCase('cs').includes(query)
-    );
-    by('entries').innerHTML = rows.map(jobButton).join('') || '<p class="empty">Žádné zakázky.</p>';
+    if (!by('entries')) return;
+    filters = { query: by('find').value, phase: by('filterPhase').value };
+    remember();
+    const words = fold(filters.query).split(/\s+/).filter(Boolean);
+    const rows = PUROrders.registerRows(data.cases, summaries, savedOffers);
+    let count = 0;
+    by('entries').innerHTML = rows.map((r) => {
+      const offer = !r.phase;
+      const name = offer ? states.offer : stateName(r);
+      const sync = r.sync;
+      if (offer && evidenceEnabled) {
+        const mode = window.purCloud?.quoteState(r.id);
+        sync.text = ({ saved: 'Ve firemní evidenci', conflict: 'Místní i firemní změny',
+          pending: 'Změny jen v prohlížeči', unknown: 'Uložení neověřeno' })[mode] || 'Jen v prohlížeči';
+        sync.pending = mode !== 'saved';
+      }
+      if (filters.phase === 'pending' ? !sync.pending : filters.phase && states[filters.phase] !== name) return '';
+      const when = offer ? day(r.issued) : r.visit.from ? visitText(r.visit) : '';
+      const text = fold(join([r.customer, r.reference, r.place, r.offer, r.contract, r.supplier,
+        r.visit?.from, r.visit?.to, when, name, sync.text]));
+      if (!words.every(word => text.includes(word))) return '';
+      count++;
+      const open = offer ? 'quote-open-' : sync.remote ? 'evidence-open-' : 'office-';
+      const secondary = sync.conflict
+        ? btn('evidence-open-' + e(r.id), 'Firemní verze', 'link small')
+        : offer ? btn('quote-accept-' + e(r.id), 'Založit zakázku', 'link small') : '';
+      return `<div class="caseRow">
+        <button type="button" class="entry registerEntry" data-act="${open}${e(r.id)}">
+          <span><b>${e(r.customer || r.place || 'Bez jména')}</b><small>${e(join([r.place, r.supplier]))}</small></span>
+          <span><b>${e(r.reference || r.offer || 'Bez čísla')}</b><small>${e(join([!offer && r.offer || '', when]))}</small></span>
+          <span class="casePrice">${Number.isFinite(r.total) ? e(cash(r.total)) : '—'}</span>
+          <span class="caseState"><span class="state ${offer || r.phase === 1 ? 'draft' : ''}">${e(name)}</span>
+          <small class="${sync.pending && evidenceEnabled ? 'notSent' : ''}">${e(sync.text)}</small></span>
+          ${icon('next', 16)}
+        </button>${secondary}</div>`;
+    }).join('') || '<p class="empty">' + (rows.length ? 'Zadanému hledání nic neodpovídá.' : 'Zatím tu nejsou žádné nabídky ani zakázky.') + '</p>';
+    by('entryCount').textContent = count + ' / ' + rows.length;
+  }
+  async function loadRegister() {
+    const target = by('entries');
+    window.purCloud?.flush();
+    let warning = '';
+    try { savedOffers = PURStorage.readArchive(storage); }
+    catch { savedOffers = []; warning = 'Uložené nabídky nelze načíst. Původní data zůstala zachována.'; }
+    summaries = null;
+    jobRows();
+    if (evidenceEnabled) {
+      status('Ověřuji firemní evidenci…');
+      try {
+        const result = await evidenceJson('');
+        if (target !== by('entries')) return;
+        summaries = result.items;
+        status('Firemní evidence načtena');
+        jobRows();
+      } catch (err) {
+        warning = join([warning, err.message, 'Zobrazuji místní záznamy.']);
+        status('Nepodařilo se ověřit firemní verze.', true);
+      }
+    }
+    if (warning && target === by('entries')) {
+      by('problem').hidden = false;
+      by('problem').textContent = warning;
+    }
   }
   function calendarJob(c, date, monthly) {
     const v = visit(c);
     const time = date === v.from ? v.time : 'Pokračování';
     const place = c.s.client.worksite || c.s.client.name;
-    const scope = c.model?.scope;
+    const scope = c.model?.scope || c.s.areaInfo;
     const area = scope?.area || (c.s.u === 'm²' ? c.s.qty : 0);
     const areaLabel = area > 0
       ? (scope?.estimatedArea || c.s.u !== 'm²' ? '≈ ' : '') + n(area) + '\u00a0m²'
@@ -405,10 +476,15 @@
     }).join('');
   }
   async function refreshCalendar() {
-    renderCalendar();
+    if (!fieldId) renderCalendar();
+    remember();
     if (!evidenceEnabled) return;
     const { monthly, monthStart, monthEnd, first, last } = calendarDates();
     const { items } = await evidenceJson('');
+    if (fieldId) {
+      const allowed = new Set(items.map(item => item.id));
+      data.cases = data.cases.filter(c => allowed.has(c.id));
+    }
     const start = monthly ? monthStart : first;
     const end = monthly ? monthEnd : last;
     const locals = new Map(data.cases.map((job) => [job.id, job]));
@@ -431,7 +507,7 @@
   async function listCases() {
     await flushed();
     await refresh();
-    if (clientMode) return;
+    if (clientView()) return;
     close();
     openHost();
     remember();
@@ -445,9 +521,13 @@
  <button class="button small" type="button" data-act="all-jobs" aria-pressed="${showAllJobs}">Seznam</button></div>
  ${!showAllJobs ? btn('worker-calendar', 'Pohled aplikátora', 'link') : ''}</div>`}</div>
  <div id="problem" role="alert" class="failure" tabindex="-1" hidden></div>
- ${showAllJobs ? `<section class="card"><div class="cardhead">
- <input id="find" aria-label="Hledat zakázku" type="search" placeholder="Číslo, jméno nebo místo">
- </div><div class="pad stack" id="entries"></div></section>` :
+ ${showAllJobs ? `<section class="card register"><div class="cardhead registerTools">
+ <input id="find" aria-label="Hledat nabídku nebo zakázku" type="search" value="${e(filters.query)}" placeholder="Zákazník, číslo nebo místo">
+ <select id="filterPhase" aria-label="Stav nabídky nebo zakázky">
+ <option value="">Všechny stavy</option>${Object.entries(states).map(([id, label]) => '<option value="' + id + '">' + label + '</option>').join('')}
+ ${evidenceEnabled ? '<option value="pending">Čeká na uložení</option>' : ''}</select>
+ <span id="entryCount" role="status"></span>${evidenceEnabled ? btn('refresh-register', 'Obnovit', 'secondary small') : ''}
+ </div><div id="entries"></div></section>` :
  `<div class="calendarWorkspace"><section class="card calendar"><div class="calendarBar">
  <div class="orderActions"><button type="button" class="button secondary small" id="previousPeriod" data-act="previous-period">‹</button>
  <h2 id="periodLabel" aria-live="polite"></h2><button type="button" class="button secondary small" id="nextPeriod" data-act="next-period">›</button></div>
@@ -457,16 +537,11 @@
  <button type="button" class="button small" id="calendarWeekBtn" data-act="calendar-week">Týden</button></div></div>
  </div><div class="calendarWeekdays" id="calendarWeekdays"></div><div class="calendarDays" id="calendarDays"></div></section>
  ${workerCalendar ? '' : '<aside id="visitPlanner" class="card visitPlanner" aria-labelledby="planHeading" hidden></aside>'}</div>
- ${!workerCalendar && unscheduled.length ? `<details class="card history orderExtras"><summary>Bez termínu (${unscheduled.length})</summary><div class="pad stack">${unscheduled.map(jobButton).join('')}</div></details>` : ''}`}${
-   evidenceEnabled && !workerCalendar
-     ? `<details id="evidenceList" class="card history orderExtras"><summary>Firemní evidence</summary>
-       <div class="pad stack">${btn('evidence-list', 'Načíst zakázky z evidence', 'secondary', 'list')}
-       <div id="evidenceEntries" class="stack"></div></div></details>`
-     : ''
- }`;
+ ${!workerCalendar && unscheduled.length ? `<details class="card history orderExtras"><summary>Bez termínu (${unscheduled.length})</summary><div class="pad stack">${unscheduled.map(jobButton).join('')}</div></details>` : ''}`}`;
     if (showAllJobs) {
-      by('find').oninput = jobRows;
-      jobRows();
+      by('filterPhase').value = filters.phase;
+      by('find').oninput = by('filterPhase').onchange = jobRows;
+      await loadRegister();
     } else {
       await refreshCalendar();
     }
@@ -480,6 +555,7 @@
     try {
       response = await fetch(evidencePath + path, {
         ...options,
+        headers: { ...options?.headers, 'X-PUR-Context': fieldId || 'office' },
         cache: 'no-store',
         credentials: 'same-origin',
       });
@@ -497,24 +573,41 @@
   const evidenceRecordPath = (id) => '/' + encodeURIComponent(id);
   const evidenceFilePath = (id, fileId) => evidenceRecordPath(id) + '/files/' + encodeURIComponent(fileId);
 
-  async function listEvidence() {
-    const panel = by('evidenceEntries');
-    status('Načítám firemní zakázky…');
-    const { items } = await evidenceJson('');
-    panel.innerHTML =
-      items
-        .map(
-          (item) => `<button type="button" class="picker entry" data-act="evidence-open-${e(item.id)}">
- <span><b>${e(item.customer)}</b><small>${e(item.reference)}</small></span>
- <span><b>${e(item.from ? visitText(item) : 'Bez termínu')}</b></span>
- <span class="state">Verze ${e(item.version)}</span></button>`
-        )
-        .join('') || '<p class="empty">Firemní evidence zatím neobsahuje žádné zakázky.</p>';
-    status('Firemní evidence načtena');
+  // Debounce edits, serialize uploads of the same job and keep the original
+  // optimistic revision even when two devices change the job simultaneously.
+  const scheduledWrites = new Map(), writes = new Map();
+  function queueJob(id, delay = 1400) {
+    if (!evidenceEnabled) return;
+    clearTimeout(scheduledWrites.get(id));
+    scheduledWrites.set(id, setTimeout(() => {
+      saveEvidence(id).catch(error => {
+        status('Změny jsou jen v prohlížeči. ' + error.message, true);
+        if (rec?.id === id && by('retryJob')) by('retryJob').hidden = false;
+      });
+    }, delay));
   }
-
-  async function saveEvidence() {
-    const stored = await db.get(rec.id);
+  async function retryLocalJobs() {
+    if (!evidenceEnabled) return;
+    const jobs = await db.all();
+    for (const job of jobs) {
+      if (job.evidence?.localVersion !== job.version && !writes.has(job.id) && !scheduledWrites.has(job.id)) {
+        try { await saveEvidence(job.id); }
+        catch (error) { status('Část změn se neuložila do evidence. ' + error.message, true); }
+      }
+    }
+  }
+  function saveEvidence(id = rec.id) {
+    clearTimeout(scheduledWrites.get(id));
+    scheduledWrites.delete(id);
+    const previous = writes.get(id) || Promise.resolve();
+    const next = previous.catch(() => {}).then(() => uploadJob(id)).finally(() => {
+      if (writes.get(id) === next) writes.delete(id);
+    });
+    writes.set(id, next);
+    return next;
+  }
+  async function uploadJob(id) {
+    const stored = await db.get(id);
     if (!stored) throw Error('Zakázku se nepodařilo načíst z prohlížeče.');
     const { evidence, ...record } = stored;
     if (evidence?.localVersion === record.version) {
@@ -548,14 +641,24 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ record, expectedVersion, requestId }),
     });
-    rec.evidence = await db.markArchived(record.id, {
+    const archived = await db.markArchived(record.id, {
       version: result.version,
       localVersion: record.version,
       documents: record.documents.map((doc) => doc.id),
     });
-    const state = by('evidenceState');
-    if (state) state.textContent = evidenceState();
-    status('Uloženo do firemní evidence');
+    if (rec?.id === id) {
+      rec.evidence = archived;
+      if (by('evidenceState')) by('evidenceState').textContent = evidenceState();
+      if (by('retryJob')) by('retryJob').hidden = true;
+    }
+    const local = data.cases.find(job => job.id === id);
+    if (local) local.evidence = archived;
+    if (by('entries') && !host.hidden) {
+      if (summaries) summaries = [...summaries.filter(c => c.id !== id), { id, version: archived.version }];
+      jobRows();
+    }
+    status(rec?.id === id && rec.version > archived.localVersion
+      ? 'Další změny čekají na uložení' : 'Uloženo do firemní evidence');
   }
   async function publishChanges() {
     if (!evidenceEnabled) return '';
@@ -668,7 +771,7 @@
         ${f.extra && (!office || rec.phase > 1) ? '<div class="fullcol"><dt>Podmínky na místě</dt><dd>' + e(f.extra) + '</dd></div>' : ''}
       </dl>${acceptedOffer}`,
       office && rec.phase >= 2 && !rec.cancelled && !signedOff()
-        ? btn('reschedule', isScheduled(rec) ? 'Změnit termín v kalendáři' : 'Naplánovat v kalendáři', 'secondary', 'date')
+        ? btn('reschedule', isScheduled(rec) ? 'Změnit termín v kalendáři' : 'Naplánovat v kalendáři', isScheduled(rec) ? 'secondary' : 'forest', 'date')
         : ''
     );
   }
@@ -821,26 +924,29 @@
     const scope = `<div class="jobScope">${agreedScope()}</div>`;
     let layout;
     if (office) {
-      layout = scope + contractView();
+      layout = scope + (signedOff() ? '<div class="completedGrid">' + economy() + contractView() + '</div>' : contractView());
     } else {
       layout = `<div class="stack applicatorStack">${scope}<div id="work">${workView()}</div><div id="handover">${deliveryView()}</div></div>`;
     }
     setNavigation();
     by('stage').innerHTML =
-      `<div class="titlebar orderHeading"><div><h1 id="pageHeading" tabindex="-1">${e(s.client.name)}</h1><p class="sub">${office ? 'Zakázka' : 'Zakázkový list'} · ${e(rec.reference)}</p></div>
+      `${btn('back-overview', showAllJobs ? 'Zpět na seznam' : 'Zpět do kalendáře', 'link backOverview', 'back')}
+ <div class="titlebar orderHeading"><div><h1 id="pageHeading" tabindex="-1">${e(s.client.name)}</h1><p class="sub">${office ? 'Zakázka' : 'Zakázkový list'} · ${e(rec.reference)}</p></div>
  <div class="orderActions"><span class="state ${rec.phase === 1 ? 'draft' : ''}">${stateName(rec)}</span>
- ${office && isScheduled(rec) ? btn('work-view', 'Otevřít zakázkový list', 'secondary', 'next') : ''}
+ ${office && signedOff() && rec.documents.some(f => f.kind === 'protocol') ? btn('latest-protocol', rec.form.outcome === 'refused' ? 'Stáhnout záznam o nepřevzetí' : 'Stáhnout předávací protokol', 'forest', 'file') : ''}
+  ${office && isScheduled(rec) ? btn('work-view', 'Otevřít zakázkový list', signedOff() ? 'secondary' : 'forest', 'next') : ''}
  ${!office && !signedOff() ? btn('job-pdf', 'Zakázkový list PDF', 'secondary', 'file') : ''}</div></div>
  <div id="problem" role="alert" class="failure" tabindex="-1" hidden></div>
  ${layout}
- ${documentsView()}`;
+ ${documentsView()}
+ ${evidenceEnabled ? '<div id="retryJob" hidden>' + btn('retry-job', 'Zopakovat uložení změn', 'secondary') + '</div>' : ''}`;
     for (const id of expanded) {
       if (by(id)) by(id).open = true;
     }
     if (rec.cancelled)
       by('stage')
         .querySelectorAll(
-          'input,textarea,button:not([data-act^="doc-"],[data-act="download-offer"],[data-act^="email-"],[data-act="evidence-save"],[data-act="contract"])'
+          'input,textarea,button:not([data-act="back-overview"],[data-act^="doc-"],[data-act="download-offer"],[data-act^="email-"],[data-act="evidence-save"],[data-act="contract"])'
         )
         .forEach((el) => (el.disabled = true));
     live();
@@ -857,12 +963,12 @@
     const docs = documentButtons(rec.documents.filter((f) => office
       ? f.kind !== 'offer' && f.id !== mainContract?.id
       : f.kind === 'protocol'));
-    const pending = evidenceEnabled && signedOff() && rec.evidence?.localVersion !== rec.version;
+    const pending = evidenceEnabled && rec.evidence?.localVersion !== rec.version;
     if (!office) return docs || pending
       ? `<details id="jobExtras" class="card history orderExtras"><summary>Přílohy realizace</summary><div class="pad docs">${docs}${pending ? btn('evidence-save', 'Uložit do firemní evidence', 'secondary', 'check') : ''}</div></details>`
       : '';
     return `<details id="jobExtras" class="card history orderExtras"><summary>Přílohy a historie${evidenceEnabled ? ' · firemní evidence' : ''}</summary>
- <div class="pad stack"><div class="docs">${docs}</div>${officeDocuments()}${signedOff() ? economy() : ''}${
+ <div class="pad stack"><div class="docs">${docs}</div>${officeDocuments()}${
    evidenceEnabled
      ? card(
          'Firemní evidence',
@@ -1012,7 +1118,7 @@
     const material = materialRows(s);
     return {
       heading: 'Zakázkový list',
-      ref: join([rec.reference, 'nabídka ' + s.no]),
+      ref: join([rec.reference, s.no && 'nabídka ' + s.no]),
       lines: [
         ['Zákazník a místo realizace', join([s.client.name, s.client.worksite, s.client.contact])],
         ['Termín a posádka', join([visitText(visit(rec)), visitTeam(rec)])],
@@ -1122,7 +1228,7 @@
         rec.reference,
         contract ? 'Návrh' : 'Protokol č. ' + serial(),
         'smlouva ' + f.no,
-        'nabídka ' + s.no,
+        s.no && 'nabídka ' + s.no,
         s.issued,
       ]),
       lines: dataLines,
@@ -1338,6 +1444,20 @@
     );
   }
   async function pdfReady() {
+    if (fieldId) {
+      if (!window.pdfMake) {
+        for (const file of ['pdfmake.min.js', 'vfs_fonts.js']) {
+          await new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = '/public/pdf/' + file;
+            script.onload = resolve;
+            script.onerror = () => reject(Error('Nelze načíst podporu PDF. Obnovte stránku.'));
+            document.head.append(script);
+          });
+        }
+      }
+      return;
+    }
     pdfScripts ??= loadPdfScripts().catch((err) => {
       pdfScripts = null;
       throw err;
@@ -1497,6 +1617,7 @@
       to: duration ? offsetDate(start, duration) : '',
       time: v.time,
       team: visitTeam(c),
+      workerId: c.visit?.workerId || '',
     };
   }
   async function planVisit(start, preferredId = '') {
@@ -1530,6 +1651,7 @@
  <label class="field">Poslední den<input type="date" id="end" value="${e(v.to)}"></label>
  <label class="field">Čas příjezdu<input type="time" id="arrival" value="${e(v.time)}"></label>
  <label class="field">Posádka<input id="team" maxlength="130" value="${e(v.team)}"></label>
+ ${staff.length ? `<label class="field fullcol">Přidělit aplikátorovi<select id="workerId"><option value="">Bez přiřazení</option>${staff.map(a => '<option value="' + e(a.id) + '"' + (a.id === v.workerId ? ' selected' : '') + '>' + e(a.name) + '</option>').join('')}</select></label>` : ''}
  </div><div id="collision"></div><p id="planningError" class="failure" role="alert" hidden></p>
  <div class="orderActions plannerActions">${btn('move', 'Uložit termín', 'forest', 'date')}${btn('close-planner', 'Zavřít', 'link')}</div>`;
     } else {
@@ -1545,6 +1667,7 @@
         by('end').value = next.to;
         by('arrival').value = next.time;
         by('team').value = next.team;
+        if (by('workerId')) by('workerId').value = next.workerId;
         by('planHeading').textContent = isScheduled(job) ? 'Změnit termín výjezdu' : 'Naplánovat výjezd';
         updatePlanner();
       };
@@ -1583,7 +1706,9 @@
   }
   function readVisit() {
     const from = by('start').value;
-    return { from, to: by('end').value || from, time: by('arrival').value, team: by('team').value.trim() };
+    const workerId = by('workerId')?.value ?? planningJob()?.visit?.workerId;
+    return { from, to: by('end').value || from, time: by('arrival').value, team: by('team').value.trim(),
+      ...(workerId ? { workerId } : {}) };
   }
   async function moveVisit() {
     const v = readVisit();
@@ -1671,14 +1796,16 @@
       return;
     }
     await flushed();
+    if (fieldId && ['quote', 'offer-editor', 'all-jobs', 'jobs-home', 'worker-calendar'].includes(a)) return;
     if (a === 'worker-calendar') {
       workerCalendar = true;
       showAllJobs = false;
       return listCases();
     }
-    if (a === 'jobs-home') return listCases();
+    if (a === 'jobs-home' || a === 'back-overview') return listCases();
     if (a === 'list' || a === 'all-jobs') {
       showAllJobs = a === 'all-jobs';
+      remember();
       return listCases();
     }
     if (a === 'calendar-month' || a === 'calendar-week') {
@@ -1700,6 +1827,14 @@
       return planVisit(a.slice('book-'.length));
     if (!workerCalendar && a === 'close-planner') return closePlanner();
     if (!workerCalendar && a === 'move' && by('scheduleJob')) return moveVisit();
+    if (!workerCalendar && a.startsWith('quote-accept-')) return pick(a.slice('quote-accept-'.length));
+    if (!workerCalendar && a.startsWith('quote-open-')) {
+      const id = a.slice('quote-open-'.length);
+      const saved = PURStorage.readArchive(storage).find(row => row.id === id);
+      if (!saved) throw Error('Tato nabídka už není v seznamu.');
+      if (openSavedQuote(saved)) showQuote();
+      return;
+    }
     if (a === 'accept') return accept();
     if (mailDraft) {
       if (a === 'mail-open') return openMail();
@@ -1707,8 +1842,13 @@
       if (a.startsWith('mail-attachment-')) return mailAttachment(Number(a.slice('mail-attachment-'.length)));
     }
     if (evidenceEnabled) {
-      if (a === 'evidence-list') return listEvidence();
-      if (a === 'evidence-save' && rec && (office || signedOff())) {
+      if (a === 'refresh-register' && by('entries')) {
+        await retryLocalJobs();
+        await refresh();
+        return loadRegister();
+      }
+      if (a === 'retry-job' && rec) return saveEvidence();
+      if (a === 'evidence-save' && rec) {
         await saveEvidence();
         if (!office) render(false);
         return;
@@ -1729,6 +1869,7 @@
       const id = a.slice(officeEntry ? 'office-'.length : 'open-'.length);
       const local = data.cases.find((c) => c.id === id);
       const shared = calendarEvidence.get(id);
+      if (fieldId && !shared && !local) return;
       if (shared && (!local || (local.version === local.evidence?.localVersion && shared.version > local.evidence.version)))
         return openEvidence(id, officeEntry);
       return loadCase(local, officeEntry);
@@ -1741,6 +1882,7 @@
     }
     if (a === 'pdf') return download(await makeDocument(currentPreview));
     if (office) {
+      if (a === 'latest-protocol' && signedOff()) return fileFor(rec.documents.findLast(f => f.kind === 'protocol').id);
       if (a === 'download-offer') return fileFor(rec.documents.find((f) => f.kind === 'offer').id);
       if (a === 'contract') {
         const file = await contractPdf();
@@ -1851,19 +1993,53 @@
     ev.preventDefault();
     run(() => action('close'));
   });
-  document.getElementById('orderList').onclick = () => run(() => {
+  if (!fieldId) document.getElementById('orderList').onclick = () => run(() => {
     workerCalendar = false;
     return listCases();
+  });
+  function restoreContext(saved) {
+    if (!saved) return;
+    ({ calendarMode, calendarDate, showAllJobs, workerCalendar, filters } = saved);
+    if (fieldId) { workerCalendar = true; showAllJobs = false; }
+  }
+  window.addEventListener('popstate', (ev) => {
+    if (!ev.state?.purView || clientView()) return;
+    run(async () => {
+      await flushed();
+      if (inkReady && !confirm('Zavřením se rozepsaný podpis smaže. Zavřít?')) return remember(rec.id);
+      close();
+      restoreContext(ev.state.purView);
+      const [, id, view] = location.hash.split('/');
+      const job = id && !['aplikator', 'seznam'].includes(id) && await db.get(id);
+      if (fieldId && job) {
+        const { items } = await evidenceJson('');
+        if (!items.some(item => item.id === job.id)) return listCases();
+      }
+      if (job && (!workerCalendar || isScheduled(job))) return loadCase(job, view === 'detail');
+      return listCases();
+    });
+  });
+  window.addEventListener('pur-sync', () => {
+    if (host.hidden || !by('entries') || workerCalendar) return;
+    try { savedOffers = PURStorage.readArchive(storage); jobRows(); } catch { /* loadRegister reports damaged lists. */ }
   });
   wideCalendar.addEventListener('change', () => {
     if (!calendarMode && !host.hidden && by('calendarDays')) renderCalendar();
   });
-  document.getElementById('takeQuote').onclick = () => run(() => pick());
-  document.getElementById('savedJobs').addEventListener('click', (ev) => {
+  if (!fieldId) document.getElementById('takeQuote').onclick = () => run(() => pick());
+  if (!fieldId) document.getElementById('savedJobs').addEventListener('click', (ev) => {
     const button = ev.target.closest('[data-contract-job]');
     if (button) run(() => pick(button.dataset.contractJob));
   });
-  if (!clientMode)
+  if (evidenceEnabled) {
+    const retry = () => retryLocalJobs().catch(report);
+    window.addEventListener('online', retry);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) for (const id of scheduledWrites.keys()) queueJob(id, 0);
+    });
+    retry();
+  }
+  if (!clientView())
     run(async () => {
       if (calendarDemo) {
         await refresh();
@@ -1883,11 +2059,16 @@
         const scheduled = data.cases.find(isScheduled);
         calendarDate = scheduled ? visit(scheduled).from : localDate();
       }
+      if (fieldId) {
+        restoreContext(history.state?.purView);
+        return listCases();
+      }
       if (calendarDemo || location.hash.startsWith('#zakazky')) {
         if (!calendarDemo) await refresh();
         const [, id, view] = location.hash.split('/');
+        restoreContext(history.state?.purView);
         workerCalendar = applicatorDemo || id === 'aplikator' || view === 'aplikator';
-        showAllJobs = !workerCalendar && id === 'seznam';
+        showAllJobs = !workerCalendar && (id === 'seznam' || (view === 'detail' && showAllJobs));
         const c = data.cases.find((c) => c.id === id);
         if (c && (!workerCalendar || isScheduled(c))) loadCase(c, view === 'detail' || view === 'kancelar');
         else await listCases();

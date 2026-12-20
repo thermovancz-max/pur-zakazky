@@ -246,5 +246,63 @@
       file: (id) => read('files', id),
     };
   }
-  return { snapshot, create, conflict, evaluation, repository };
+  // A local and a shared revision have independent counters. A new remote
+  // revision can replace a clean copy only, never unsaved local edits.
+  function syncInfo(local, remote, checked) {
+    if (!local) return { text: 'Ve firemní evidenci', remote: true };
+    const saved = local.evidence;
+    const dirty = !saved || saved.localVersion !== local.version;
+    if (remote && remote.version > (saved?.version || 0)) {
+      if (dirty) return { text: 'Místní i firemní změny', conflict: true, pending: true };
+      return { text: 'Novější firemní verze', remote: true };
+    }
+    if (!saved) return { text: 'Jen v prohlížeči', pending: true };
+    if (dirty) return { text: 'Změny jen v prohlížeči', pending: true };
+    if (!checked) return { text: 'Uloženo dříve · nyní neověřeno' };
+    if (remote?.version !== saved.version) return { text: 'Uložení nelze ověřit', pending: true };
+    return { text: 'Ve firemní evidenci' };
+  }
+
+  function registerRows(cases, summaries, archive) {
+    const locals = new Map(cases.map(c => [c.id, c]));
+    const shared = new Map((summaries || []).map(c => [c.id, c]));
+    const sources = new Map(cases.map(c => [c.sourceKey, c]));
+    const linked = new Set([...cases, ...(summaries || [])].map(c => c.archiveId).filter(Boolean));
+    const rows = [];
+    for (const id of new Set([...locals.keys(), ...shared.keys()])) {
+      const local = locals.get(id), remote = shared.get(id);
+      const sync = syncInfo(local, remote, summaries != null);
+      const c = sync.remote ? null : local;
+      const v = c ? (c.visit || c.form) : remote;
+      const phase = c?.phase ?? remote.phase;
+      const cancelled = c ? c.cancelled : remote.cancelled;
+      const form = c ? c.form : { outcome: remote.outcome, workDate: remote.started };
+      const from = phase >= 2 && !cancelled ? v.from : '';
+      rows.push({
+        id, sync, phase, cancelled, form, visit: { from, to: from && (v.to || from), time: v.time },
+        customer: c ? c.s.client.name : remote.customer,
+        place: c ? c.s.client.worksite : remote.place,
+        reference: c ? c.reference : remote.reference,
+        offer: c ? c.s.no : remote.offer || local?.s.no,
+        contract: c ? form.no : remote.contract || local?.form.no,
+        total: c ? c.s.totals.total : remote.total,
+        updated: c ? c.updated : remote.updatedAt,
+      });
+    }
+    for (const { id, state, quote, savedAt } of archive) {
+      if (linked.has(id)) continue;
+      const { job, rates } = state;
+      const sourceKey = JSON.stringify([offers.supplierFor(job, rates)?.ico?.trim(), job.number?.trim().toLowerCase()]);
+      const accepted = sources.get(sourceKey);
+      // A different revision with the same quote number must remain available.
+      if (accepted && accepted.s.totals.total === quote.total && JSON.stringify(accepted.input) === JSON.stringify(state)) continue;
+      rows.push({
+        id, phase: 0, customer: job.customer, place: job.address, offer: job.number,
+        updated: savedAt || job.date, total: quote.total, issued: job.date, supplier: quote.supplier,
+        sync: { text: 'Jen v prohlížeči', pending: true },
+      });
+    }
+    return rows.sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));
+  }
+  return { snapshot, create, conflict, evaluation, repository, registerRows, syncInfo };
 });

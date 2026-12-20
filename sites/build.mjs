@@ -10,7 +10,7 @@ const types = {
   '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml',
 };
 const runtime = [
-  'jobs.css', 'js/order-store.js', 'js/orders.js',
+  'jobs.css', 'js/order-store.js', 'js/orders.js', 'js/workspace-sync.js',
   'index.html', 'robots.txt', 'manifest.webmanifest', 'sw.js',
   'styles.css', 'workspace.css', 'client.css', 'offer.css',
   'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png',

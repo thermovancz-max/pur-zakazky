@@ -28,6 +28,7 @@
 </div>
 <div class="push">
 </div>
+<span id="cloudStatus" role="status" hidden></span>
 <button id="orderList" class="btn" type="button" title="Zakázky" aria-label="Zakázky"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/></svg><span>Zakázky</span></button>
 <button id="clientMode" class="btn" type="button" aria-pressed="false">Pro zákazníka</button>
 <button class="btn" id="newOfferBtn" type="button">Nová nabídka</button>
@@ -47,6 +48,12 @@
 </div>
 </header>
 <main id="workspace">
+<div id="cloudWarning" class="alert error" role="status" hidden>
+<span id="cloudMessage"></span>
+<button id="cloudRetry" class="btn" type="button">Zopakovat uložení</button>
+<button id="cloudRead" class="btn" type="button" hidden>Načíst firemní verzi</button>
+<button id="cloudWrite" class="btn" type="button" hidden>Ponechat místní verzi</button>
+</div>
 <div id="storageWarning" class="alert error" role="status" hidden>
 <span id="storageMessage"></span>
 <button type="button" class="btn" id="reloadStored" hidden>Načíst uložené údaje</button>
@@ -340,6 +347,7 @@ Rozměry a typ izolace</h2></div>
 </script>
 <script src="./js/storage.js">
 </script>
+<script src="./js/workspace-sync.js"></script>
 <script src="./js/offers.js">
 </script>
 <script src="./js/mapy-config.js">

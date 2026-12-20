@@ -1,6 +1,7 @@
 // Private Render preview. The static calculator and its local offline copy keep their own entry points.
 import { createServer } from 'node:http';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
+import { fieldArchive } from './integrations/field-archive.mjs';
 import { pathToFileURL } from 'node:url';
 import { readFileSync } from 'node:fs';
 import {
@@ -127,11 +128,46 @@ async function evidence(req, url, send, archive) {
   }
 }
 
-export function preview(worker, { password, origin, mapKey, archive }) {
+async function workspace(req, send, archive) {
+  if (!archive?.workspace || !archive?.saveWorkspace) return evidenceError(send, 'DISABLED');
+  const json = (value) => send(200, JSON.stringify(value), { 'Content-Type': 'application/json; charset=utf-8' });
+  try {
+    if (req.method === 'GET') return json(await archive.workspace());
+    if (req.method !== 'POST') return evidenceError(send, 'METHOD');
+    if (req.headers['content-type']?.split(';')[0] !== 'application/json') return evidenceError(send, 'MEDIA_TYPE');
+    const body = await bodyOf(req, 8 * 1024 * 1024);
+    if (!body) return evidenceError(send, 'TOO_LARGE');
+    let data;
+    try { data = JSON.parse(body); } catch { return evidenceError(send, 'INVALID'); }
+    if (!Array.isArray(data?.changes)) return evidenceError(send, 'INVALID');
+    return json(await archive.saveWorkspace({ changes: data.changes, requestId: data.requestId }));
+  } catch (error) {
+    return evidenceError(send, error?.code, error?.version);
+  }
+}
+
+// A field login uses a separate, randomly generated personal token. Only
+// digests are configured. Never grant a role from a URL or a browser flag.
+const tokenDigest = (token) => createHash('sha256').update(token).digest('hex');
+function fieldPage(id) {
+  return `<!doctype html><html lang="cs" data-protected data-evidence data-field="${id}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PUR · Moje výjezdy</title><style>body{margin:0;background:#f8f6f0}</style></head>
+<body><div id="ordersRoot"></div>
+<script src="/js/order-store.js"></script><script src="/js/orders.js"></script></body></html>`;
+}
+
+export function preview(worker, { password, origin, mapKey, archive, applicators = [] }) {
   if (!password || password.trim().length < 20) throw Error('Nastavte PUR_TEST_PASSWORD (alespoň 20 znaků).');
   if (!origin || new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin) {
     throw Error('Chybí HTTPS adresa služby.');
   }
+  if (!Array.isArray(applicators) || (applicators.length && !archive) ||
+      applicators.some(a => !/^[a-zA-Z0-9_-]{1,60}$/.test(a?.id || '') ||
+        typeof a.name !== 'string' || !a.name.trim() || a.name.length > 100 ||
+        !/^[a-f0-9]{64}$/.test(a.digest) || a.digest === tokenDigest(password)) ||
+      ['id', 'digest'].some(k => new Set(applicators.map(a => a[k])).size !== applicators.length))
+    throw Error('Neplatné nastavení účtů aplikátorů.');
   const sessions = new Map();
   const expected = Buffer.from(password);
   let attempts = 0,
@@ -145,30 +181,36 @@ export function preview(worker, { password, origin, mapKey, archive }) {
       if (req.url === '/healthz' && ['GET', 'HEAD'].includes(req.method)) return send(200, 'ok');
       const url = new URL(req.url, origin);
       if (url.origin !== origin || req.headers.host !== url.host) return send(403);
-      const isEvidence = url.pathname === evidenceRoot || url.pathname.startsWith(evidenceRoot + '/');
+      const isWorkspace = url.pathname === '/api/workspace';
+      const isEvidence = isWorkspace || url.pathname === evidenceRoot || url.pathname.startsWith(evidenceRoot + '/');
+      const fieldEntry = url.pathname === '/aplikator' && applicators.length > 0;
       if (url.pathname === '/login' && ['GET', 'HEAD'].includes(req.method))
         return send(303, '', { Location: '/' });
       const post = req.method === 'POST';
       if (post && req.headers.origin !== origin)
         return isEvidence ? evidenceError(send, 'FORBIDDEN') : send(403);
       const now = Date.now();
-      for (const [id, end] of sessions) if (now >= end) sessions.delete(id);
+      for (const [id, { end }] of sessions) if (now >= end) sessions.delete(id);
       const id = (req.headers.cookie || '')
         .split(/;\s*/)
         .find((s) => s.startsWith(cookie + '='))
         ?.slice(cookie.length + 1);
-      const redirect = (value, age) =>
+      const session = sessions.get(id);
+      const redirect = (value, age, destination = '/') =>
         send(303, '', {
-          Location: '/',
+          Location: destination,
           'Set-Cookie': cookie + '=' + value + '; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=' + age,
         });
-      const show = (msg = '', status = 200) =>
-        send(status, login.replace('<!--message-->', msg), { 'Content-Type': 'text/html; charset=utf-8' });
+      const show = (msg = '', status = 200) => {
+        const form = fieldEntry ? login.replace('Přístup ke kalkulačce', 'Moje výjezdy')
+          .replace('action="/login"', 'action="/aplikator"').replace('Přístupové heslo', 'Osobní přístupový kód') : login;
+        return send(status, form.replace('<!--message-->', msg), { 'Content-Type': 'text/html; charset=utf-8' });
+      };
       if (post && url.pathname === '/logout') {
         sessions.delete(id);
-        return redirect('', 0);
+        return redirect('', 0, session?.workerId ? '/aplikator' : '/');
       }
-      if (post && req.url === '/login') {
+      if (post && (req.url === '/login' || fieldEntry)) {
         if (now >= reset) {
           attempts = 0;
           reset = now + 60000;
@@ -179,19 +221,34 @@ export function preview(worker, { password, origin, mapKey, archive }) {
         const body = await bodyOf(req);
         if (!body) return send(413);
         const given = Buffer.from(new URLSearchParams(body.toString()).get('password') || '');
-        if (given.length !== expected.length || !timingSafeEqual(given, expected))
-          return show('Heslo nesouhlasí.', 401);
+        const digest = tokenDigest(given);
+        const account = applicators.find(a => timingSafeEqual(Buffer.from(a.digest), Buffer.from(digest)));
+        if (!account && (fieldEntry || given.length !== expected.length || !timingSafeEqual(given, expected)))
+          return show(fieldEntry ? 'Osobní kód nesouhlasí.' : 'Heslo nesouhlasí.', 401);
         const token = randomBytes(32).toString('hex');
         sessions.delete(id);
         if (sessions.size >= 128) sessions.delete(sessions.keys().next().value);
-        sessions.set(token, now + lifetime * 1000);
-        return redirect(token, lifetime);
+        sessions.set(token, { end: now + lifetime * 1000, workerId: account?.id });
+        return redirect(token, lifetime, account ? '/aplikator' : '/');
       }
-      if (!sessions.has(id)) {
+      if (!session) {
         if (isEvidence) return evidenceError(send, 'SESSION_EXPIRED');
-        return req.method === 'GET' && url.pathname === '/' ? show() : send(401);
+        return req.method === 'GET' && (url.pathname === '/' || fieldEntry) ? show() : send(401);
       }
+      if (isEvidence && req.headers['x-pur-context'] &&
+          req.headers['x-pur-context'] !== (session.workerId || 'office')) return evidenceError(send, 'SESSION_EXPIRED');
+      if (session.workerId) {
+        if (isWorkspace) return evidenceError(send, 'FORBIDDEN');
+        if (isEvidence) return await evidence(req, url, send, fieldArchive(archive, session.workerId));
+        if (req.method !== 'GET') return send(403);
+        if (url.pathname === '/') return send(303, '', { Location: '/aplikator' });
+        if (fieldEntry) return send(200, fieldPage(session.workerId), { 'Content-Type': 'text/html; charset=utf-8' });
+        if (!['/jobs.css', '/js/orders.js', '/js/order-store.js',
+          '/public/pdf/pdfmake.min.js', '/public/pdf/vfs_fonts.js'].includes(url.pathname)) return send(403);
+      }
+      if (isWorkspace) return await workspace(req, send, archive);
       if (isEvidence) return await evidence(req, url, send, archive);
+      if (fieldEntry && req.method === 'GET') return show();
       if (url.pathname === '/sw.js') return send(404);
       if (!['GET', 'HEAD', 'POST'].includes(req.method)) return send(405);
       const payload = post ? await bodyOf(req) : undefined;
@@ -205,8 +262,11 @@ export function preview(worker, { password, origin, mapKey, archive }) {
       const output = Object.fromEntries(result.headers);
       if (req.method === 'HEAD') return send(result.status, '', output);
       if (result.ok && (url.pathname === '/' || url.pathname === '/index.html')) {
+        const roster = applicators.length ? ' data-crew="' +
+          encodeURIComponent(JSON.stringify(applicators.map(({ id, name }) => ({ id, name })))) + '"' : '';
         const html = (await result.text())
-          .replace('<html lang="cs">', '<html lang="cs" data-protected' + (archive ? ' data-evidence' : '') + '>')
+          .replace('<html lang="cs">', '<html lang="cs" data-protected' + (archive ? ' data-evidence' : '') +
+            (archive?.workspace ? ' data-workspace' : '') + roster + '>')
           .replace('<button id="orderList"', logout + '<button id="orderList"');
         return send(200, html, output);
       }
@@ -226,6 +286,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const secret = process.env.PUR_STORAGE_SECRET;
   const app = preview(worker, {
     password: process.env.PUR_TEST_PASSWORD,
+    applicators: JSON.parse(process.env.PUR_APPLICATORS || '[]'),
     origin: process.env.RENDER_EXTERNAL_URL,
     mapKey: process.env.MAPY_API_KEY,
     archive: endpoint && secret ? googleArchive({ endpoint, secret }) : undefined,

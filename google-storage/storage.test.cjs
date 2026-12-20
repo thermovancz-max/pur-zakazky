@@ -1,230 +1,11 @@
 'use strict';
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const { memoryGoogle } = require('./memory-google.cjs');
+const { randomUUID, randomBytes } = require('node:crypto');
 const assert = require('node:assert/strict');
-const { randomUUID, randomBytes, createHash } = require('node:crypto');
 const test = require('node:test');
 const orders = require('../js/order-store.js');
 const calc = require('../js/calculator.js');
 const storage = require('../js/storage.js');
-
-function memoryGoogle() {
-  const values = new Map(),
-    assets = new Map(),
-    books = new Map();
-  const flags = { locked: false, fail: null };
-  const secret = randomBytes(32).toString('hex');
-  values.set('PUR_STORAGE_SECRET', secret);
-  const props = { getProperty: (k) => values.get(k) || null, setProperty: (k, v) => values.set(k, v) };
-  const iterator = (xs) => ({ hasNext: () => xs.length > 0, next: () => xs.shift() });
-  class Item {
-    constructor(name, parent) {
-      this.id = randomUUID();
-      this.name = name;
-      this.parent = parent;
-      this.sharing = 'private';
-      assets.set(this.id, this);
-    }
-    getName() {
-      return this.name;
-    }
-    getId() {
-      return this.id;
-    }
-    getUrl() {
-      return 'fixture/' + this.id;
-    }
-    getOwner() {
-      return { getEmail: () => 'owner@example.invalid' };
-    }
-    getEditors() {
-      return [];
-    }
-    getViewers() {
-      return [];
-    }
-    isTrashed() {
-      return false;
-    }
-    getSharingAccess() {
-      return this.sharing;
-    }
-    getParents() {
-      return iterator(this.parent ? [this.parent] : []);
-    }
-    moveTo(folder) {
-      this.parent = folder;
-      return this;
-    }
-    getBlob() {
-      return this.blob;
-    }
-    getMimeType() {
-      return this.blob.type;
-    }
-    getSize() {
-      return this.blob.bytes.length;
-    }
-  }
-  class Folder extends Item {
-    createFolder(name) {
-      return new Folder(name, this);
-    }
-    createFile(blob) {
-      const f = new Item(blob.name, this);
-      f.blob = blob;
-      return f;
-    }
-    children(name, folder) {
-      return iterator(
-        [...assets.values()].filter(
-          (i) => i.name === name && i.parent === this && i instanceof Folder === folder
-        )
-      );
-    }
-    getFoldersByName(name) {
-      return this.children(name, true);
-    }
-    getFilesByName(name) {
-      return this.children(name, false);
-    }
-  }
-  class Tab {
-    constructor(name) {
-      this.name = name;
-      this.rows = [];
-      this.max = 2;
-    }
-    setName(name) {
-      this.name = name;
-    }
-    setFrozenRows() {}
-    setColumnWidths() {}
-    getMaxRows() {
-      return this.max;
-    }
-    insertRowsAfter(at, n) {
-      assert.equal(at, this.max);
-      this.max += n;
-    }
-    getLastRow() {
-      return this.rows.length;
-    }
-    getRange(row, col, len, width) {
-      const tab = this;
-      assert(row >= 1 && col === 1 && len > 0 && len + row - 1 <= this.max);
-      return {
-        setFontWeight() {
-          return this;
-        },
-        setNumberFormat() {
-          return this;
-        },
-        setValues(v) {
-          if (flags.fail === tab.name) {
-            flags.fail = null;
-            throw new Error('injected failure');
-          }
-          assert.equal(v.length, len);
-          v.forEach((xs, i) => {
-            assert.equal(xs.length, width);
-            for (const x of xs) if (typeof x === 'string') assert(!x.startsWith('=') && x.length < 50000);
-            tab.rows[row + i - 1] = [...xs];
-          });
-          return this;
-        },
-        getValues() {
-          return Array.from({ length: len }, (_, i) => (tab.rows[row + i - 1] || []).slice(0, width));
-        },
-      };
-    }
-  }
-  class Book extends Item {
-    constructor(name) {
-      super(name);
-      this.tabs = [new Tab('List 1')];
-      books.set(this.id, this);
-    }
-    getSheets() {
-      return this.tabs;
-    }
-    getSheetByName(n) {
-      return this.tabs.find((s) => s.name === n);
-    }
-    insertSheet(n) {
-      const tab = new Tab(n);
-      this.tabs.push(tab);
-      return tab;
-    }
-  }
-  const ctx = vm.createContext({
-    PropertiesService: { getScriptProperties: () => props },
-    SpreadsheetApp: { create: (n) => new Book(n), openById: (id) => books.get(id), flush: () => {} },
-    DriveApp: {
-      Access: { PRIVATE: 'private' },
-      createFolder: (n) => new Folder(n),
-      getFolderById: (id) => assets.get(id),
-      getFileById: (id) => assets.get(id),
-    },
-    LockService: {
-      getScriptLock: () => ({
-        tryLock: () => (flags.locked ? false : (flags.locked = true)),
-        releaseLock: () => {
-          flags.locked = false;
-        },
-      }),
-    },
-    ContentService: {
-      MimeType: { JSON: 'application/json' },
-      createTextOutput: (s) => ({ setMimeType: () => s }),
-    },
-    Utilities: {
-      DigestAlgorithm: { SHA_256: 'sha256' },
-      computeDigest: (alg, data) => createHash(alg).update(Buffer.from(data)).digest(),
-      base64Encode: (b) => Buffer.from(b).toString('base64'),
-      base64Decode: (b) => [...new Int8Array(Buffer.from(b, 'base64'))],
-      newBlob: (b, type, name) => ({
-        name,
-        type,
-        bytes: Buffer.from(b),
-        getBytes: () => [...new Int8Array(Buffer.from(b))],
-        getDataAsString: () => Buffer.from(b).toString('utf8'),
-      }),
-    },
-  });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, 'Code.gs'), 'utf8'), ctx);
-  const call = (action, args = {}) => {
-    const contents = JSON.stringify({ secret, action, ...args });
-    return JSON.parse(
-      ctx.doPost({
-        postData: { type: 'application/json; charset=utf-8', length: Buffer.byteLength(contents), contents },
-      })
-    );
-  };
-  const tab = (name) => [...books.values()][0].getSheetByName(name);
-  const fetchImpl = async (_url, init) => {
-    const text = ctx.doPost({
-      postData: {
-        type: init.headers['Content-Type'],
-        length: Buffer.byteLength(init.body),
-        contents: init.body,
-      },
-    });
-    return new Response(text, { headers: { 'content-type': 'application/json; charset=utf-8' } });
-  };
-  return {
-    call,
-    ctx,
-    flags,
-    assets,
-    books,
-    values,
-    tab,
-    files: () => [...assets.values()].filter((a) => a.blob),
-    fetchImpl,
-  };
-}
 
 function makeRecord(number = 'N-2026-001') {
   const s = storage.defaults(calc.DEFAULT);
@@ -253,6 +34,168 @@ function makeRecord(number = 'N-2026-001') {
     requestId: randomUUID(),
   };
 }
+function workspaceChanges(id = 'ml-9q') {
+  const state = storage.defaults(calc.DEFAULT);
+  state.job.customer = '=Výpočet pouze jako text';
+  return [
+    { key: 'settings', expectedVersion: 0, value: { version: 1, rates: state.rates } },
+    {
+      key: 'draft',
+      expectedVersion: 0,
+      value: {
+        version: 1,
+        job: state.job,
+        customerAres: { ico: '11111111', fields: { customer: 'Žďárský zákazník' } },
+      },
+    },
+    {
+      key: 'quote:' + id,
+      expectedVersion: 0,
+      value: {
+        id,
+        state,
+        quote: { price: 7894.33, total: 9552.14 },
+        savedAt: '2026-12-20T19:00:00.000Z',
+      },
+    },
+  ];
+}
+
+test('Workspace initializes alongside a live job archive and restores full values and tombstones', async () => {
+  const db = memoryGoogle();
+  db.ctx.setup();
+  const { call, books, tab } = db;
+  assert.equal(books.values().next().value.tabs.length, 4);
+  assert.equal(call('workspace', { secret: 'wrong' }).error, 'UNAUTHORIZED');
+  assert.equal(books.values().next().value.tabs.length, 4);
+  const job = makeRecord();
+  job.record.archiveId = 'legacy-cached-no-9';
+  assert.equal(call('save', job).version, 1);
+  const { googleArchive } = await import('../integrations/google-archive.mjs');
+  const archive = googleArchive({
+    endpoint: 'https://script.google.com/macros/s/test/exec',
+    secret: db.values.get('PUR_STORAGE_SECRET'),
+    fetchImpl: db.fetchImpl,
+  });
+  assert.deepEqual(await archive.workspace(), { items: [] });
+  assert.equal(books.values().next().value.tabs.length, 6);
+  db.ctx.setup();
+  assert.equal(books.values().next().value.tabs.length, 6);
+  const changes = workspaceChanges();
+  changes[0].value.rates.testString = 'Příliš žluťoučký kůň úpěl ďábelské ódy.';
+  changes[0].value.rates.logo = 'data:image/png;base64,' + randomBytes(1024 * 1024).toString('base64');
+  changes[0].value.rates.chpb.logo = 'data:image/png;base64,' + randomBytes(1024 * 1024).toString('base64');
+  const write = { changes, requestId: randomUUID() };
+  assert.deepEqual(await archive.saveWorkspace(write), {
+    versions: { settings: 1, draft: 1, 'quote:ml-9q': 1 },
+  });
+  assert.equal(tab('Kalkulačka — verze').rows.length, 2);
+  assert(tab('Kalkulačka — data').rows.length > 10);
+  const byKey = new Map((await archive.workspace()).items.map((item) => [item.key, item]));
+  for (const { key, value } of changes) assert.deepEqual(byKey.get(key), { key, version: 1, value });
+  const remove = {
+    changes: [{ key: 'quote:ml-9q', expectedVersion: 1, value: null }],
+    requestId: randomUUID(),
+  };
+  assert.deepEqual(await archive.saveWorkspace(remove), { versions: { 'quote:ml-9q': 2 } });
+  assert.deepEqual(
+    (await archive.workspace()).items.find((x) => x.key === 'quote:ml-9q'),
+    {
+      key: 'quote:ml-9q',
+      version: 2,
+      value: null,
+    }
+  );
+  assert.equal(call('get', { id: job.record.id }).record.s.no, job.record.s.no);
+  assert.equal(call('list').items.length, 1);
+  assert.equal(call('list').items[0].archiveId, 'legacy-cached-no-9');
+});
+
+test('Workspace commits batches atomically and recovers data-only writes and lost replies', () => {
+  const { call, flags, tab, ctx } = memoryGoogle();
+  ctx.setup();
+  assert.deepEqual(call('workspace'), { ok: true, items: [] });
+  const journal = tab('Kalkulačka — verze');
+  const parts = tab('Kalkulačka — data');
+  const write = { changes: workspaceChanges(), requestId: randomUUID() };
+  flags.fail = parts.name;
+  assert.equal(call('saveWorkspace', write).error, 'STORAGE_ERROR');
+  assert.equal(parts.rows.length, 1);
+  flags.fail = journal.name;
+  assert.equal(call('saveWorkspace', write).error, 'STORAGE_ERROR');
+  assert(parts.rows.length > 1);
+  const stagedRows = parts.rows.length;
+  assert.equal(journal.rows.length, 1);
+  assert.deepEqual(call('workspace').items, []);
+  const reply = call('saveWorkspace', write);
+  assert.equal(reply.ok, true);
+  assert.equal(parts.rows.length, stagedRows);
+  assert.equal(journal.rows.length, 2);
+  assert.deepEqual(call('saveWorkspace', write), reply);
+  assert.equal(parts.rows.length, stagedRows);
+  assert.equal(journal.rows.length, 2);
+
+  const fresh = workspaceChanges();
+  fresh[1].expectedVersion = 1;
+  fresh[1].value.job.customer = 'Po potvrzení';
+  const stale = fresh[0];
+  assert.deepEqual(call('saveWorkspace', { changes: [fresh[1], stale], requestId: randomUUID() }), {
+    ok: false,
+    error: 'CONFLICT',
+    key: 'settings',
+    version: 1,
+  });
+  assert.equal(journal.rows.length, 2);
+  assert.equal(
+    call('workspace').items.find((x) => x.key === 'draft').value.job.customer,
+    '=Výpočet pouze jako text'
+  );
+  assert.deepEqual(call('saveWorkspace', { changes: [fresh[1]], requestId: randomUUID() }).versions, {
+    draft: 2,
+  });
+  assert.deepEqual(
+    call('saveWorkspace', write),
+    reply,
+    'old retries return first receipt without reversing the later edit'
+  );
+  assert.equal(call('workspace').items.find((x) => x.key === 'draft').value.job.customer, 'Po potvrzení');
+
+  const altered = structuredClone(write);
+  altered.changes[1].value.job.customer = 'Jiný požadavek';
+  assert.equal(call('saveWorkspace', altered).error, 'IDEMPOTENCY_CONFLICT');
+});
+
+test('Workspace rejects invalid keys, incompatible values, oversize data and changed chunks', async () => {
+  const db = memoryGoogle();
+  db.ctx.setup();
+  const { googleArchive } = await import('../integrations/google-archive.mjs');
+  const archive = googleArchive({
+    endpoint: 'https://script.google.com/macros/s/test/exec',
+    secret: db.values.get('PUR_STORAGE_SECRET'),
+    fetchImpl: db.fetchImpl,
+  });
+  const write = (changes, requestId = randomUUID()) => ({ changes, requestId });
+  const [settings, draft, offer] = workspaceChanges();
+  for (const values of [
+    [{ ...settings, key: '__proto__' }],
+    [{ ...settings, value: null }],
+    [{ ...draft, value: { version: 2, job: {} } }],
+    [{ ...offer, key: 'quote:another' }],
+    [settings, settings],
+  ]) {
+    assert.equal(db.call('saveWorkspace', write(values)).error, 'INVALID');
+    await assert.rejects(archive.saveWorkspace(write(values)), { code: 'INVALID' });
+  }
+  const hugeDraft = { ...draft, value: { version: 1, job: { text: 'é'.repeat((3 * 1024 * 1024) / 2) } } };
+  await assert.rejects(archive.saveWorkspace(write([hugeDraft])), { code: 'TOO_LARGE' });
+  assert.equal(db.call('saveWorkspace', write([hugeDraft])).error, 'TOO_LARGE');
+  assert.equal(db.call('saveWorkspace', write([draft])).ok, true);
+  await assert.rejects(archive.saveWorkspace(write([draft])), { code: 'CONFLICT', key: 'draft', version: 1 });
+  const row = db.tab('Kalkulačka — data').rows[1];
+  row[3] = row[3].substring(0, row[3].length - 4) + 'AAAA';
+  await assert.rejects(archive.workspace(), { code: 'INTEGRITY' });
+});
+
 test('Only manual setup provisions a private sheet, and is safe to repeat', () => {
   const { ctx, call, books, assets, values, flags } = memoryGoogle();
   assert.equal(call('list', { secret: 'wrong' }).error, 'UNAUTHORIZED');

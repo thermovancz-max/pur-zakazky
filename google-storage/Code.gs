@@ -23,6 +23,15 @@ const PUR_ = {
   chunk: 32000,
 };
 
+const WORKSPACE_ = {
+  journal: ['Požadavek', 'Otisk požadavku', 'Změny'],
+  parts: ['Požadavek', 'Klíč', 'Část', 'Obsah'],
+  names: { journal: 'Kalkulačka — verze', parts: 'Kalkulačka — data' },
+  maxChanges: 250,
+  maxValueBytes: 3 * 1024 * 1024, // Two 1 MiB supplier logos, plus Base64 and settings.
+  maxBatchBytes: 8 * 1024 * 1024,
+};
+
 function check_(test, code, version) {
   if (!test) {
     const err = new Error(code || 'INVALID');
@@ -119,9 +128,14 @@ function doPost(e) {
     const props = PropertiesService.getScriptProperties();
     const secret = props.getProperty('PUR_STORAGE_SECRET');
     check_(secret && secret.trim().length >= 32 && req && req.secret === secret, 'UNAUTHORIZED');
-    check_(['save', 'stage', 'list', 'get', 'file'].includes(req.action));
+    check_(['save', 'stage', 'list', 'get', 'file', 'workspace', 'saveWorkspace'].includes(req.action));
     delete req.secret;
-    result = locked_(() => execute_(open_(props, false), req));
+    result = locked_(() => {
+      const db = open_(props, false);
+      if (req.action === 'workspace' || req.action === 'saveWorkspace')
+        return executeWorkspace_(openWorkspace_(props, db.book), req);
+      return execute_(db, req);
+    });
   } catch (err) {
     result = err.pur || { ok: false, error: 'STORAGE_ERROR' };
   }
@@ -154,6 +168,258 @@ function stable_(v) {
       .join(',') +
     '}'
   );
+}
+function workspaceKey_(key) {
+  return (
+    key === 'settings' ||
+    key === 'draft' ||
+    (typeof key === 'string' && /^quote:[A-Za-z0-9_-]{1,100}$/.test(key))
+  );
+}
+function workspaceValue_(key, value) {
+  const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  if (key === 'settings') return isObject(value) && value.version === 1 && isObject(value.rates);
+  if (key === 'draft')
+    return (
+      isObject(value) &&
+      value.version === 1 &&
+      isObject(value.job) &&
+      (value.customerAres === undefined || isObject(value.customerAres))
+    );
+  return (
+    value === null ||
+    (isObject(value) &&
+      value.id === key.slice(6) &&
+      isObject(value.state) &&
+      isObject(value.state.job) &&
+      isObject(value.state.rates) &&
+      isObject(value.quote) &&
+      Number.isFinite(value.quote.price) &&
+      (value.savedAt === undefined || typeof value.savedAt === 'string'))
+  );
+}
+
+// Workspace sheets are initialized under the same lock as archive jobs. Existing pilots
+// get the new tabs on their first authenticated call, without changing their job sheets.
+function openWorkspace_(props, book) {
+  const db = {};
+  const ready = props.getProperty('PUR_WORKSPACE_READY') === '1';
+  for (const kind of Object.keys(WORKSPACE_.names)) {
+    let tab = book.getSheetByName(WORKSPACE_.names[kind]);
+    if (!tab && !ready) tab = book.insertSheet(WORKSPACE_.names[kind]);
+    check_(tab, 'INTEGRITY');
+    const header = WORKSPACE_[kind];
+    if (!ready && tab.getLastRow() === 0) {
+      if (tab.getMaxColumns() > header.length)
+        tab.deleteColumns(header.length + 1, tab.getMaxColumns() - header.length);
+      tab.getRange(1, 1, 1, header.length).setValues([header]).setFontWeight('bold');
+      tab.setFrozenRows(1);
+    }
+    check_(tab.getRange(1, 1, 1, header.length).getValues()[0].join('|') === header.join('|'), 'INTEGRITY');
+    db[kind] = tab;
+  }
+  if (!ready) {
+    SpreadsheetApp.flush();
+    props.setProperty('PUR_WORKSPACE_READY', '1');
+  }
+  return db;
+}
+
+function workspaceIndex_(db) {
+  const current = new Map(),
+    receipts = new Map();
+  const lastPart = db.parts.getLastRow();
+  for (const [request, fingerprint, metadata] of rows_(db.journal, WORKSPACE_.journal.length)) {
+    check_(typeof request === 'string' && request.startsWith('req:') && !receipts.has(request), 'INTEGRITY');
+    check_(typeof fingerprint === 'string' && fingerprint.startsWith('sha:'), 'INTEGRITY');
+    check_(typeof metadata === 'string' && metadata.startsWith('m:'), 'INTEGRITY');
+    let changes;
+    try {
+      changes = JSON.parse(metadata.slice(2));
+    } catch (_) {
+      check_(false, 'INTEGRITY');
+    }
+    check_(
+      Array.isArray(changes) && changes.length > 0 && changes.length <= WORKSPACE_.maxChanges,
+      'INTEGRITY'
+    );
+    const versions = {};
+    for (const change of changes) {
+      check_(Array.isArray(change) && change.length === 5, 'INTEGRITY');
+      const [key, version, start, count, hash] = change;
+      check_(workspaceKey_(key) && !(key in versions), 'INTEGRITY');
+      const previous = current.get(key);
+      check_(Number.isSafeInteger(version) && version === (previous ? previous.version : 0) + 1, 'INTEGRITY');
+      check_(
+        count === 0
+          ? key.startsWith('quote:') && start === 0 && hash === ''
+          : Number.isSafeInteger(count) &&
+              count > 0 &&
+              count <= Math.ceil((WORKSPACE_.maxValueBytes * 4) / 3 / PUR_.chunk) + 1 &&
+              Number.isSafeInteger(start) &&
+              start >= 2 &&
+              start + count - 1 <= lastPart &&
+              typeof hash === 'string' &&
+              hash.startsWith('sha:'),
+        'INTEGRITY'
+      );
+      current.set(key, { key, version, start, count, hash, request });
+      versions[key] = version;
+    }
+    receipts.set(request, { fingerprint, versions });
+  }
+  return { current, receipts };
+}
+
+function decodeWorkspaceValue_(entry, rows) {
+  const encoded = rows
+    .map(([request, key, seq, content], index) => {
+      check_(
+        request === entry.request &&
+          key === entry.key &&
+          seq !== '' &&
+          Number(seq) === index &&
+          typeof content === 'string' &&
+          content.startsWith('d:'),
+        'INTEGRITY'
+      );
+      return content.slice(2);
+    })
+    .join('');
+  check_(digest_(encoded) === entry.hash, 'INTEGRITY');
+  let value;
+  try {
+    check_(encoded.startsWith('gz:') || encoded.startsWith('js:'), 'INTEGRITY');
+    let blob = Utilities.newBlob(Utilities.base64Decode(encoded.slice(3)));
+    if (encoded.startsWith('gz:')) blob = Utilities.ungzip(blob);
+    check_(blob.getBytes().length <= WORKSPACE_.maxValueBytes, 'INTEGRITY');
+    value = JSON.parse(blob.getDataAsString('UTF-8'));
+  } catch (_) {
+    check_(false, 'INTEGRITY');
+  }
+  check_(workspaceValue_(entry.key, value), 'INTEGRITY');
+  return value;
+}
+
+function listWorkspace_(db, current) {
+  const items = [];
+  const active = [...current.values()].filter((row) => row.count > 0).sort((a, b) => a.start - b.start);
+  // Read consecutive live records together. Skip gaps of obsolete payloads and keep
+  // each range bounded even after a large migration of local quotes.
+  for (let first = 0; first < active.length;) {
+    const start = active[first].start;
+    let stop = start + active[first].count,
+      next = first + 1;
+    while (
+      next < active.length &&
+      active[next].start === stop &&
+      active[next].start + active[next].count - start <= 100
+    ) {
+      stop += active[next].count;
+      next++;
+    }
+    const rows = db.parts.getRange(start, 1, stop - start, WORKSPACE_.parts.length).getValues();
+    for (let i = first; i < next; i++) {
+      const entry = active[i];
+      const offset = entry.start - start;
+      const value = decodeWorkspaceValue_(entry, rows.slice(offset, offset + entry.count));
+      items.push({ key: entry.key, version: entry.version, value });
+    }
+    first = next;
+  }
+  for (const row of current.values())
+    if (row.count === 0) items.push({ key: row.key, version: row.version, value: null });
+  return { ok: true, items };
+}
+
+function executeWorkspace_(db, req) {
+  const { current, receipts } = workspaceIndex_(db);
+  if (req.action === 'workspace') return listWorkspace_(db, current);
+  const request = 'req:' + uuid_(req.requestId);
+  check_(Array.isArray(req.changes) && req.changes.length > 0 && req.changes.length <= WORKSPACE_.maxChanges);
+  const keys = new Set();
+  let size = 0;
+  const changes = req.changes.map((change) => {
+    check_(change && workspaceKey_(change.key) && !keys.has(change.key));
+    keys.add(change.key);
+    const { key, expectedVersion, value } = change;
+    check_(
+      Number.isSafeInteger(expectedVersion) &&
+        expectedVersion >= 0 &&
+        expectedVersion < Number.MAX_SAFE_INTEGER
+    );
+    check_(workspaceValue_(key, value));
+    if (value === null) return { key, expectedVersion, value, encoded: null };
+    const blob = Utilities.newBlob(JSON.stringify(value));
+    const bytes = blob.getBytes();
+    size += bytes.length;
+    check_(bytes.length <= WORKSPACE_.maxValueBytes && size <= WORKSPACE_.maxBatchBytes, 'TOO_LARGE');
+    const gzip = bytes.length >= 16384 ? Utilities.gzip(blob).getBytes() : [];
+    const encoded =
+      gzip.length && gzip.length < bytes.length
+        ? 'gz:' + Utilities.base64Encode(gzip)
+        : 'js:' + Utilities.base64Encode(bytes);
+    return { key, expectedVersion, value, encoded };
+  });
+  // Key order in the JSON transport must not change the idempotency result.
+  let fingerprint;
+  try {
+    fingerprint = digest_(
+      stable_(changes.map(({ key, expectedVersion, value }) => [key, expectedVersion, value]))
+    );
+  } catch (_) {
+    check_(false);
+  }
+  const receipt = receipts.get(request);
+  if (receipt) {
+    check_(receipt.fingerprint === fingerprint, 'IDEMPOTENCY_CONFLICT');
+    return { ok: true, versions: receipt.versions };
+  }
+  for (const { key, expectedVersion } of changes) {
+    const stored = current.get(key);
+    const version = stored ? stored.version : 0;
+    if (version !== expectedVersion) return { ok: false, error: 'CONFLICT', key, version };
+  }
+
+  const parts = [];
+  const records = changes.map(({ key, expectedVersion, encoded }) => {
+    if (encoded === null) return [key, expectedVersion + 1, 0, 0, ''];
+    const offset = parts.length;
+    for (let i = 0; i < encoded.length; i += PUR_.chunk)
+      parts.push([request, key, i / PUR_.chunk, 'd:' + encoded.slice(i, i + PUR_.chunk)]);
+    return [key, expectedVersion + 1, offset, parts.length - offset, digest_(encoded)];
+  });
+  let start = db.parts.getLastRow() + 1;
+  if (parts.length) {
+    const prior = start - parts.length;
+    // A previous attempt can leave a complete batch of chunks without a receipt.
+    // Recover it if it is still the tail, otherwise leave it unreachable.
+    if (
+      prior >= 2 &&
+      db.parts
+        .getRange(prior, 1, parts.length, WORKSPACE_.parts.length)
+        .getValues()
+        .every(
+          (row, i) =>
+            row.length === parts[i].length &&
+            row.every((cell, j) =>
+              j === 2 ? cell !== '' && Number(cell) === parts[i][j] : cell === parts[i][j]
+            )
+        )
+    )
+      start = prior;
+    else put_(db.parts, start, parts);
+    SpreadsheetApp.flush();
+  }
+  for (const row of records) if (row[3]) row[2] += start;
+  const meta = 'm:' + JSON.stringify(records);
+  check_(meta.length < 49000, 'TOO_LARGE');
+  // One receipt row publishes the entire batch. Uncommitted chunks are ignored.
+  put_(db.journal, db.journal.getLastRow() + 1, [[request, fingerprint, meta]]);
+  SpreadsheetApp.flush();
+  const versions = {};
+  for (const [key, version] of records) versions[key] = version;
+  return { ok: true, versions };
 }
 function validate_(r) {
   check_(r && r.s && r.s.client && r.s.supplier && r.form && r.input && r.model);
@@ -211,6 +477,14 @@ function brief_(r, version) {
     id: r.id,
     reference: r.reference,
     customer: r.s.client.name,
+    place: r.s.client.worksite || '',
+    offer: r.s.no || '',
+    archiveId: r.archiveId || '',
+    contract: r.form.no || '',
+    outcome: r.form.outcome || '',
+    started: !!(r.form.workDate || r.form.done || r.form.cycles || r.form.packs),
+    time: v.time || '',
+    workerId: (r.visit && r.visit.workerId) || '',
     phase: r.phase,
     version,
     updatedAt: new Date().toISOString(),

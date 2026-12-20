@@ -262,7 +262,7 @@
       cost: calculation.cost, contribution: Math.round(calculation.contribution * 100) / 100,
     };
     const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-    records.unshift({ id, state: clone(state), quote });
+    records.unshift({ id, savedAt: new Date().toISOString(), state: clone(state), quote });
     storage.setItem(KEYS.archive, JSON.stringify(records));
   }
 

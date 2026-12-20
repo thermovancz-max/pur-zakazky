@@ -25,7 +25,13 @@ const pos = value => Number.isFinite(value) && value > 0;
 const nonneg = value => Number.isFinite(value) && value >= 0;
 let storage;
 try { storage = window.localStorage; } catch { storage = null; }
-const loaded = PURStorage.load(storage, DEFAULT, today());
+let loaded = PURStorage.load(storage, DEFAULT, today());
+let cloudReady = false;
+function workspaceChanged(result) {
+  if (!cloudReady || (result && (!result.ok || result.stale || result.warning))) return;
+  $('cloudStatus').textContent = 'Čeká na uložení';
+  window.purCloud.changed();
+}
 let state = loaded.state;
 let j = state.job;
 let r = state.rates;
@@ -62,6 +68,7 @@ function showStorageStatus(result) {
 function save(options) {
   const result = loaded.save(state, options);
   showStorageStatus(result);
+  workspaceChanged(result);
   return result.ok;
 }
 
@@ -1261,7 +1268,8 @@ $('saveJob').onclick = () => {
   if (calculation.errors.length || missingPrintDetails(calculation).length) return;
   try {
     PURStorage.addToArchive(storage, state, currentOffer(calculation), calculation);
-    renderArchive('Nabídka uložena.');
+    workspaceChanged();
+    renderArchive(cloudReady ? 'Uloženo v prohlížeči. Čekám na potvrzení z evidence.' : 'Nabídka uložena.');
   } catch {
     $('archiveStatus').textContent = 'Zakázku se nepodařilo uložit. Zkontrolujte místo v prohlížeči a stáhněte zálohu JSON v Nastavení.';
   }
@@ -1276,22 +1284,30 @@ $('savedJobs').addEventListener('click', event => {
     const record = PURStorage.readArchive(storage).find(row => row.id === (loadJob || removeJob));
     if (!record) return renderArchive('Záznam již v seznamu není.');
     if (removeJob) {
-      if (!confirm('Smazat tuto uloženou verzi? Rozpracovaná nabídka zůstane beze změny.')) return;
+      if (!confirm(cloudReady ? 'Smazat uloženou verzi i z firemní evidence? Rozpracovaná nabídka zůstane.' :
+        'Smazat tuto uloženou verzi? Rozpracovaná nabídka zůstane beze změny.')) return;
       PURStorage.removeFromArchive(storage, removeJob);
+      workspaceChanged();
       return renderArchive('Verze smazána.');
     }
-    if (!confirm('Nahradit rozpracovanou nabídku i nastavení uloženou verzí? Aktuální nabídku můžete nejdřív uložit do seznamu.')) return;
-    const next = PURStorage.normalize(record.state, DEFAULT, { snapshot: true });
-    const result = loaded.save(next, { requireComplete: true });
-    showStorageStatus(result);
-    if (!result.ok || result.stale || result.warning) return;
-    displayState(next);
-    showWorkspaceTab('calculation');
-    notify('Načtena uložená zakázka včetně původních sazeb.');
+    openSavedQuote(record);
   } catch {
     renderArchive('Změnu se nepodařilo provést. Zkontrolujte uložená data.');
   }
 });
+
+function openSavedQuote(record) {
+  if (!confirm('Nahradit rozpracovanou nabídku i nastavení uloženou verzí? Aktuální nabídku můžete nejdřív uložit do seznamu.')) return false;
+  const next = PURStorage.normalize(record.state, DEFAULT, { snapshot: true });
+  const result = loaded.save(next, { requireComplete: true });
+  showStorageStatus(result);
+  if (!result.ok || result.stale || result.warning) return false;
+  workspaceChanged(result);
+  displayState(next);
+  showWorkspaceTab('calculation');
+  notify('Načtena uložená nabídka včetně původních sazeb.');
+  return true;
+}
 
 $('exportJobs').onclick = () => {
   try {
@@ -1547,6 +1563,49 @@ document.addEventListener('keydown', event => {
   }
 });
 
+function connectWorkspace() {
+  const status = $('cloudStatus');
+  status.hidden = false;
+  status.textContent = 'Načítám evidenci…';
+  let last = {};
+  const cloud = window.purCloud = PURWorkspaceSync.create({
+    storage,
+    onStatus(detail) {
+      last = detail;
+      const { message, error, conflict, pending } = detail;
+      status.textContent = conflict ? 'Rozdílné verze' : error ? 'Neuloženo v evidenci' : pending ? 'Ukládám…' : 'Uloženo v evidenci';
+      status.title = message;
+      status.classList.toggle('syncError', !!error);
+      $('cloudWarning').hidden = !error;
+      $('cloudMessage').textContent = message;
+      $('cloudRetry').hidden = !!conflict;
+      $('cloudRead').hidden = $('cloudWrite').hidden = !conflict;
+      if ($('storageWarning').hidden) $('saveStatus').textContent = message;
+      if (!pending && !error && $('archiveStatus').textContent.includes('Čekám na potvrzení'))
+        $('archiveStatus').textContent = 'Nabídka uložena ve firemní evidenci.';
+      window.dispatchEvent(new Event('pur-sync'));
+    },
+    onRestore() {
+      const current = PURStorage.load(storage, DEFAULT, today());
+      if (current.warning) return showStorageStatus({ ok: false, warning: current.warning });
+      loaded = current;
+      if (JSON.stringify(current.state) !== JSON.stringify(state)) displayState(current.state);
+      renderArchive();
+    },
+  });
+  $('cloudRetry').onclick = () => cloud.flush();
+  $('cloudRead').onclick = () => {
+    if (confirm('Převzít firemní verzi u rozdílných údajů? Přepíšete místní změny v konfliktu. Pro jistotu můžete nejdřív stáhnout zálohu v Nastavení.')) cloud.useRemote();
+  };
+  $('cloudWrite').onclick = () => {
+    if (confirm('Nahradit rozdílné firemní údaje místní verzí pro všechny obchodníky?')) cloud.useLocal();
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || last.pending || status.textContent === 'Čeká na uložení') cloud.flush();
+  });
+  return cloud;
+}
+const cloudSync = document.documentElement.hasAttribute('data-workspace') ? connectWorkspace() : null;
 buildForm();
 renderArchive();
 let clientFrom;
@@ -1555,6 +1614,10 @@ if (tabNames.includes(clientFrom)) setClientMode(true, clientFrom);
 render();
 if (loaded.warning) showStorageStatus({ ok: true, warning: loaded.warning });
 else save();
+if (cloudSync) {
+  cloudReady = true;
+  cloudSync.start({ preserveInitial: loaded.migrated });
+}
 
 if ('serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:' && !document.documentElement.hasAttribute('data-protected')) {
   let updateRequested = false;
