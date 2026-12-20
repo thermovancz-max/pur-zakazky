@@ -1,0 +1,1650 @@
+/* Main calculator workspace: inputs, route and persistent result column. */
+:root {
+  --forest: #133421;
+  --lime: #98cd24;
+  --lime-edge: #80ae1b;
+  --workspace-accent: #285a3b;
+  --workspace-ink: #1a3024;
+  --workspace-line: #d5ded6;
+  --panel-shadow: 0 1px 2px #183d2416, 0 4px 10px -4px #203d2333, inset 0 -2px 3px #24442205;
+  --panel-heading: linear-gradient(180deg, #fbfcfa 0%, #f6f8f6 42%, #eef2ee 100%);
+}
+:root, body {
+  background: #f8f7f2;
+}
+#workspaceHeader .bar,
+#workspace {
+  max-width: 1480px;
+}
+#workspaceHeader .bar {
+  padding-top: 11px;
+  padding-bottom: 11px;
+  gap: 10px;
+}
+#workspaceHeader .brand {
+  font-size: 22px;
+}
+#workspaceHeader .brand small {
+  font-size: 14px;
+}
+#workspaceHeader .mobileQuote {
+  display: none;
+}
+#workspace {
+  padding: 18px 20px 24px;
+  color: var(--workspace-ink);
+}
+#workspace .workspaceLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 370px;
+  gap: 20px;
+  align-items: start;
+}
+#workspace .workspaceInputs,
+#workspace .workspaceTabPanel {
+  min-width: 0;
+}
+#workspace .workspaceTabs {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 12px;
+  border: 1px solid #cfd8d0;
+  border-radius: 8px;
+  background: #edf1ec;
+}
+#workspace .workspaceTabs button {
+  flex: 1 1 0;
+  padding: 9px 12px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 5px;
+  color: #304436;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+#workspace .workspaceTabs button[aria-selected="true"] {
+  background: linear-gradient(160deg, #275738, #1c442c);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px #8ab345, 0 1px 3px #183d2424;
+}
+#workspace .workspaceTabs button:hover:not([aria-selected="true"]) {
+  background: #e9f1e7;
+}
+#workspace .section {
+  border: 1px solid #c9d4cb;
+  border-radius: 8px;
+  background: #fff;
+  margin: 0 0 14px;
+  box-shadow: var(--panel-shadow);
+}
+#workspace .sectionTitle,
+#workspace .technicalSection > h3,
+#workspace .customerSection > h3,
+#workspace #offerOptions .section > h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid #d1dbd3;
+  border-left: 4px solid var(--workspace-accent);
+  background: var(--panel-heading);
+  box-shadow: inset 0 1px 0 #ffffffed, inset 0 -1px 0 #e2e8e080, 0 1px 3px #18381f10;
+  color: #1a3024;
+  font-size: 17px;
+  font-weight: 750;
+  line-height: 1.3;
+}
+#workspace .sectionTitle h2 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: inherit;
+  line-height: inherit;
+}
+#workspace .field label {
+  color: #273f30;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+#workspace .field {
+  gap: 5px;
+  min-width: 0;
+}
+#workspace .field input,
+#workspace .field select {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 5px 9px;
+  border: 1px solid #becdc1;
+  border-radius: 5px;
+  background: #fff;
+  color: #1a3024;
+  font-size: 15px;
+  line-height: 1.25;
+}
+#workspace .field input:focus,
+#workspace .field select:focus {
+  border-color: #285a3b;
+}
+#workspace .fieldHelp {
+  font-size: 12px;
+  line-height: 1.35;
+  color: #526658;
+}
+#workspace #jobForm {
+  display: block;
+  margin: 0;
+}
+#workspace #jobForm > .section > .fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px 16px 16px;
+}
+#workspace #jobForm .fields .field {
+  grid-column: span 1;
+}
+@media screen and (min-width: 601px) and (max-width: 1199px) {
+  #workspace #jobForm #wrap_job_construction {
+    grid-column: span 2;
+  }
+}
+#workspace #customerForm .fields {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px 16px 16px;
+}
+#workspace #customerForm .span2 {
+  grid-column: span 2;
+}
+#workspace #customerForm #wrap_job_contact,
+#workspace #customerForm #wrap_job_detail {
+  grid-column: span 2;
+}
+#workspace #offerOptions .fields {
+  grid-template-columns: 1fr 1.2fr;
+  gap: 16px;
+  padding: 14px 16px 16px;
+  align-items: start;
+}
+#workspace #offerOptions input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+#workspace #offerOptions .checkfield {
+  min-height: 36px;
+  gap: 8px;
+}
+#workspace #wrap_job_advance {
+  flex-wrap: wrap;
+}
+#workspace #wrap_job_advancePercent {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  order: 3;
+}
+#workspace #offerOptions #job_advancePercent {
+  width: 86px;
+  text-align: right;
+}
+#workspace #job_advancePercent[aria-invalid=true] {
+  border-color: #b83a30;
+}
+#workspace #advanceSummary {
+  order: 4;
+  flex-basis: 100%;
+}
+#workspace #advanceSummary:empty {
+  display: none;
+}
+#workspace #wrap_job_advancePercent:has([aria-invalid=true]) + #advanceSummary {
+  color: #a42a25;
+}
+#workspace .routeSection {
+  padding: 0;
+}
+#workspace .originBadge {
+  font-size: 13px;
+  font-weight: 400;
+  color: #4c634f;
+}
+#workspace .originBadge strong {
+  font-weight: 650;
+}
+#workspace .routeBody {
+  padding: 12px 16px 0;
+}
+#workspace .routeFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+#workspace #routeAddressControl {
+  grid-column: auto;
+}
+#workspace #calculateRoute {
+  height: 36px;
+  min-height: 36px;
+  padding: 5px 12px;
+  border-color: var(--lime-edge);
+  background: var(--lime);
+  color: #122f18;
+  font-size: 14px;
+  white-space: nowrap;
+}
+#workspace .routeStatusLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 0 10px;
+  min-height: 34px;
+  font-size: 13px;
+  line-height: 1.3;
+  color: #4a6350;
+}
+#workspace #routeStatus {
+  flex: 1 1 230px;
+}
+#workspace #routeStatus[data-state="error"] {
+  color: #9e332b;
+}
+#workspace #routeStatus[data-state="ready"] {
+  color: #17684f;
+}
+#workspace .mapyAttribution {
+  min-height: 20px;
+  align-self: center;
+  padding: 0;
+}
+#workspace .mapyAttribution img {
+  height: 14px;
+}
+#workspace .routeWarning {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid #dfbf77;
+  border-radius: 5px;
+  background: #fff6dc;
+  color: #6a4710;
+  font-size: 13px;
+  line-height: 1.35;
+}
+#workspace .routeTotals {
+  display: grid;
+  grid-template-columns: 125px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  padding: 12px 0;
+  border-top: 1px solid #e1e9e1;
+}
+#workspace #logisticsSummary {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 12px;
+  min-width: 0;
+}
+#workspace .logisticsMetric {
+  min-width: 0;
+  line-height: 1.25;
+}
+#workspace .logisticsMetric span,
+#workspace .logisticsMetric small {
+  display: block;
+  color: #4c6251;
+  font-size: 12px;
+  font-weight: 400;
+}
+#workspace .logisticsMetric strong {
+  display: block;
+  margin-top: 7px;
+  font-size: 17px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+#workspace .logisticsMetric small {
+  margin-top: 3px;
+}
+#workspace #logisticsSummary[data-mode="overnight"] .logisticsMetric:last-child strong {
+  color: #8c5a0e;
+}
+#workspace #enableAutoLogistics {
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+#workspace .routeDetails {
+  margin: 0 -16px;
+}
+#workspace #routeDetailsText {
+  margin-inline: 0;
+  padding: 0 16px;
+  font-size: 13px;
+  color: #49604f;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#workspace #routeDetailsText:empty {
+  display: none;
+}
+#workspace #logisticsControls .section {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+}
+#workspace #logisticsControls h3 {
+  display: none;
+}
+#workspace #logisticsControls .fields {
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  padding: 10px 16px 14px;
+  gap: 10px;
+}
+#workspace #routeCandidates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 6px;
+  margin: 8px 0 0;
+  border: 1px solid #b5c9b3;
+  background: #f2f7ef;
+  border-radius: 6px;
+}
+#workspace #routeCandidates p {
+  margin: 4px 6px 6px;
+  color: #325539;
+  font-size: 13px;
+}
+/* Keep the address and travel summary on one line when both fit. */
+#workspace .routeSection {
+  container-type: inline-size;
+}
+@container (min-width: 818px) {
+  #workspace .routeBody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(418px, 51%);
+    column-gap: 16px;
+  }
+  #workspace .routeFields, #workspace .routeStatusLine {
+    grid-column: 1;
+    min-width: 0;
+  }
+  #workspace .routeStatusLine {
+    grid-row: 2;
+    min-height: 28px;
+    padding: 4px 0;
+  }
+  #workspace .routeTotals {
+    grid-area: 1 / 2 / span 2;
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 14px;
+    padding: 0;
+    border: 0;
+  }
+  #workspace #logisticsSummary {
+    gap: 8px;
+  }
+  #workspace .logisticsMetric strong {
+    font-size: 15px;
+    margin-top: 9px;
+  }
+  #workspace #calculateRoute {
+    padding-inline: 8px;
+  }
+  #workspace .routeBody > :is(#routeCandidates, #routeWarning, #enableAutoLogistics, .routeDetails) {
+    grid-column: 1 / -1;
+  }
+  #workspace #routeCandidates {
+    margin: 0 0 8px;
+  }
+  #workspace #enableAutoLogistics {
+    justify-self: start;
+  }
+}
+@media screen and (min-width: 1041px) {
+  #workspace :is(#calculationPanel, #customerPanel) :is(.sectionTitle, .technicalSection > h3, .customerSection > h3, #offerOptions .section > h3) {
+    padding: 8px 14px;
+  }
+  #workspace #jobForm > .section > .fields,
+  #workspace #customerForm .fields, #workspace #offerOptions .fields {
+    padding: 9px 14px 11px;
+    gap: 8px 12px;
+  }
+  #workspace #jobForm .field, #workspace #customerForm .field {
+    gap: 3px;
+  }
+  #workspace .routeBody {
+    padding-top: 9px;
+  }
+  #workspace #jobForm > .section, #workspace #customerForm .section, #workspace #offerOptions .section {
+    margin-bottom: 12px;
+  }
+}
+#workspace .routeChoice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 44px;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  background: #fff;
+}
+#workspace .routeChoice:hover {
+  border-color: #235439;
+  background: #eff8e9;
+}
+#workspace .routeChoiceName {
+  font-size: 15px;
+  font-weight: 650;
+}
+#workspace .routeChoiceLocation {
+  font-size: 12px;
+  font-weight: 400;
+  color: #4e6152;
+}
+#workspace .resultSummary {
+  position: sticky;
+  top: 78px;
+  margin: 0;
+  min-width: 0;
+}
+#workspace .quoteCard {
+  border: 1px solid #133421;
+  border-radius: 9px;
+  background: #fff;
+  overflow: hidden;
+  margin-bottom: 14px;
+  box-shadow: 0 3px 9px #0e321b18;
+}
+#workspace #priceSummary {
+  padding: 16px 18px 14px;
+  background: linear-gradient(135deg, #183d27, var(--forest));
+  color: #fff;
+}
+#workspace .quoteHeading h1 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+  line-height: 1.35;
+}
+#workspace .quoteHeading > span {
+  color: #d0e0d1;
+  font-size: 13px;
+}
+#workspace .quotePrice {
+  padding: 15px 0 13px;
+}
+#workspace .quotePrice > span {
+  display: block;
+  font-size: 13px;
+  color: #deeadf;
+}
+#workspace .quotePrice strong {
+  display: block;
+  font-size: 38px;
+  font-weight: 750;
+  letter-spacing: -1px;
+  line-height: 1.2;
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#workspace .quoteBreakdown {
+  margin: 0;
+  font-size: 14px;
+}
+#workspace .quoteBreakdown > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 6px;
+}
+#workspace .quoteBreakdown dt {
+  color: #deeadf;
+}
+#workspace .quoteBreakdown dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+#workspace .quoteBreakdown .quoteTotal {
+  border-top: 1px solid #41624d;
+  padding-top: 9px;
+  margin-top: 10px;
+}
+#workspace .quoteTotal small {
+  margin-left: 4px;
+  font-size: 12px;
+}
+#workspace .quoteTotal dd {
+  font-size: 20px;
+}
+#workspace #pricingControls {
+  padding: 10px 16px 0;
+}
+#workspace .pricingHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 650;
+  color: #273f30;
+}
+#workspace #vatControl {
+  min-width: 0;
+}
+#workspace #wrap_job_vat {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+#workspace #job_vat {
+  width: 135px;
+  max-width: 100%;
+  font-weight: 400;
+}
+#workspace #priceInputs .field {
+  margin-top: 10px;
+}
+#workspace .quoteActions {
+  padding: 12px 16px 16px;
+}
+#workspace #printBtn {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 42px;
+  border-color: var(--lime-edge);
+  color: #122f18;
+  background: var(--lime);
+  font-size: 15px;
+}
+body:not(.clientMode) #workspace :is(#printBtn, #calculateRoute, #saveJob):hover:enabled,
+#previewDialog #getPdf:hover:enabled {
+  background: #abe03a;
+}
+#workspace :is(input, select, textarea) {
+  accent-color: #30673d;
+}
+#workspace #economyRows .headline:not(.loss) {
+  background: linear-gradient(105deg, #e4f6c4, #d6efaa);
+}
+#workspace #realizationSummary {
+  display: block;
+  border: 1px solid #c9d4cb;
+  box-shadow: var(--panel-shadow);
+  background: #fff;
+  margin-bottom: 0;
+}
+#workspace #realizationSummary .sectionTitle {
+  border-left-color: #678071;
+  padding-top: 11px;
+  padding-bottom: 11px;
+  font-size: 16px;
+}
+#workspace #realizationMetrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px 16px 8px;
+}
+#workspace #realizationMetrics .metric {
+  padding: 0;
+  border: 0;
+}
+#workspace #realizationMetrics .metric span,
+#workspace #realizationMetrics .metric small {
+  font-size: 12px;
+  line-height: 1.35;
+  color: #4c6251;
+}
+#workspace #realizationMetrics .metric strong {
+  font-size: 23px;
+  line-height: 1.25;
+  color: #274633;
+  margin: 3px 0;
+}
+#workspace .workControls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 6px 16px 12px;
+}
+#workspace #paidDaysControl,
+#workspace #crewControl {
+  padding: 0;
+  border: 0;
+}
+#workspace #realizationSummary input {
+  width: 100%;
+  max-width: none;
+  height: 36px;
+  font-size: 16px;
+}
+#workspace #realizationSummary .field label {
+  font-size: 14px;
+}
+#workspace :is(#soloSummary, #legacyLabor) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 16px;
+  color: #285a3b;
+  background: #edf6e9;
+  font-size: 13px;
+}
+#workspace :is(#editSoloRates, #useNormTime) {
+  padding: 6px 9px;
+  white-space: normal;
+  font-size: 13px;
+}
+@media (min-width: 640px) {
+  #settings .soloRates .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+#workspace .summaryHelp {
+  border-top: 1px solid #d5ded6;
+}
+#workspace .summaryHelp > summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+  list-style: none;
+  background: linear-gradient(#fbfcfa, #f1f4ef);
+  box-shadow: inset 0 1px #fff;
+  color: #2b4934;
+}
+#workspace .summaryHelp > summary::-webkit-details-marker {
+  display: none;
+}
+#workspace .summaryHelp > summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid var(--workspace-accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+#workspace .summaryHelp[open] > summary::before {
+  transform: translateY(-2px) rotate(45deg);
+}
+#workspace .summaryHelp > summary:hover,
+#workspace .summaryHelp[open] > summary {
+  background: #e3efda;
+}
+#workspace .summaryHelp > summary:focus-visible {
+  outline-offset: -3px;
+}
+@media (pointer: coarse), (max-width: 600px) {
+  #workspace .summaryHelp > summary {
+    min-height: 44px;
+  }
+}
+#workspace .summaryHelp p {
+  margin: 10px 16px;
+  font-size: 13px;
+  color: #475d4c;
+  line-height: 1.45;
+}
+#workspace #alert {
+  margin: 0 0 12px;
+  font-size: 13px;
+}
+#workspace #comparisonPanel:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+#workspace #customerPanel > .section:last-child,
+#workspace #routeSection,
+#workspace #dispatchSection {
+  margin-bottom: 0;
+}
+#workspace #comparisonPanel > .section {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  min-width: 0;
+}
+#workspace #comparisonPanel .summaryHelp {
+  margin-top: auto;
+}
+#workspace .companyRows > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  padding: 6px 15px;
+  font-size: 14px;
+  line-height: 1.3;
+  color: #3d5143;
+  border-bottom: 1px solid #e0e8e1;
+}
+#workspace .companyRows strong {
+  margin-left: auto;
+  font-weight: 650;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--workspace-ink);
+  overflow-wrap: anywhere;
+}
+#workspace .companyRows .headline {
+  align-items: center;
+  font-weight: 650;
+  padding-block: 9px;
+  border-bottom: 0;
+  background: #e9f5d6;
+  color: #264425;
+}
+#workspace .companyRows .headline strong {
+  font-size: 17px;
+  color: #1b4329;
+}
+#workspace .companyRows .loss,
+#workspace .companyRows .loss strong {
+  background: #ffefeb;
+  color: #943322;
+}
+#workspace #economySection {
+  margin: 16px 16px 0;
+  box-shadow: 0 1px 3px #132e1b14;
+}
+#workspace #economySection .sectionTitle {
+  padding: 9px 12px;
+  font-size: 16px;
+}
+#workspace #economySection .companyRows > div {
+  padding: 5px 12px;
+  gap: 4px 8px;
+}
+#workspace #economySection .headline {
+  padding-block: 7px;
+}
+#workspace #economySection .headline strong {
+  font-size: 15px;
+}
+#workspace #workSummary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+#workspace #dispatchSection {
+  overflow: hidden;
+}
+@media screen and (min-width: 1041px) {
+  #workspace #dispatchSection {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1.04fr) minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(36px, auto));
+  }
+  #workspace #dispatchSection .sectionTitle {
+    grid-area: 1 / 1 / 4;
+    flex-direction: column;
+    align-items: start;
+    justify-content: center;
+    border-bottom: 0;
+    border-right: 1px solid #d1dbd3;
+    padding: 10px 12px;
+    font-size: 16px;
+  }
+  #workspace #dispatchSection .comparisonMeta {
+    font-weight: 500;
+    font-size: 12px;
+  }
+  #workspace #dispatchRows {
+    display: contents;
+  }
+  #workspace #dispatchRows > div {
+    grid-column: 2;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 6px 12px;
+  }
+  #workspace #dispatchRows > div:nth-child(-n+3) {
+    border-right: 1px solid #d5ded6;
+  }
+  #workspace #dispatchRows > div:nth-child(3) {
+    border-bottom: 0;
+  }
+  #workspace #dispatchRows > div:nth-child(4) {
+    grid-area: 1 / 3;
+  }
+  #workspace #dispatchRows .headline {
+    grid-area: 2 / 3;
+  }
+  #workspace #dispatchSection .summaryHelp,
+  #workspace #dispatchSection summary {
+    grid-area: 3 / 3;
+  }
+  #workspace #dispatchSection .summaryHelp[open] {
+    display: contents;
+  }
+  #workspace #dispatchSection .summaryHelp::details-content {
+    grid-column: 1 / -1;
+  }
+  #workspace #materialBreakdown,
+  #workspace #dispatchNote {
+    grid-column: 1 / -1;
+  }
+  #workspace #materialBreakdown {
+    border-top: 1px solid #d5ded6;
+  }
+}
+#workspace .comparisonMeta {
+  margin: 0;
+  color: #4b6151;
+  font-size: 13px;
+}
+#workspace .variantCards {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin: 0;
+  padding: 0;
+}
+#workspace .variantCard,
+#workspace .variantCard.selected {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.28fr) minmax(80px, .87fr);
+  gap: 8px;
+  align-items: center;
+  padding: 11px 13px;
+  min-height: 82px;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid #d8e2d9;
+}
+#workspace .variantCard.selected {
+  box-shadow: inset 4px 0 #31613a;
+  background: #ebf7da;
+}
+#workspace .variantHeading,
+#workspace .variantAmount,
+#workspace .variantAction {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#workspace .variantAmount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#workspace .variantAction {
+  text-align: center;
+}
+#workspace .variantAction .actionThickness {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#workspace .variantAction .btn {
+  padding: 6px 4px;
+  min-height: 36px;
+  font-size: 14px;
+  color: #234b30;
+  border-color: #afc5b0;
+}
+#workspace .variantAction .btn:hover:enabled {
+  background: #f0fae4;
+}
+#workspace .variantCard.selected .btn {
+  color: white;
+  background: #235439;
+  border-color: #235439;
+}
+#workspace .variantCard .variantPrice {
+  font-size: 18px;
+  line-height: 1.2;
+}
+#workspace .variantHeading h3 {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 17px;
+}
+#workspace .variantCard small,
+#workspace .variantReason {
+  font-size: 13px;
+  line-height: 1.3;
+  color: #485c4d;
+}
+#workspace .variantReason {
+  color: #87421a;
+}
+#workspace #woolChart {
+  padding: 13px 15px 3px;
+}
+#workspace .chartTitle {
+  color: #294631;
+  font-size: 14px;
+  font-weight: 650;
+  margin-bottom: 10px;
+}
+#workspace .thicknessBar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+  margin: 9px 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#workspace .thicknessBar > div {
+  grid-column: 1 / -1;
+  border-radius: 4px;
+  overflow: hidden;
+  height: 10px;
+  background: #e7ede7;
+  box-shadow: inset 0 1px 2px #173e2420;
+}
+#workspace .thicknessBar i {
+  display: block;
+  height: 100%;
+  background: #729e17;
+  border-radius: inherit;
+}
+#workspace .thicknessBar:last-child i {
+  background: #829389;
+}
+#workspace #job_strategy {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 8px;
+}
+#workspace #job_strategy button {
+  grid-column: span 3;
+  min-width: 0;
+  white-space: normal;
+  background: #f6f8f5;
+  color: #1d3828;
+  border: 1px solid #c6d1c7;
+  border-radius: 5px;
+  min-height: 44px;
+  padding: 4px 1px;
+  font-size: 13px;
+  font-weight: 650;
+}
+#workspace #job_strategy button:nth-child(n+5) {
+  grid-column: span 4;
+  min-height: 36px;
+}
+#workspace #job_strategy button[aria-pressed=true] {
+  background: var(--lime);
+  box-shadow: inset 0 0 0 1px #365b20;
+  color: #122f18;
+  border-color: #437023;
+}
+#workspace #job_strategy button:hover {
+  border-color: #437023;
+}
+#workspace #job_strategy span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+}
+#marginSummary:not(:empty) {
+  padding: 10px 16px 0;
+  font-size: 14px;
+  color: #2d5039;
+}
+#customerPanel .archiveButtons { flex-wrap:wrap; }
+#customerPanel .sectionTitle:has(#archiveHeading) { flex-wrap:wrap; gap:8px; }
+#workspaceHeader #orderList { color:white; background:#ffffff0b; border-color:#ffffff60; display:inline-flex; align-items:center; gap:7px; }
+body.clientMode #workspaceHeader #orderList { display:none; }
+body.inOrders > :not(#ordersRoot) { display:none!important; }
+body.inOrders { padding:0; margin:0; }
+@media(max-width:740px) { #orderList span {display:none} #workspaceHeader .bar #orderList {padding:6px; min-width:32px; justify-content:center} }
+@media(max-width:425px) { body:not(.clientMode) #workspaceHeader .bar .brand { display:none } body:not(.clientMode) #workspaceHeader .bar .push { display:none } body:not(.clientMode) #workspaceHeader .bar {gap:5px; justify-content:space-between; padding-inline:7px} }
+#workspaceHeader #newOfferBtn {
+  background: transparent;
+  border-color: #9bc956;
+  color: #c1e981;
+}
+#workspaceHeader :is(#newOfferBtn, #clientMode, #settingsBtn):hover {
+  background-color: #ffffff14;
+}
+#workspaceHeader #clientMode {
+  background: transparent;
+  color: #fff;
+  border-color: #607a66;
+}
+body.clientMode #workspaceHeader #clientMode {
+  background: #e8f7dc;
+  color: #133821;
+}
+body.clientMode :is(#newOfferBtn, #settingsBtn, #workspaceTabs, #pricingControls, #economySection,
+  #marginSummary, #workSummary, #alert, #notice, #storageWarning, #updateNotice) {
+  display: none !important;
+}
+#workspace .resultSummary:has(> #workSummary[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+#workspace #clientMeasures,
+#workspace #clientConditions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 10px 12px;
+  padding: 12px 16px 14px;
+}
+#workspace #clientEntry #wrap_job_construction {
+  grid-column: span 2;
+}
+#workspace #clientEntry #clientConditions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#workspace #clientInputHint {
+  margin: 0;
+  padding: 10px 16px;
+  background: #fff6dc;
+  color: #704b0d;
+  border-top: 1px solid #e6cca2;
+  font-size: 14px;
+  scroll-margin-top: 145px;
+}
+@media screen and (max-width: 600px) {
+  #workspace #clientEntry .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 10px 12px 12px;
+    gap: 10px;
+  }
+  #workspace #clientEntry :is(#wrap_job_quantityMode, #wrap_job_foam, #wrap_job_construction),
+  #workspace #clientEntry #clientConditions > .field {
+    grid-column: 1 / -1;
+  }
+}
+/* Keep the work strip directly below travel even with the cost breakdown open. */
+@media screen and (min-width: 1041px) {
+  #workspace .workspaceLayout:has(#workSummary[hidden]) {
+    grid-template-rows: auto;
+  }
+  body.clientMode #workspace .workspaceInputs {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+  }
+  body.clientMode #workspace #comparisonPanel {
+    flex: 1;
+  }
+  #workspace #clientConditions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+    padding-block: 10px 0;
+  }
+  #workspace .quoteCard #clientMore {
+    border-top: 0;
+  }
+  #workspace .quoteCard #clientMore > summary {
+    border-bottom: 1px solid var(--workspace-line);
+    background: var(--panel-heading);
+    font-size: 15px;
+    min-height: 42px;
+  }
+  body:not(.clientMode) #workspace .workspaceLayout {
+    row-gap: 12px;
+    grid-template-rows: auto max-content;
+  }
+  body:not(.clientMode) #workspace .workspaceLayout:has(#calculationPanel:not([hidden])) {
+    grid-template-rows: max-content auto;
+  }
+  #workspace .resultSummary {
+    display: contents;
+  }
+  #workspace .quoteCard {
+    display: flex;
+    flex-direction: column;
+    grid-area: 1 / 2 / -1 / 3;
+    align-self: stretch;
+    margin-bottom: 0;
+    overflow: clip;
+  }
+  #workspace .quoteFooter {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+  #workspace .quoteActions {
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+    background: #fff;
+  }
+  #workspace #workSummary {
+    grid-area: 2 / 1;
+  }
+  #workspace #realizationSummary {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    overflow: hidden;
+  }
+  #workspace #realizationSummary .sectionTitle {
+    align-self: stretch;
+    padding: 10px 12px;
+    border-bottom: 0;
+    border-right: 1px solid #d1dbd3;
+    text-wrap: balance;
+  }
+  #workspace #realizationMetrics {
+    padding: 12px 0 10px 16px;
+  }
+  #workspace .workControls {
+    padding: 10px 14px 8px;
+  }
+  #workspace #realizationSummary :is(#soloSummary, #legacyLabor, .summaryHelp) {
+    grid-column: 1 / -1;
+  }
+}
+@media screen and (min-width: 1041px) and (min-height: 810px) {
+  body:not(.clientMode) #workspace .quoteControls:not(:has(#economySection:not([hidden]) details[open])) {
+    position: sticky;
+    top: 61px;
+    background: #fff;
+  }
+}
+@media screen and (max-width: 725px) {
+  #workspace #comparisonPanel:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  #workspace .variantAction .btn {
+    min-height: 42px;
+  }
+}
+@media screen and (max-width: 440px) {
+  #workspaceHeader .bar {
+    gap: 5px;
+  }
+  #workspaceHeader .bar .btn {
+    padding: 6px 7px;
+    font-size: 13px;
+    line-height: 1.15;
+    min-height: 44px;
+  }
+  #workspaceHeader .bar #settingsBtn {
+    min-width: 40px;
+    justify-content: center;
+  }
+  #workspace .variantCard,
+  #workspace .variantCard.selected {
+    padding: 9px 10px;
+    gap: 6px;
+  }
+  #workspace .variantCard .variantPrice {
+    font-size: 16px;
+  }
+}
+#settings .section > summary {
+  font-size: 14px;
+  padding: 10px 12px;
+}
+#settings .field label {
+  font-size: 13px;
+}
+@media screen and (max-width: 1120px) {
+  #workspace .workspaceLayout {
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 14px;
+  }
+  #workspace .workspaceTabs button {
+    padding: 9px 6px;
+    font-size: 13px;
+  }
+  #workspace .routeTotals {
+    grid-template-columns: 105px minmax(0, 1fr);
+    gap: 12px;
+  }
+  #workspace #logisticsSummary {
+    gap: 8px;
+  }
+  #workspace .logisticsMetric strong {
+    font-size: 15px;
+  }
+  #workspace .quotePrice strong {
+    font-size: 34px;
+  }
+}
+@media screen and (max-width: 1040px) {
+  #workspaceHeader .mobileQuote {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px max(20px, env(safe-area-inset-right)) 6px max(20px, env(safe-area-inset-left));
+    border-top: 1px solid #405944;
+    background: #102f1d;
+  }
+  #workspaceHeader .mobilePriceValue {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  #workspaceHeader #mobilePriceLabel {
+    display: block;
+    margin-bottom: 2px;
+    color: #d0e0d1;
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  #workspaceHeader #mobilePrice {
+    display: block;
+    font-size: 22px;
+    font-weight: 750;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  #workspaceHeader .mobileSummaryLink {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid #7f9b85;
+    border-radius: 6px;
+    color: #fff;
+    background: #275238;
+    font-size: 14px;
+    font-weight: 650;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  #workspaceHeader .mobileSummaryLink:focus-visible {
+    outline: 2px solid #c7ec78;
+    outline-offset: 3px;
+  }
+  #workspaceHeader #mobileQuote[data-state="error"] {
+    background: #4b3031;
+    border-top-color: #926165;
+  }
+  #workspaceHeader #mobileQuote[data-state="error"] #mobilePriceLabel {
+    color: #ffddd9;
+  }
+  #workspaceHeader #mobileQuote[data-state="error"] .mobileSummaryLink {
+    color: #813426;
+    background: #fff3ee;
+    border-color: #d6a49b;
+  }
+  #workspace #resultSummary,
+  #workspace #alert {
+    scroll-margin-top: calc(136px + env(safe-area-inset-top));
+  }
+  /* Match the dialog limit to its actual safe-area padding; only it scrolls. */
+  #settingsOverlay {
+    --settings-inset-top: max(14px, env(safe-area-inset-top));
+    --settings-inset-bottom: max(14px, env(safe-area-inset-bottom));
+    padding-top: var(--settings-inset-top);
+    padding-bottom: var(--settings-inset-bottom);
+    overflow: hidden;
+  }
+  #settings {
+    min-height: 0;
+    max-height: calc(100vh - var(--settings-inset-top) - var(--settings-inset-bottom));
+    max-height: calc(100dvh - var(--settings-inset-top) - var(--settings-inset-bottom));
+    overflow: auto;
+  }
+  #workspace .workspaceLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #workspace .resultSummary {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+  #workspace #workSummary:has(#dispatchSection:not([hidden])) {
+    order: -1;
+  }
+  #workspace .quoteCard {
+    margin: 0;
+  }
+  #workspace .workspaceTabs button {
+    font-size: 14px;
+  }
+  #workspace #logisticsControls .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #workspace #wrap_job_logisticsMode {
+    grid-column: 1 / -1;
+  }
+}
+@media screen and (min-width: 601px) and (max-width: 1040px) {
+  body:not(.clientMode) #workspace .resultSummary {
+    align-items: stretch;
+  }
+  #workspace .quoteCard,
+  #workspace #realizationSummary {
+    display: flex;
+    flex-direction: column;
+  }
+  #workspace #workSummary:has(#dispatchSection[hidden]) #realizationSummary {
+    flex: 1;
+  }
+  #workspace #dispatchSection {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+  #workspace #dispatchRows {
+    display: grid;
+    flex: 1 0 auto;
+  }
+  #workspace #dispatchRows > div {
+    align-items: center;
+  }
+  #workspace .quoteFooter,
+  #workspace #realizationSummary .summaryHelp {
+    margin-top: auto;
+  }
+}
+@media screen and (max-width: 600px) {
+  #workspace {
+    padding: 12px;
+  }
+  #workspaceHeader .brand small {
+    display: none;
+  }
+  #workspaceHeader .bar {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  #workspaceHeader .push {
+    display: block;
+  }
+  #workspaceHeader .mobileQuote {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  #workspaceHeader #mobilePrice {
+    font-size: 20px;
+  }
+  #workspace .workspaceTabs button {
+    font-size: 13px;
+    padding: 8px 5px;
+    min-height: 44px;
+  }
+  #workspace .sectionTitle,
+  #workspace .technicalSection > h3,
+  #workspace .customerSection > h3,
+  #workspace #offerOptions .section > h3 {
+    padding: 11px 12px;
+    font-size: 16px;
+  }
+  #workspace #jobForm > .section > .fields,
+  #workspace #customerForm .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px;
+    gap: 10px;
+  }
+  #workspace #jobForm #wrap_job_foam,
+  #workspace #jobForm #wrap_job_method,
+  #workspace #jobForm #wrap_job_construction,
+  #workspace #jobForm #wrap_job_condition,
+  #workspace #jobForm #wrap_job_cover,
+  #workspace #jobForm #wrap_job_finish {
+    grid-column: 1 / -1;
+  }
+  #workspace #customerForm #wrap_job_customerAddress,
+  #workspace #customerForm #wrap_job_customer {
+    grid-column: 1 / -1;
+  }
+  #workspace #offerOptions .fields,
+  #workspace .resultSummary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #workspace #job_strategy button:nth-child(n+5),
+  #workspace #offerOptions .checkfield {
+    min-height: 44px;
+  }
+  #workspace #pricingControls {
+    padding-inline: 10px;
+  }
+  #workspace #economySection {
+    margin-inline: 10px;
+  }
+  #workspace #job_vat {
+    width: 112px;
+  }
+  #workspace .field input:not([type="checkbox"]),
+  #workspace .field select,
+  #workspace #realizationSummary input,
+  #settings .field input:not([type="checkbox"]),
+  #settings .field select {
+    font-size: 16px;
+    height: 44px;
+    min-height: 44px;
+  }
+  #workspace .routeBody {
+    padding: 12px 12px 0;
+  }
+  #workspace .routeFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #workspace #calculateRoute {
+    justify-self: start;
+    height: 44px;
+    min-height: 44px;
+  }
+  #workspace .routeTotals {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  #workspace #routeDistanceControl {
+    max-width: 150px;
+  }
+  #workspace #logisticsSummary {
+    grid-template-columns: 1.2fr 1fr 1fr;
+  }
+  #workspace .routeDetails {
+    margin: 0 -12px;
+  }
+  #workspace .quotePrice strong {
+    font-size: 36px;
+  }
+}
+@media screen and (max-width: 400px) {
+  #workspace #customerForm #wrap_job_number,
+  #workspace #customerForm #wrap_job_date {
+    grid-column: 1 / -1;
+  }
+}
+/* A two-row header would consume about a third of a 390px-high landscape view. */
+@media screen and (max-width: 1040px) and (max-height: 480px) and (orientation: landscape) {
+  #workspaceHeader {
+    position: static;
+  }
+  #workspace #resultSummary,
+  #workspace #alert {
+    scroll-margin-top: 14px;
+  }
+}
+@media print {
+  :root, body {
+    background: white;
+  }
+  #workspace,
+  #workspaceHeader {
+    display: none !important;
+  }
+}
+
+#workspace #jobForm .fields {
+  align-items: start;
+}
+#workspace .archiveButtons,
+#workspace .savedJob {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#workspace .energyBody {
+  padding-bottom: 14px;
+}
+#workspace .archiveBody,
+#workspace .energyBody {
+  padding-inline: 16px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+#workspace .archiveBody small {
+  display: block;
+  color: #485c4d;
+  font-size: 14px;
+  margin: 4px 0;
+}
+#workspace .savedJob {
+  padding: 10px 0;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+#workspace .savedJob + .savedJob {
+  border-top: 1px solid var(--workspace-line);
+}
+#workspace .archiveButtons .btn {
+  background: white;
+  color: var(--workspace-accent);
+  border-color: #adc2af;
+  font-size: 14px;
+}
+#workspace .archiveButtons .primary,
+#previewDialog #getPdf {
+  background: var(--lime);
+  color: #122f18;
+  border-color: var(--lime-edge);
+}
+#workspace #archiveStatus {
+  margin: 0;
+}
+#workspace #archiveStatus:not(:empty) {
+  padding-block: 8px;
+}
+#workspace #energyFields,
+#workspace #energyResults {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#workspace #energyFields {
+  padding: 8px 15px 12px;
+  align-items: end;
+}
+#workspace #energyResults {
+  margin-bottom: 0;
+  background: #f1f8e6;
+  border-radius: 6px;
+  gap: 0;
+}
+#workspace #energyResults .metric {
+  padding: 11px;
+  border-bottom: 0;
+}
+#workspace #energyResults .metric strong {
+  font-size: 21px;
+  margin-top: 3px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: #204521;
+}
+#workspace #energyResults .metric small {
+  font-size: 13px;
+  line-height: 1.3;
+}
+#workspace #energyResults .metric span {
+  font-size: 14px;
+}
+/* Keep internal figures behind an opaque customer preview. */
+#previewOverlay {
+  background: #edf1ec;
+}
+#previewDialog #messageFallback {
+  width: 100%;
+  margin-top: 6px;
+  font: inherit;
+}
+#previewDialog .actions {
+  flex-wrap: wrap;
+}
+#previewDialog .actions .btn {
+  min-height: 36px;
+}
+@media screen and (max-width: 760px) {
+  #previewDialog .dialogHead h2 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  #previewDialog .actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  #previewDialog .actions .btn {
+    min-height: 44px;
+    justify-content: center;
+  }
+  #previewDialog .actions svg:not(.previewCloseIcon) {
+    display: none;
+  }
+}
+@media screen and (max-width: 600px) {
+  #workspace #jobForm #wrap_job_thick,
+  #workspace #jobForm #wrap_job_volumeArea,
+  #workspace #jobForm #wrap_job_cavityPerf {
+    grid-column: 1 / -1;
+  }
+  #previewDialog .actions {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr) 44px;
+  }
+  #previewDialog .actions .btn {
+    min-width: 0;
+    padding: 5px;
+    white-space: normal;
+  }
+  #previewDialog #closePreview {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    align-self: stretch;
+  }
+  #previewDialog .previewCloseText {
+    display: none;
+  }
+  #previewDialog .previewCloseIcon {
+    display: block;
+  }
+}

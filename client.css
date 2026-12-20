@@ -1,0 +1,483 @@
+/* Customer presentation. Keep the company's controls and printed offer independent. */
+body:not(.clientMode) .clientOnly,
+body.clientMode #workspaceHeader .brand,
+body.clientMode #energyThickness,
+body.clientMode #clientPdfStatus:empty {
+  display: none !important;
+}
+@media screen {
+  body.clientMode {
+    --forest: #143b2e;
+    --leaf: #c1eb68;
+    --edge: #d7dfd7;
+    --ink: #182f26;
+    --soft-ink: #52665c;
+    --workspace-accent: #286247;
+    --workspace-ink: var(--ink);
+    background: #f7f7f0;
+    color: var(--ink);
+    min-height: 100vh;
+  }
+  body.clientMode #workspaceHeader {
+    background: #102f25;
+    border-bottom: 1px solid #224838;
+  }
+  body.clientMode #workspaceHeader .bar {
+    padding-block: 12px;
+  }
+  .clientBrand {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    line-height: 1.15;
+  }
+  .clientBrand svg { color: var(--leaf); }
+  .clientBrand strong { font-size: 24px; letter-spacing: -.8px; }
+  .clientBrand span {
+    margin-left: 5px;
+    padding: 5px 0 5px 16px;
+    border-left: 1px solid #ffffff44;
+    color: #f1f6ef;
+    font-size: 16px;
+    font-weight: 550;
+  }
+  body.clientMode #workspaceHeader #clientMode {
+    background: transparent;
+    border: 1px solid #ffffff4d;
+    color: #e6eee8;
+    font-weight: 500;
+    padding-inline: 14px;
+  }
+  body.clientMode #workspaceHeader #clientMode::before {
+    content: "←";
+    line-height: 1;
+    font-size: 17px;
+  }
+  body.clientMode #workspaceHeader #clientMode:hover { background: #ffffff15; }
+  body.clientMode #workspaceHeader .mobileQuote { background: #173c2f; }
+  body.clientMode #workspaceHeader .mobileSummaryLink { background: var(--leaf); color: var(--forest); }
+  body.clientMode #workspace .section,
+  body.clientMode #clientContact {
+    border: 1px solid var(--edge);
+    border-radius: 12px;
+    background: white;
+    box-shadow: 0 2px 3px #18392a08, 0 6px 15px -9px #163c2a22;
+    overflow: hidden;
+  }
+  body.clientMode #workspace .sectionTitle {
+    padding: 15px 17px 0;
+    background: white;
+    color: var(--ink);
+    border: 0;
+    box-shadow: none;
+    gap: 7px;
+  }
+  body.clientMode #workspace .sectionTitle h2,
+  #clientContact .contactLead {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  body.clientMode #workspace .sectionTitle h2,
+  #clientContact h2 {
+    margin: 0;
+    color: var(--ink);
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -.28px;
+  }
+  body.clientMode #workspace .sectionTitle svg,
+  #clientContact svg {
+    display: inline-block;
+    width: 21px;
+    height: 21px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: #327353;
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  body.clientMode #workspace #clientMeasures { padding: 13px 18px 17px; gap: 10px 16px; }
+  body.clientMode #workspace .field { gap: 4px; }
+  body.clientMode #workspace .field label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #314a3e;
+  }
+  body.clientMode #workspace :is(input, select) {
+    background-color: #fff;
+    border-color: #c8d4cd;
+    border-radius: 7px;
+    color: var(--ink);
+    box-shadow: 0 1px 2px #0e392908;
+  }
+  body.clientMode #workspace :is(input, select):focus {
+    border-color: #4a8252;
+    outline: 3px solid #97c85142;
+    outline-offset: 0;
+  }
+  body.clientMode #workspace .comparisonMeta { color: var(--soft-ink); font-size: 12px; }
+  body.clientMode #workspace .summaryHelp { border-color: #e4e9e3; }
+  body.clientMode #workspace .summaryHelp > summary {
+    box-shadow: none;
+    background: #fbfcfa;
+    color: #32533f;
+    padding-inline: 18px;
+    font-weight: 600;
+  }
+  body.clientMode #workspace .summaryHelp > summary:hover { background: #f0f5eb; }
+  body.clientMode #workspace .summaryHelp p { color: var(--soft-ink); }
+  body.clientMode #workspace .variantCards {
+    flex: 1;
+    padding: 14px;
+    gap: 8px;
+  }
+  body.clientMode #workspace .variantCard {
+    padding: 8px 11px;
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.17fr) minmax(82px, .75fr);
+    gap: 10px;
+    min-height: 72px;
+    background: #fbfcf9;
+    border: 1px solid #dfe6dc;
+    border-radius: 9px;
+    color: var(--ink);
+  }
+  body.clientMode #workspace .variantCard .variantPrice,
+  body.clientMode #workspace .variantHeading h3 { color: inherit; font-size: 17px; }
+  body.clientMode #workspace .variantCard small { color: var(--soft-ink); font-size: 12.5px; }
+  body.clientMode #workspace .variantAction button {
+    justify-content: center;
+    color: #215336;
+    border-color: #c1d1c5;
+    background: white;
+    font-size: 13px;
+  }
+  body.clientMode #workspace .variantAction button:hover:enabled { background: #edf7df; border-color: #609454; }
+  body.clientMode #workspace .variantCard.selected {
+    background: linear-gradient(110deg, #1d4936, #103a2d);
+    color: white;
+    border-color: #194733;
+    box-shadow: 0 2px 5px #143b2e19;
+  }
+  body.clientMode #workspace .variantCard.selected small { color: #daeadc; }
+  body.clientMode #workspace .variantCard.selected .btn {
+    gap: 6px;
+    opacity: 1;
+    background: var(--leaf);
+    border-color: var(--leaf);
+    color: #173522;
+    cursor: default;
+  }
+  body.clientMode #workspace .variantCard.selected .btn::before {
+    content: "";
+    width: 10px;
+    height: 6px;
+    transform: translateY(-2px) rotate(-45deg);
+    border: solid currentColor;
+    border-width: 0 0 2px 2px;
+  }
+  body.clientMode #workspace #insulationComparison .sectionTitle { padding-top: 11px; }
+  #energyPeriod {
+    background: #eff3ed;
+    display: flex;
+    border-radius: 7px;
+    padding: 3px;
+  }
+  #energyPeriod button {
+    font-weight: 600;
+    font-size: 12px;
+    min-height: 27px;
+    border: 0;
+    border-radius: 5px;
+    padding: 4px 9px;
+    color: #4c6056;
+    background: transparent;
+  }
+  #energyPeriod button[aria-pressed=true] {
+    color: #fff;
+    background: #26593e;
+    box-shadow: 0 1px 3px #0b2d1f24;
+  }
+  body.clientMode #workspace #woolChart { padding: 14px 18px 3px; }
+  body.clientMode #workspace .chartTitle { font-size: 13px; font-weight: 600; color: var(--soft-ink); }
+  body.clientMode #workspace .thicknessBar { gap: 6px; margin: 12px 0; }
+  body.clientMode #workspace .thicknessBar > div { background: #edf1ec; box-shadow: none; border-radius: 6px; }
+  body.clientMode #workspace .thicknessBar i { background: #82b932; }
+  body.clientMode #workspace .thicknessBar:last-child i { background: #9daea7; }
+  body.clientMode #workspace #energyFields { padding: 7px 18px 15px; }
+  body.clientMode #workspace .energyBody { padding: 0 17px 16px; }
+  body.clientMode #workspace #energyResults {
+    border-radius: 9px;
+    background: linear-gradient(110deg, #eff9d8, #eaf5d4);
+    border: 1px solid #dbeabe;
+    color: #35562a;
+  }
+  body.clientMode #workspace #energyResults:not(:has(.metric)) { padding: 12px; display: block; }
+  body.clientMode #workspace #energyResults .metric { padding: 13px; border: 0; }
+  body.clientMode #workspace #energyResults .metric + .metric { border-left: 1px solid #cfdfb6; }
+  body.clientMode #workspace #energyResults .metric span { font-size: 13px; font-weight: 600; color: #3d602d; }
+  body.clientMode #workspace #energyResults .metric strong { display: block; font-size: 23px; color: #254c24; letter-spacing: -.5px; }
+  body.clientMode #workspace #energyResults .metric small { font-size: 12.5px; color: #456537; }
+  .clientMode .energyAssumption {
+    display: flex;
+    gap: 8px;
+    line-height: 1.4;
+    font-size: 12.5px;
+    color: var(--soft-ink);
+    margin: 14px 0 0;
+  }
+  .energyAssumption svg { width: 17px; height: 17px; flex-shrink: 0; }
+  body.clientMode #workspace .quoteCard {
+    background: linear-gradient(160deg, #183f31, #0d3025 72%);
+    border-radius: 13px;
+    border: 1px solid #1b4334;
+    box-shadow: 0 5px 15px -5px #143e3044;
+    color: #fff;
+  }
+  body.clientMode #workspace .quoteCard :is(.quoteControls,.quoteActions,#priceSummary) {
+    position: static;
+    background: transparent;
+  }
+  body.clientMode #workspace #priceSummary { padding: 16px 21px 13px; }
+  body.clientMode #workspace .quoteHeading h1 {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: 18px;
+    font-weight: 650;
+    gap: 8px;
+    margin-bottom: 7px;
+  }
+  body.clientMode #workspace .quoteHeading h1 span {
+    background: #c3ec7619;
+    color: #d3f79b;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 650;
+  }
+  body.clientMode #workspace .quoteHeading > span {
+    display: block;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #cedfd3;
+  }
+  body.clientMode #workspace .quotePrice { padding: 15px 0 10px; }
+  body.clientMode #workspace .quotePrice strong { margin-top: 1px; color: white; }
+  body.clientMode #workspace :is(.quotePrice > span,.quoteBreakdown dt) { color: #d3e2d9; }
+  body.clientMode #workspace .quoteBreakdown .quoteTotal { border-color: #ffffff30; }
+  body.clientMode #workspace .quoteTotal dd { font-size: 19px; }
+  body.clientMode #workspace .quoteCard #clientMore { border-top: 1px solid #ffffff2e; }
+  body.clientMode #workspace .quoteCard #clientMore > summary {
+    padding: 12px 21px;
+    background: transparent;
+    color: #f3fbef;
+    font-size: 14px;
+    border: 0;
+  }
+  body.clientMode #workspace .quoteCard #clientMore > summary::before { border-color: var(--leaf); }
+  body.clientMode #workspace .quoteCard #clientMore > summary:hover { background: #ffffff08; }
+  body.clientMode #workspace .quoteCard #clientConditions { padding: 0 21px 2px; gap: 7px; }
+  body.clientMode #workspace .quoteCard .field label { color: #d9e8dd; font-weight: 500; }
+  body.clientMode #workspace .quoteCard select {
+    background-color: #ffffff12;
+    border-color: #ffffff36;
+    color: #fff;
+    color-scheme: dark;
+    font-size: 14px;
+  }
+  body.clientMode #workspace .quoteCard select option { background: #204333; color: white; }
+  body.clientMode #workspace .quoteActions { display: grid; gap: 9px; padding: 17px 20px 20px; }
+  body.clientMode #workspace .quoteActions button {
+    justify-content: center;
+    border-radius: 8px;
+    min-height: 42px;
+    font-size: 14px;
+  }
+  body.clientMode #workspace #printBtn {
+    border: 1px solid var(--leaf);
+    background: var(--leaf);
+    color: #143121;
+    font-weight: 700;
+    min-height: 46px;
+    font-size: 15px;
+  }
+  body.clientMode #workspace #printBtn:hover:enabled { background: #d1f687; }
+  #clientPdf { background: #ffffff0a; border: 1px solid #ffffff55; color: white; }
+  #clientPdf:hover:enabled { background: #ffffff19; }
+  #clientPdfStatus { font-size: 13px; }
+  body.clientMode #clientContact {
+    display: flex;
+    align-items: center;
+    margin-top: 15px;
+    padding: 13px 18px;
+    gap: 10px 20px;
+    flex-wrap: wrap;
+  }
+  #clientContact :is(.contactLead,.contactInfo) { display: flex; align-items: center; }
+  #clientContact h2 { font-size: 16px; }
+  #clientContact .contactInfo { gap: 6px 16px; flex-wrap: wrap; font-size: 14px; color: #40594b; }
+  #contactPhone { text-decoration: none; color: #1d6943; font-weight: 600; }
+  #contactPhone:hover { text-decoration: underline; }
+  #clientContact #contactEmail {
+    margin-left: auto;
+    border: 1px solid #b9d1c1;
+    background: #f0f6ee;
+    border-radius: 7px;
+    text-decoration: none;
+    color: #1e5036;
+    justify-content: center;
+  }
+  #clientContact #contactEmail:hover { background: #e2efd9; }
+  #clientContact #contactEmail svg { width: 17px; height: 17px; }
+}
+@media screen and (min-width: 601px) {
+  body.clientMode #workspace #clientMeasures { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  body.clientMode #workspace #clientMeasures .field { grid-column: span 2; }
+  body.clientMode #workspace #clientEntry #clientMeasures :is(#wrap_job_foam, #wrap_job_construction) { grid-column: span 3; }
+}
+@media screen and (min-width: 1121px) {
+  body.clientMode #workspace .workspaceLayout { grid-template-columns: minmax(0, 1fr) clamp(322px, 26.4vw, 372px); gap: 17px; }
+}
+@media screen and (max-width: 1120px) {
+  body.clientMode #workspace .variantCards { padding: 10px; }
+  body.clientMode #workspace .variantCard { gap: 6px; padding: 8px; }
+  body.clientMode #workspace .variantCard .variantPrice { font-size: 15px; }
+  body.clientMode #workspace .sectionTitle h2 { font-size: 16px; }
+  body.clientMode #workspace #energyResults .metric strong { font-size: 20px; }
+  body.clientMode #workspace #energyResults .metric { padding: 11px 9px; }
+}
+@media screen and (min-width: 726px) and (max-width: 1040px) {
+  body.clientMode #workspace .quoteCard { display: grid; grid-template-columns: 1.2fr 1fr; align-items: center; }
+}
+@media screen and (max-width: 725px) {
+  body.clientMode #workspace #clientMeasures { padding: 12px 14px 14px; gap: 10px; }
+  body.clientMode #workspace .sectionTitle { padding: 14px 14px 0; }
+  body.clientMode #workspace #energyFields { padding-inline: 13px; }
+  body.clientMode #workspace .energyBody { padding: 0 12px 13px; }
+  body.clientMode #clientContact { gap: 12px; padding: 15px; }
+  #clientContact #contactEmail { width: 100%; min-height: 44px; }
+  #energyPeriod button { min-height: 34px; }
+}
+@media screen and (max-width: 550px) {
+  .clientBrand span { display: none; }
+  .clientBrand { gap: 7px; }
+  body.clientMode #workspace .variantCard { grid-template-columns: minmax(0, .87fr) minmax(0, 1.22fr) 80px; }
+  body.clientMode #workspace .variantCard small { font-size: 12px; }
+  body.clientMode #workspace #priceSummary { padding: 15px 16px 6px; }
+  body.clientMode #workspace .quoteActions { padding: 12px 16px 16px; }
+}
+@media screen and (max-width: 365px) {
+  body.clientMode #workspace .variantCard { grid-template-columns: minmax(0, .87fr) minmax(0, 1.22fr) 73px; gap: 4px; padding-inline: 5px; }
+  body.clientMode #workspace .variantCard.selected .btn::before { display: none; }
+  body.clientMode #workspace .variantHeading h3 { font-size: 15px; }
+  body.clientMode #workspace .variantCards { padding: 10px 6px; }
+  body.clientMode #workspace #energyResults .metric strong { font-size: 17px; }
+}
+@media print {
+  .clientOnly, #clientContact { display: none !important; }
+}
+
+/* A single outline around each standalone white surface. Keep controls and print separate. */
+@media screen {
+  body { --section-frame: #28573f; }
+  body #workspace .section:not(.logisticsSection), body #workspace #realizationSummary,
+  body #workspace .workspaceTabs, body #workspace .quoteCard,
+  body.clientMode #workspace .section, body.clientMode #clientContact,
+  body #settings .section, body #settings .panel, body #settings,
+  body #previewDialog {
+    border: 1px solid var(--section-frame);
+  }
+  #workspace .technicalSection > h3, #workspace #clientEntry > .sectionTitle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 5px 10px;
+  }
+  #workspace .technicalSection > h3 { padding-block: 5px; }
+  .typeSwitch {
+    display: inline-flex;
+    padding: 2px;
+    background: #edf2eb;
+    border: 1px solid #b2c7b5;
+    border-radius: 8px;
+    gap: 2px;
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.15;
+  }
+  .typeSwitch button {
+    background: transparent;
+    border: 0;
+    border-radius: 5px;
+    color: #29503b;
+    font: inherit;
+    min-height: 30px;
+    padding: 5px 12px;
+    cursor: pointer;
+  }
+  .typeSwitch button:hover { background: #dce9d8; }
+  .typeSwitch button[aria-pressed="true"] { color: white; background: #21573c; box-shadow: 0 1px 3px #15382822; }
+  .typeSwitch button:focus-visible { outline: 2px solid #648d16; outline-offset: 2px; }
+  #workspace #ursaInfo {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 6px 12px;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    color: #245235;
+    font-size: 13px;
+    line-height: 1.4;
+    font-weight: 550;
+  }
+  #workspace #editUrsaRates { background: #ebf5d6; color: #214728; border-color: #99b57e; min-height: 32px; }
+  #workspace #editUrsaRates:hover { background: #daefac; }
+  #workspace #wrap_job_ursaClosed { display: flex; flex-direction: row; gap: 9px; align-items: center; align-self: end; min-height: 36px; }
+  #workspace #wrap_job_ursaClosed input { order: -1; }
+  #workspace #wrap_job_ursaClosed input { margin: 0; width: 20px; height: 20px; flex: none; accent-color: #24583d; }
+  body.ursaMode #settings .purAdvanced,
+  body.clientMode #workspace #editUrsaRates, body.ursaMode #workspace #clientMore,
+  #workspace #ursaInfo[hidden], #workspace #wrap_job_ursaClosed[hidden] { display: none !important; }
+  #workspace .cavitySpec {
+    display: grid;
+    align-content: stretch;
+    font-size: 14px;
+    color: #233d2c;
+  }
+  #workspace .cavitySpec > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 9px 13px;
+    border-bottom: 1px solid #dbe5dc;
+  }
+  #workspace .cavitySpec .cavityDepth { color: #fff; background: #18432f; font-size: 16px; }
+  #workspace .cavitySpec .cavityDepth strong { color: #d3f493; font-size: 19px; }
+  #workspace .cavitySpec .cavityRating { background: #e9f4d5; border-bottom: none; font-weight: 650; }
+  body.clientMode #workspace .cavitySpec { border-radius: 9px; overflow: hidden; }
+  #workspace .ursaInvalid { padding: 16px; color: #455e4b; }
+  body.clientMode #workspace #ursaInfo { display: none; }
+  #workspace .quotePending { padding-block: 9px; font-size: 20px; font-weight: 650; color: #e0f9aa; }
+  #workspace .quoteBreakdown.ursaFacts { border-top: 1px solid #ffffff38; margin-top: 14px; padding-top: 10px; }
+  body.ursaMode #workspace .variantHeading small { display: block; }
+  body.ursaMode #workspace .variantCard { min-width: 0; }
+  body.ursaMode #workspace #wrap_job_ursaPaidDays { min-width: 0; }
+}
+@media screen and (min-width: 920px) {
+  #settings .ursaRates .fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #settings .ursaRates :is(#wrap_rates_ursaBagPrice, #wrap_rates_ursaMachine) { grid-column: span 2; }
+}
+@media screen and (min-width: 520px) and (max-width: 919px) {
+  #settings .ursaRates .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 600px) {
+  #workspace .typeSwitch { width: 100%; }
+  #workspace .typeSwitch button { flex: 1 1 50%; min-height: 36px; padding-inline: 5px; }
+  #workspace #ursaInfo .btn { flex: 1 0 100%; }
+}

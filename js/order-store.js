@@ -1,0 +1,211 @@
+// A job keeps the accepted commercial and technical values, independently of the live calculator.
+(function (root, factory) {
+  'use strict';
+  if (typeof module === 'object' && module.exports)
+    module.exports = factory(require('./calculator.js'), require('./offers.js'));
+  else root.PUROrders = factory(root.PURCalculator, root.PUROffers);
+})(globalThis, function (calc, offers) {
+  'use strict';
+  function snapshot(state, archived) {
+    const { job, rates } = state;
+    const c = calc.calculate(job, rates);
+    if (c.errors.length) throw Error(c.errors[0]);
+    const m = offers.createOffer(job, rates, c, calc.compareVariants(job, rates));
+    for (const [field, value, label] of [
+      ['number', m.number, 'číslo nabídky'],
+      ['date', m.issued, 'platné datum nabídky'],
+      ['customer', m.customer.name, 'zákazníka'],
+      ['address', m.customer.worksite, 'místo realizace'],
+      ['supplierProfile', m.supplier.ico && m.supplier.name, 'dodavatele'],
+    ])
+      if (!value) {
+        throw Object.assign(Error('Pro smlouvu doplňte ' + label + '.'), { field });
+      }
+    if (
+      archived &&
+      ['price', 'total', 'advance', 'advancePercent', 'balance'].some(
+        (k) => (archived[k] ?? null) !== (m.totals[k] ?? null)
+      )
+    ) {
+      throw Error(
+        'Uložené částky se liší od přepočtu. Zkontrolujte původní PDF a vytvořte novou verzi nabídky.'
+      );
+    }
+    const a = m.scope;
+    const s = {
+      client: m.customer,
+      supplier: m.supplier,
+      no: m.number,
+      issued: m.issued,
+      title: m.subtitle,
+      type: a.ursa ? 'URSA' : 'PUR',
+      qty: a.cycles ?? a.volume ?? a.area,
+      u: a.cycles != null ? 'cyklů' : a.volume != null ? 'm³' : 'm²',
+      rate: a.baseRate,
+      depth: a.thickness,
+      material: a.ursa
+        ? m.subtitle
+        : a.layers.map((l) => l.name + ' ' + l.mm.toLocaleString('cs-CZ') + ' mm').join(' + '),
+      details: [a.construction, a.detail, a.method, a.condition, a.cover, a.finish]
+        .filter(Boolean)
+        .join(' · '),
+      finalDepth: a.finalMm,
+      totals: m.totals,
+      terms: m.terms,
+      adjustment: c.adjustment || 0,
+      surcharge: c.surcharge || 0,
+      plan: {
+        hours: c.normHours,
+        days: c.reserve,
+        kg: c.kg,
+        ...(a.ursa ? { packs: c.packCount } : { iso: c.iso, poly: c.poly, cycles: c.cycles }),
+      },
+    };
+    return structuredClone({
+      s,
+      model: m,
+      input: state,
+      estimate: {
+        cost: c.cost,
+        commission: c.commission,
+        profit: calc.roundMoney(c.contribution),
+        margin: c.margin,
+      },
+    });
+  }
+
+  function create(source, accepted, id = crypto.randomUUID()) {
+    const s = source.s;
+    return {
+      ...source,
+      id,
+      version: 0,
+      phase: 1,
+      accepted,
+      events: [],
+      documents: [],
+      reference: 'Z-' + s.no.replace(/^N-/, '') + '-' + id.slice(0, 5).toUpperCase(),
+      sourceKey: JSON.stringify([s.supplier.ico, s.no.toLowerCase()]),
+      form: {
+        no: 'S-' + s.no.replace(/^N-/, ''),
+        billing: s.client.address,
+        from: '',
+        to: '',
+        time: '',
+        team: '',
+        extra: '',
+        workDate: '',
+        hours: '',
+        done: '',
+        depth: '',
+        iso: '',
+        poly: '',
+        cycles: '',
+        packs: '',
+        rest: '',
+        change: '',
+        by: '',
+        outcome: '',
+        remark: '',
+        due: '',
+        person: s.client.name,
+        delivery: '',
+        actualCost: '',
+      },
+    };
+  }
+
+  function conflict(cases, record) {
+    const f = record.visit || record.form;
+    if (!f.from || !f.to || f.from > f.to) return [];
+    return cases.filter((c) => {
+      const visit = c.visit || c.form;
+      return (
+        c.id !== record.id &&
+        c.phase < 4 &&
+        !c.cancelled &&
+        visit.from &&
+        visit.to &&
+        visit.from <= f.to &&
+        visit.to >= f.from
+      );
+    });
+  }
+  function evaluation(c) {
+    const raw = String(c.form.actualCost ?? '').trim();
+    const cost = Number(raw.replace(',', '.'));
+    if (!raw || !Number.isFinite(cost) || cost < 0) return null;
+    const net = c.s.totals.price;
+    const profit = calc.roundMoney(net - cost);
+    return { profit, margin: net ? profit / net : null };
+  }
+
+  // Metadata and the exact binary documents commit in the same transaction.
+  // Never rely on a list index or overwrite a stale tab's changes.
+  function repository(name) {
+    let ready;
+    const db = () =>
+      (ready ??= new Promise((resolve, reject) => {
+        const req = indexedDB.open(name, 1);
+        req.onupgradeneeded = () => {
+          const table = req.result.createObjectStore('jobs', { keyPath: 'id' });
+          table.createIndex('source', 'sourceKey', { unique: true });
+          req.result.createObjectStore('files', { keyPath: 'id' });
+        };
+        req.onsuccess = () => {
+          req.result.onversionchange = () => req.result.close();
+          resolve(req.result);
+        };
+        req.onerror = () => reject(req.error);
+        req.onblocked = () => reject(Error('Zavřete ostatní okna kalkulačky a načtěte stránku znovu.'));
+      }).catch((err) => {
+        ready = null;
+        throw err;
+      }));
+    async function read(table, key) {
+      const conn = await db();
+      return new Promise((resolve, reject) => {
+        const store = conn.transaction(table).objectStore(table);
+        const req = key ? store.get(key) : store.getAll();
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => resolve(req.result);
+      });
+    }
+    async function commit(record, attachments = []) {
+      const conn = await db();
+      return new Promise((resolve, reject) => {
+        const tx = conn.transaction(['jobs', 'files'], 'readwrite');
+        const jobs = tx.objectStore('jobs');
+        let issue;
+        tx.oncomplete = () => resolve(record.version + 1);
+        tx.onabort = () =>
+          reject(
+            issue ||
+              (tx.error?.name === 'ConstraintError'
+                ? Error('Číslo nabídky již má zakázku. Otevřete její uloženou verzi.')
+                : Error('Uložení selhalo. Zkontrolujte volné místo v prohlížeči.'))
+          );
+        const req = jobs.get(record.id);
+        req.onsuccess = () => {
+          if ((req.result?.version ?? 0) !== record.version) {
+            issue = Error('Zakázku mezitím změnilo jiné okno. Zkopírujte rozepsané údaje a obnovte stránku.');
+            tx.abort();
+            return;
+          }
+          try {
+            for (const file of attachments) {
+              if (!file.blob?.size) throw Error('Prázdný soubor nelze uložit.');
+              tx.objectStore('files').add(file);
+            }
+            jobs.put({ ...record, version: record.version + 1 });
+          } catch (err) {
+            issue = err;
+            tx.abort();
+          }
+        };
+      });
+    }
+    return { commit, all: () => read('jobs'), file: (id) => read('files', id) };
+  }
+  return { snapshot, create, conflict, evaluation, repository };
+});

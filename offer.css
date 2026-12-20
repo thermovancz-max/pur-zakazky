@@ -1,0 +1,153 @@
+/* One layout for the preview and the browser's print command. */
+.offerpaper {
+  width: min(810px, calc(100% - 32px));
+  padding: clamp(18px, 4vw, 40px);
+  margin: 16px auto;
+  box-shadow: 0 2px 8px #0c261426;
+}
+:is(.offerpaper, .printdoc) {
+  --forest: #143522;
+  --spring: #c2ee62;
+  --pale: #ebf8d1;
+  --mist: #f1f6f1;
+  --subtle: #4d6557;
+  --rule: #d8e3da;
+  font: 13px/1.35 "Segoe UI", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  color: #192f25;
+  background: white;
+}
+:is(.offerpaper, .printdoc) p { margin: 2px 0; }
+:is(.offerpaper, .printdoc) h2 {
+  margin: 14px 0 6px;
+  color: var(--forest);
+  font-size: 1.17em;
+  break-after: avoid;
+}
+.printhead, .printcols, .offer-summary, .offer-energy, .offer-metrics {
+  display: flex;
+  gap: 16px;
+  break-inside: avoid;
+}
+.printhead {
+  align-items: center;
+  justify-content: space-between;
+  background: var(--forest);
+  color: var(--spring);
+  padding: 16px 20px;
+  font-weight: 600;
+  border-radius: 6px;
+}
+.printhead h1 {
+  margin: 0 0 4px;
+  font-size: 2.2em;
+  line-height: 1.15;
+  color: white;
+}
+.printhead .meta {
+  text-align: right;
+  font-weight: 400;
+  font-size: .95em;
+  color: white;
+}
+.printhead .meta span { display: block; }
+.printcols {
+  padding: 12px 6px;
+  font-size: .94em;
+}
+.printcols section { flex: 1; min-width: 0; }
+.printcols section > strong {
+  display: block;
+  margin-bottom: 4px;
+  color: #215838;
+}
+.offer-logo { max-width: 17%; max-height: 64px; object-fit: contain; align-self: flex-start; }
+.offer-summary {
+  gap: 0;
+  background: var(--mist);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.offer-summary section { padding: 15px; min-width: 0; }
+.printtotal { flex: 0 0 45%; background: var(--forest); color: white; }
+.printtotal > b { color: var(--spring); font-size: 1.05em; }
+.printtotal > strong { display: block; font-size: 2.3em; line-height: 1.25; }
+.printtotal > p { padding-bottom: 8px; border-bottom: 1px solid #537461; }
+.printtotal div, .offer-bars span { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.printtotal div strong { text-align: right; }
+.printtotal .grand { font-size: 1.14em; font-weight: 700; }
+.offer-summary .offer-scope h2 { margin-top: 0; }
+.offer-scope small, .offer-energy small, .item-description {
+  display: block;
+  font-size: .9em;
+  color: var(--subtle);
+  font-weight: 400;
+  margin-top: 3px;
+}
+.offer-energy { flex-wrap: wrap; gap: 0; margin-top: 12px; }
+.offer-metrics, .offer-bars {
+  padding: 12px;
+  background: var(--pale);
+  font-weight: 600;
+  font-size: .95em;
+  color: #215838;
+}
+.offer-metrics { flex: 1; border-radius: 5px 0 0 5px; }
+.offer-metrics > div { flex: 1; }
+.offer-metrics strong { color: var(--forest); font-size: 1.65em; display: block; }
+.offer-bars { flex: 0 0 42%; border-radius: 0 5px 5px 0; }
+.offer-bars span { color: #192f25; font-weight: 400; font-size: .92em; }
+.offer-bars meter { display: block; width: 100%; height: 6px; border: 0; background: #dce7dc; }
+.offer-bars div { --bar: #639509; }
+.offer-bars div + div { --bar: #84978e; }
+.offer-bars meter::-webkit-meter-bar { background: #dce7dc; border: 0; border-radius: 0; }
+.offer-bars meter::-webkit-meter-optimum-value { background: var(--bar); }
+.offer-bars meter::-moz-meter-bar { background: var(--bar); }
+.offer-energy > small { flex: 0 0 100%; }
+.offer-table table { width: 100%; border-collapse: collapse; font-size: .95em; }
+.offer-table :is(th, td) {
+  border-bottom: 1px solid var(--rule);
+  padding: 5px 6px;
+  text-align: right;
+  vertical-align: top;
+}
+.offer-table :is(th, td):first-child { text-align: left; }
+.offer-table td:not(:first-child) { white-space: nowrap; }
+.offer-table th { background: var(--mist); color: #215838; border-color: #215838; }
+.offer-table .alternative-selected { background: var(--pale); color: var(--forest); font-weight: bold; }
+.offer-terms { white-space: pre-line; }
+:is(.offerpaper, .printdoc) .end { margin-top: 9px; font-size: .9em; color: var(--subtle); break-before: avoid; }
+
+@media screen {
+  .offer-table { overflow-x: auto; }
+  .offer-table table { min-width: 485px; }
+  .alternatives .offer-table table { min-width: 630px; }
+}
+@media screen and (max-width: 700px) {
+  .offerpaper { margin: 6px auto; width: calc(100% - 12px); padding: 10px; }
+  .printhead, .printcols, .offer-summary, .offer-energy { flex-direction: column; }
+  .printhead { align-items: flex-start; gap: 8px; padding: 14px; }
+  .printhead h1 { font-size: 1.8em; }
+  .printhead .meta { text-align: left; }
+  .printcols { padding: 10px 4px; gap: 8px; }
+  .offer-logo { max-width: 42%; }
+  .offer-metrics { border-radius: 5px 5px 0 0; }
+  .offer-bars { border-radius: 0 0 5px 5px; padding-top: 0; }
+  .offer-metrics strong { font-size: 1.36em; }
+}
+@page { size: A4; margin: 10mm 11mm; }
+@media print {
+  #offer { font: 9pt/1.2 Arial, sans-serif; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  #offer h2 { margin-bottom: 4px; }
+  #offer p { margin: 1px 0; }
+  #offer .printhead { padding: 12px 16px; }
+  #offer .printcols { padding: 9px 5px; }
+  #offer .offer-summary section { padding: 12px; }
+  #offer .printtotal div { margin-top: 3px; }
+  #offer .offer-energy { margin-top: 8px; }
+  #offer .offer-metrics, #offer .offer-bars { padding: 9px; }
+  #offer .offer-table :is(th, td) { padding: 4px 5px; }
+  #offer .item-description { margin-top: 1px; }
+  #offer .alternatives, #offer tr { break-inside: avoid; }
+}

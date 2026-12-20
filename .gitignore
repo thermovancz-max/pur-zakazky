@@ -1,0 +1,7 @@
+node_modules/
+.superpowers/
+__pycache__/
+*.zip
+dist/
+.env
+.env.*

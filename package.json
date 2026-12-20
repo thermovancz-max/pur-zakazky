@@ -1,0 +1,17 @@
+{
+  "name": "pur-kalkulacka",
+  "private": true,
+  "version": "1.0.0",
+  "description": "PUR kalkulačka a evidence zakázek s volitelným chráněným testem.",
+  "scripts": {
+    "build": "node sites/build.mjs . dist/worker.mjs",
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.cjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "linkedom": "0.18.15"
+  }
+}

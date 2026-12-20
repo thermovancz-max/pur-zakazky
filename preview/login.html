@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PUR · Přístup k testu</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #15372b;
+        background: #f8f6f0;
+        font:
+          16px/1.45 'Segoe UI',
+          sans-serif;
+      }
+      header {
+        height: 64px;
+        background: #113327;
+        color: white;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 clamp(16px, 5vw, 80px);
+        font-size: 14px;
+        font-weight: 600;
+      }
+      header b {
+        font-size: 22px;
+        border-right: 1px solid #54725c;
+        padding-right: 16px;
+      }
+      main {
+        width: min(410px, calc(100% - 32px));
+        margin: clamp(36px, 13vh, 150px) auto;
+        background: #fff;
+        border: 1px solid #628671;
+        border-radius: 14px;
+        padding: clamp(20px, 5vw, 32px);
+        box-shadow: 0 6px 21px #1f492414;
+      }
+      h1 {
+        font-size: 26px;
+        margin: 6px 0;
+      }
+      p {
+        font-size: 14px;
+        color: #51655c;
+        margin: 0 0 22px;
+      }
+      small {
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        font-weight: 700;
+        color: #336846;
+      }
+      label {
+        font-weight: 600;
+        font-size: 14px;
+      }
+      input,
+      button {
+        display: block;
+        width: 100%;
+        font: inherit;
+        border: 1px solid #91ae9e;
+        border-radius: 7px;
+        min-height: 46px;
+        color: inherit;
+        padding: 9px 12px;
+      }
+      input {
+        margin-top: 5px;
+      }
+      button {
+        margin-top: 16px;
+        cursor: pointer;
+        background: #bfea68;
+        font-weight: 700;
+        border-color: #a1cf51;
+      }
+      :focus-visible {
+        outline: 2px solid #286043;
+        outline-offset: 2px;
+      }
+      button:hover {
+        background: #aee253;
+      }
+      [role='alert']:not(:empty) {
+        font-size: 14px;
+        color: #962e23;
+        margin-top: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <svg width="30" height="30" viewBox="0 0 32 32" fill="#bef065" aria-hidden="true">
+        <path d="M2 10 16 3 30 10 16 17Z" />
+        <path d="m2 16 14 7 14-7M2 22l14 7 14-7" stroke="#bef065" stroke-width="2.2" fill="none" /></svg
+      ><b>PUR</b> Kalkulačka zakázek
+    </header>
+    <main>
+      <small>THERMOVAN · TESTOVACÍ VERZE</small>
+      <h1>Přístup ke kalkulačce</h1>
+      <p>Zakázky se ukládají jen v tomto prohlížeči. Pro zkoušku použijte smyšlené údaje.</p>
+      <form action="/login" method="post">
+        <label for="password">Přístupové heslo</label>
+        <input
+          id="password"
+          type="password"
+          name="password"
+          autocomplete="current-password"
+          maxlength="256"
+          required
+        />
+        <div role="alert"><!--message--></div>
+        <button type="submit">Přihlásit se</button>
+      </form>
+    </main>
+  </body>
+</html>
