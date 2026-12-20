@@ -89,6 +89,7 @@
       form: {
         no: 'S-' + s.no.replace(/^N-/, ''),
         billing: s.client.address,
+        contractTerm: '',
         from: '',
         to: '',
         time: '',
@@ -107,6 +108,7 @@
         by: '',
         outcome: '',
         remark: '',
+        customerStatement: '',
         due: '',
         person: s.client.name,
         delivery: '',

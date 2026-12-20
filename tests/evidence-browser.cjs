@@ -87,8 +87,8 @@ function evidenceFixture() {
         phase: record.phase,
         version,
         updatedAt: record.updated,
-        from: record.form.from,
-        to: record.form.to,
+        from: (record.visit || record.form).from,
+        to: (record.visit || record.form).to,
         cancelled: Boolean(record.cancelled),
         total: record.s.totals.total,
       }));
@@ -118,7 +118,7 @@ async function download(page, action) {
   return fs.readFile(await file.path());
 }
 
-async function signJob(page) {
+async function scheduleJob(page) {
   await page.fill('#job_address', 'Ukázková 1, Jeseník');
   await page.fill('#job_distance', '50');
   await page.click('#tab_customer');
@@ -129,20 +129,27 @@ async function signJob(page) {
   await page.click('#takeQuote');
   await page.waitForSelector('#acceptedOn');
   await control(page, 'accept').click();
-  await page.fill('#f-from', '2027-01-12');
-  await page.fill('#f-to', '2027-01-13');
+  const offer = await download(page, 'download-offer');
+  assert.equal(offer.subarray(0, 5).toString(), '%PDF-');
   await control(page, 'confirm').click();
-  await control(page, 'schedule').click();
-  await control(page, 'asplanned').click();
+  await control(page, 'record-contract').click();
+  await control(page, 'reschedule').click();
+  await page.fill('#start', '2027-01-12');
+  await page.fill('#end', '2027-01-13');
+  await control(page, 'move').click();
+  await page.waitForSelector('#ordersRoot:not([aria-busy]) #calendarDays');
+  return offer;
+}
+
+async function signJob(page) {
   await page.fill('#f-by', 'Jan Zkušební');
-  await page.fill('#f-workDate', '2027-01-13');
-  await page.fill('#f-iso', '201');
-  await page.fill('#f-poly', '188');
   await page.fill('#f-cycles', '3250');
-  await page.fill('#f-hours', '10');
-  await control(page, 'handover').click();
+  await page.locator('#workNotes > summary').click();
+  await page.setInputFiles('#photos', path.join(__dirname, '../icon-192.png'));
+  await page.waitForSelector('#work .docs button:has-text("icon-192.png")');
   await page.check('[name=result][value=clean]');
   await control(page, 'sign').click();
+  await page.fill('#statementAtSigning', 'Pilot: zkušební vyjádření zákazníka.');
   const ink = page.locator('#ink');
   await ink.scrollIntoViewIfNeeded();
   const rect = await ink.boundingBox();
@@ -177,11 +184,11 @@ async function run() {
   try {
     browser = await chromium.launch();
     const errors = [];
-    async function signIn() {
+    async function signIn(mobile = false) {
       const context = await browser.newContext({
         ignoreHTTPSErrors: true,
         locale: 'cs-CZ',
-        viewport: { width: 1280, height: 900 },
+        viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
         acceptDownloads: true,
       });
       const page = await context.newPage();
@@ -199,14 +206,34 @@ async function run() {
       return page;
     }
     const a = await signIn();
-    const signed = await signJob(a);
-    const [local] = await localJobs(a);
+    const offer = await scheduleJob(a);
+    const [planned] = await localJobs(a);
+    assert.equal(planned.phase, 2);
+    assert.equal((await archive.get(planned.id)).version, 1);
+    assert.equal((await archive.get(planned.id)).record.visit.from, '2027-01-12');
+    const worker = await signIn(true);
+    assert.deepEqual(await localJobs(worker), []);
+    await worker.click('#orderList');
+    await control(worker, 'worker-calendar').click();
+    await worker.locator('.calendarJob').first().click();
+    await worker.waitForSelector('#f-cycles');
+    assert.equal(await worker.locator('#officeContract').count(), 0);
+    const signed = await signJob(worker);
+    const [local] = await localJobs(worker);
     assert.equal(local.phase, 4);
-    assert.equal(archive.jobs.size, 0, 'the draft and signed PDF stay local before the explicit save');
-    assert.equal(archive.blobs.size, 0, 'attachments stay inside the browser until explicitly saved');
+    assert.equal((await archive.get(local.id)).version, 2);
+    assert.equal((await archive.get(local.id)).record.form.cycles, '3250');
+    assert.equal((await archive.get(local.id)).record.form.customerStatement, 'Pilot: zkušební vyjádření zákazníka.');
+    assert.ok(local.documents.some(({ kind }) => kind === 'photo'));
     assert.ok(local.documents.some(({ kind }) => kind === 'protocol'));
+    const protocol = local.documents.find(({ kind }) => kind === 'protocol');
+    await control(a, 'jobs-home').click();
+    await a.locator('.calendarJob.completed').first().click();
+    await a.waitForSelector('#officeContract');
 
     async function save(page, expectedStatus) {
+      if ((await page.locator('#jobExtras').getAttribute('open')) === null)
+        await page.locator('#jobExtras > summary').click();
       const [response] = await Promise.all([
         page.waitForResponse(
           (r) => r.url() === origin + '/api/evidence/' + local.id && r.request().method() === 'POST'
@@ -218,8 +245,12 @@ async function run() {
       return await response.json();
     }
 
-    assert.equal((await save(a, 200)).version, 1);
-    assert.match(await a.locator('#evidenceState').innerText(), /Verze 1/);
+    await a.locator('#jobExtras > summary').click();
+    assert.match(await a.locator('#evidenceState').innerText(), /Verze 2/);
+    assert.deepEqual(await download(a, 'download-offer'), offer);
+    assert.deepEqual(await download(a, 'doc-' + protocol.id), signed);
+    const photo = local.documents.find(({ kind }) => kind === 'photo');
+    assert.deepEqual(await download(a, 'doc-' + photo.id), Buffer.from(await (await archive.file(local.id, photo.id)).arrayBuffer()));
     assert.equal(archive.jobs.size, 1);
     assert.equal(archive.blobs.size, local.documents.length);
     const b = await signIn();
@@ -231,28 +262,31 @@ async function run() {
       'the first calculator draft remains in its profile'
     );
     await b.click('#orderList');
+    await b.locator('#evidenceList > summary').click();
     await control(b, 'evidence-list').click();
     await control(b, 'evidence-open-' + local.id).click();
-    await control(b, 'again').waitFor();
-    assert.match(await b.locator('#evidenceState').innerText(), /Verze 1/);
-    assert.deepEqual(await download(b, 'again'), signed);
+    await b.waitForSelector('#officeContract');
+    await b.locator('#jobExtras > summary').click();
+    assert.match(await b.locator('#evidenceState').innerText(), /Verze 2/);
+    assert.deepEqual(await download(b, 'doc-' + protocol.id), signed);
     assert.equal((await localJobs(b))[0].id, local.id);
     assert.equal((await localJobs(b))[0].s.no, local.s.no);
     assert.deepEqual((await localJobs(b))[0].s.totals, local.s.totals);
     // Saving a restored job without new documents must preserve its attachments in the shared archive.
     await a.fill('#f-actualCost', '41000');
-    assert.equal((await save(a, 200)).version, 2);
+    assert.equal((await save(a, 200)).version, 3);
     await b.fill('#f-actualCost', '42000');
     const conflict = await save(b, 409);
     assert.equal(conflict.error, 'CONFLICT');
     assert.match(await b.locator('#evidenceState').innerText(), /Místní změny/);
     assert.equal((await localJobs(b))[0].form.actualCost, '42000');
     assert.equal((await archive.get(local.id)).record.form.actualCost, '41000');
-    assert.deepEqual(await download(b, 'again'), signed);
+    assert.deepEqual(await download(b, 'doc-' + protocol.id), signed);
+    await control(b, 'jobs-home').click();
     await control(b, 'list').click();
+    await b.locator('#evidenceList > summary').click();
     await control(b, 'evidence-list').click();
     await control(b, 'evidence-open-' + local.id).click();
-    const protocol = local.documents.find(({ kind }) => kind === 'protocol');
     await b.getByRole('heading', { name: 'Zakázka ve firemní evidenci' }).waitFor();
     assert.deepEqual(await download(b, 'evidence-file-' + protocol.id), signed);
     assert.equal((await localJobs(b))[0].form.actualCost, '42000');

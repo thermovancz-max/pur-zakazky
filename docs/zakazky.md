@@ -4,17 +4,22 @@
 
 V hlavní složce spusťte `python -m http.server 8797 --bind 127.0.0.1` a otevřete [kalkulačku](http://127.0.0.1:8797/). Adresu neměňte, každý port má samostatná data. Prohlížeč k výpočtu ceny nepotřebuje Node.js. V místní kopii bez klíče pro Mapy.com zadejte kilometry ručně.
 
-1. V kalkulačce doplňte číslo nabídky, zákazníka a místo realizace. V listu **Zákazník a nabídka** zvolte **Vytvořit smlouvu**. U uložené nabídky použijte **Do smlouvy**.
-2. Ověřte cenu a datum přijetí. Potvrzením se zaeviduje přijatá nabídka a její PDF. Sjednané částky zůstanou stejné i po změně sazeb v kalkulačce.
-3. Doplňte termín a podmínky, projděte návrh smlouvy a uložte PDF. Text je pracovní návrh k revizi. Uzavření smlouvy potvrďte až po podpisu oběma stranami. Výjezd lze později přesunout, smluvní termín se zachová.
-4. V realizaci zapište práci a skutečnou spotřebu PUR nebo URSA. Změny rozsahu uveďte samostatně. Skutečné náklady pro vyhodnocení zadávejte včetně provize bez DPH.
-5. Při předání zkontrolujte výsledek, případné výhrady a termín nápravy. Zákazník může na obrazovce zkontrolovat protokol a připojit kreslený podpis. Podepsané PDF lze znovu stáhnout v dokumentech zakázky. Nové předání uchová předchozí verzi.
+1. V kalkulačce doplňte číslo nabídky, zákazníka a místo realizace. V listu **Zákazník a nabídka** zvolte **Založit zakázku z otevřené nabídky** nebo **Založit zakázku** přímo u uložené nabídky. **Export pro Excel (CSV)** stáhne seznam uložených nabídek včetně interních nákladů.
+2. Ověřte cenu a datum přijetí. Potvrzením se otevře karta v části **Zakázky**. Přijatou nabídku stáhnete nebo připravíte k odeslání přímo ze **Zadání zakázky**.
+3. V bloku **Smlouva** doplňte podklady a stáhněte návrh PDF nebo použijte **Smlouva e-mailem**. Poštovní aplikace otevře rozepsaný e-mail. Při ručním odeslání přiložte smlouvu i přijatou nabídku. Sjednaná lhůta je volitelná a může být zadaná slovně. Uzavření potvrďte po podpisu oběma stranami.
+4. V části **Zakázky** přepněte na **Kalendář**. Klikněte na den s **+**, vyberte zakázku s potvrzenou smlouvou a uložte výjezd. Panel plánování zůstává u viditelného kalendáře. Případně doplňte poslední den, čas a posádku. Tlačítko **Změnit termín v kalendáři** na kartě zakázky otevře stejný panel s předvybranou zakázkou.
+5. Kliknutím na termín v pohledu aplikátora otevřete zakázkový list. Pod zadáním doplňte záznam realizace. U PUR zadejte skutečné cykly, u URSA načaté pytle a zbytek. Připojit můžete fotografie. Rozsah a tloušťka se předvyplní podle zadání a datum dokončení podle aktuálního dne. Změny a čas doplňte po rozbalení. Pod záznamem je převzetí, nepovinné vyjádření zákazníka a tlačítko **Předat k podpisu**. Vyjádření lze doplnit i na obrazovce podpisu a ukládá se do podepsaného PDF.
 
-K zakázkám se vrátíte tlačítkem **Zakázky** v horní liště.
+V části **Zakázky** se přepíná mezi **Kalendářem** a **Seznamem**. Tlačítko **Pohled aplikátora** je u kalendáře. Kliknutí na položku v tomto pohledu otevře přímo zakázkový list. Aplikátor se k termínům vrátí tlačítkem **Kalendář** v horní liště.
+Na širší obrazovce se kalendář otevře po měsících, na užší po týdnech. Zobrazení lze přepnout. Karta v kalendáři uvádí místo realizace, plochu a typ izolace. Značka **≈** označuje orientační plochu u nabídek v cyklech a m³.
 
 ## Samostatná ukázka
 
-`node scripts/standalone.cjs PUR-zakazky-ukazka.html` vytvoří přenositelný soubor s fiktivním zákazníkem. Otevřete jej v Chromu. V realizaci můžete použít **Vyplnit příklad**. Ukázka má vlastní úložiště, nepotřebuje externí knihovny ani účet. Přenesením HTML na jiné zařízení se zadaná data nepřenesou.
+`node scripts/standalone.cjs PUR-zakazky-ukazka.html` vytvoří přenositelný soubor. Ukázka se otevře ve formuláři **Zákazník a nabídka** s fiktivním zákazníkem. V realizaci můžete použít **Vyplnit příklad**. Ukázka má vlastní úložiště, nepotřebuje externí knihovny ani účet. Přenesením HTML na jiné zařízení se zadaná data nepřenesou.
+
+`node scripts/standalone.cjs PUR-aplikator.html --applicator` spustí ukázku v kalendáři s jedním připraveným termínem, který otevře list aplikátora. Tato ukázka má vlastní úložiště.
+
+`node scripts/standalone.cjs PUR-kalendar-obchodnik.html --sales-calendar` spustí ukázku v obchodním kalendáři s jednou schválenou zakázkou k naplánování. Po uložení termínu si ho ověříte v **Pohledu aplikátora** stejné ukázky.
 
 ## Uložení a omezení
 
@@ -35,4 +40,4 @@ Použijte Node Web Service s příkazy `npm run build` a `npm start`. V prostře
 
 Přístup je společný pouze pro test. Relace končí po osmi hodinách, restartu služby nebo odhlášení. Na tomto webu se neinstaluje offline kopie. Odhlášení nevymaže místní zakázky ani stažené soubory. Na sdíleném zařízení používejte samostatný profil prohlížeče.
 
-Po zapojení [úložiště Google](../google-storage/README.md) lze vybranou zakázku uložit do firemní evidence a načíst ji v jiném prohlížeči. Pro test používejte smyšlené údaje. Individuální přihlášení a role pracovníků patří do dalšího kroku.
+Po zapojení [úložiště Google](../google-storage/README.md) se při uložení termínu a dokončení předání zapíše zakázka do firemní evidence. Oba kalendáře při otevření načtou sdílené výjezdy pro zobrazené období. Při výpadku zůstane místní kopie a zápis lze zopakovat v přílohách zakázky. Pro test používejte smyšlené údaje. Individuální přihlášení a role pracovníků patří do dalšího kroku.

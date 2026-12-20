@@ -6,6 +6,8 @@
   --workspace-accent: #285a3b;
   --workspace-ink: #1a3024;
   --workspace-line: #d5ded6;
+  --workspace-width: 1480px;
+  --workspace-edge: 20px;
   --panel-shadow: 0 1px 2px #183d2416, 0 4px 10px -4px #203d2333, inset 0 -2px 3px #24442205;
   --panel-heading: linear-gradient(180deg, #fbfcfa 0%, #f6f8f6 42%, #eef2ee 100%);
 }
@@ -14,7 +16,7 @@
 }
 #workspaceHeader .bar,
 #workspace {
-  max-width: 1480px;
+  max-width: var(--workspace-width);
 }
 #workspaceHeader .bar {
   padding-top: 11px;
@@ -31,7 +33,7 @@
   display: none;
 }
 #workspace {
-  padding: 18px 20px 24px;
+  padding: 18px var(--workspace-edge) 24px;
   color: var(--workspace-ink);
 }
 #workspace .workspaceLayout {
@@ -1374,8 +1376,11 @@ body.clientMode :is(#newOfferBtn, #settingsBtn, #workspaceTabs, #pricingControls
   }
 }
 @media screen and (max-width: 600px) {
+  :root {
+    --workspace-edge: 12px;
+  }
   #workspace {
-    padding: 12px;
+    padding: var(--workspace-edge);
   }
   #workspaceHeader .brand small {
     display: none;
@@ -1508,11 +1513,15 @@ body.clientMode :is(#newOfferBtn, #settingsBtn, #workspaceTabs, #pricingControls
   align-items: start;
 }
 #workspace .archiveButtons,
+#workspace .offerActions,
 #workspace .savedJob {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+#workspace .offerActions {
+  margin-bottom: 14px;
 }
 #workspace .energyBody {
   padding-bottom: 14px;

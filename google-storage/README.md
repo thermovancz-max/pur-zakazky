@@ -13,6 +13,7 @@
 ## Použití v kalkulačce
 
 - U otevřené zakázky použijte **Uložit do firemní evidence**. Nabídka, údaje zakázky a přílohy se uloží společně. Rozpracovanou kalkulaci a další úpravy po tomto uložení má prohlížeč vlastní.
+- Uložení termínu a dokončení předání automaticky zapíše zakázku do firemní evidence. Kalendář při otevření načte výjezdy pro zobrazené období. Při výpadku lze zápis zopakovat z místní karty zakázky.
 - V jiném prohlížeči otevřete **Zakázky** a zvolte **Načíst zakázky z evidence**. Kliknutím na řádek se načte zakázka včetně původních souborů.
 - Jestliže v prohlížeči existují místní změny, můžete si zobrazit dokumenty z firemní verze a místní zakázka zůstane zachovaná. Při souběžné úpravě server starší zápis odmítne.
 

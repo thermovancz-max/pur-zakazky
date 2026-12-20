@@ -59,10 +59,7 @@
 .entry .state {
   display: inline-flex;
 }
-.filters select {
-  max-width: 278px;
-}
-.filters input[type='search'] {
+#find {
   min-height: 44px;
 }
 .stack,
@@ -91,12 +88,8 @@
   .entry .state {
     justify-self: start;
   }
-  .filters,
   .titlebar {
     flex-wrap: wrap;
-  }
-  .filters select {
-    max-width: none;
   }
   .titlebar .state {
     display: inline-flex;
@@ -110,10 +103,6 @@
   }
   .top .topend .button {
     padding-inline: 8px;
-  }
-  .steps .step {
-    min-width: 0;
-    overflow-wrap: anywhere;
   }
   .top .brand {
     font-size: 18px;
@@ -208,7 +197,6 @@ button svg {
 .brand,
 .topend,
 .cardhead,
-.steps,
 .button,
 .split,
 .footact,
@@ -225,9 +213,9 @@ button svg {
 .topinner,
 .bottom,
 #stage {
-  max-width: 1228px;
+  max-width: var(--workspace-width, 1480px);
   margin: auto;
-  padding-inline: 24px;
+  padding-inline: var(--workspace-edge, 20px);
 }
 .topinner {
   min-height: 64px;
@@ -308,6 +296,11 @@ button svg {
 .button.ghost:hover {
   background: #ffffff20;
 }
+.topend .button[aria-current='page'] {
+  color: var(--forest);
+  background: #e8f4de;
+  border-color: #b6d790;
+}
 .button.link {
   padding: 7px 8px;
   min-height: 35px;
@@ -327,65 +320,7 @@ button svg {
   width: 100%;
 }
 #stage {
-  padding-top: 20px;
-}
-.steps {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  padding: 4px;
-  gap: 4px;
-  background: #e9eee6;
-  border-radius: 12px;
-  border: 1px solid #b1c6b5;
-}
-.step {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: 0;
-  border-radius: 8px;
-  gap: 11px;
-  min-height: 46px;
-  color: #39594a;
-  font-size: 14px;
-  font-weight: 600;
-  padding: 7px;
-  line-height: 1.25;
-}
-.step .num {
-  border-radius: 50%;
-  border: 1px solid #9bb3a1;
-  color: #476650;
-  background: #f8fbf8;
-  display: inline-grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  font-size: 12px;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-.step.done .num {
-  background: #d6eac9;
-  color: #184e30;
-  border-color: #b7d1ad;
-}
-.step.active {
-  background: #20533d;
-  color: white;
-  box-shadow: 0 1px 3px #1b442b33;
-}
-.step.active .num {
-  background: var(--lime);
-  color: #163d28;
-  border-color: transparent;
-}
-.step:hover:not(.active) {
-  background: #f8faf6;
-}
-.step.later {
-  color: #516a5b;
+  padding-top: 18px;
 }
 .titlebar {
   display: flex;
@@ -431,6 +366,24 @@ h1 {
   grid-template-columns: minmax(0, 1.9fr) minmax(333px, 0.94fr);
   align-items: start;
   gap: 18px;
+}
+.applicatorStack {
+  gap: 12px;
+}
+.applicatorStack .jobScope {
+  margin: 0;
+}
+.workEntry {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.workEntry .upload {
+  margin: 0;
+}
+.workPhotos {
+  margin-top: 8px;
 }
 .stack {
   display: grid;
@@ -760,12 +713,6 @@ input[type='radio'] {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.coda {
-  margin: 0 18px 15px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: #506a5c;
-}
 .choices {
   display: grid;
   gap: 8px;
@@ -875,6 +822,19 @@ dialog.receipt .modalhead button {
 .paper .sub {
   font-size: 13px;
 }
+.customerStatement {
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+.customerStatement p {
+  white-space: pre-wrap;
+}
+.customerStatement h3 {
+  margin-bottom: 5px;
+}
+#statementNotice:empty {
+  margin: 0;
+}
 .footact {
   gap: 9px;
   justify-content: flex-end;
@@ -955,25 +915,10 @@ dialog.receipt .modalhead button {
   color: var(--sub);
   font-size: 13px;
 }
-@media (min-width: 950px) {
-  .grid > aside {
-    position: sticky;
-    top: 15px;
-  }
-}
 @media (max-width: 950px) {
-  .topinner,
-  .bottom,
-  #stage {
-    padding-inline: 15px;
-  }
   .grid {
     grid-template-columns: minmax(0, 1.65fr) minmax(282px, 1fr);
     gap: 12px;
-  }
-  .step {
-    font-size: 13px;
-    gap: 7px;
   }
   .pad,
   .dark {
@@ -1018,6 +963,9 @@ dialog.receipt .modalhead button {
   .grid {
     grid-template-columns: minmax(0, 1fr);
   }
+  .workEntry {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .parties {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1031,15 +979,6 @@ dialog.receipt .modalhead button {
     font-size: 13px;
     padding-left: 9px;
     margin-left: 0;
-  }
-  .step {
-    font-size: 13px;
-    flex-direction: column;
-    gap: 5px;
-    min-height: 63px;
-  }
-  .steps {
-    gap: 2px;
   }
   .state {
     display: none;
@@ -1079,10 +1018,8 @@ dialog.receipt .modalhead button {
   }
 }
 @media (max-width: 560px) {
-  #stage,
-  .topinner,
-  .bottom {
-    padding-inline: 10px;
+  .workEntry {
+    grid-template-columns: minmax(0, 1fr);
   }
   #stage {
     padding-top: 10px;
@@ -1134,23 +1071,6 @@ dialog.receipt .modalhead button {
   .dates input {
     font-size: 14px;
     padding-inline: 6px;
-  }
-  .step {
-    font-size: 12px;
-    min-height: 60px;
-    padding: 6px 2px;
-    gap: 6px;
-  }
-  .step .num {
-    height: 22px;
-    width: 22px;
-    font-size: 11px;
-  }
-  .step span.long {
-    display: none;
-  }
-  .steps {
-    padding: 3px;
   }
   .titlebar h1 {
     font-size: 22px;
@@ -1249,10 +1169,320 @@ dialog.receipt .modalhead button {
   .button.ghost {
     padding: 7px 9px;
   }
-  .step {
-    font-size: 11.5px;
-  }
   .heroPrice {
     font-size: 27px;
+  }
+}
+
+.orderHeading {
+  margin: 0 0 14px;
+}
+#pageHeading:focus {
+  outline: none;
+}
+.orderActions,
+.calendarBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.orderActions {
+  flex-wrap: wrap;
+}
+.calendarBar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: #edf3ec;
+  border-bottom: 1px solid var(--line);
+}
+.calendarBar .button {
+  min-width: 42px;
+  min-height: 42px;
+}
+.calendarBar .button[aria-label] {
+  font-size: 20px;
+}
+.calendarWorkspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.visitPlanner {
+  grid-row: 1;
+}
+@media (min-width: 1041px) {
+  .calendarWorkspace:has(.visitPlanner:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+  .visitPlanner {
+    grid-column: 2;
+    position: sticky;
+    top: 12px;
+  }
+}
+.visitPlanner .pad {
+  padding: 14px;
+}
+.plannerFields {
+  gap: 10px;
+}
+.plannerFields input {
+  padding-inline: 8px;
+}
+.plannerActions {
+  margin-top: 12px;
+}
+.contractActions {
+  margin-top: 12px;
+}
+.jobOffer {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 10px;
+}
+.jobOffer small,
+.jobOffer b {
+  display: block;
+}
+.jobOffer small {
+  color: var(--sub);
+}
+.calendarBar h2 {
+  min-width: 110px;
+  justify-content: center;
+  text-transform: capitalize;
+}
+.calendarModes {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #e4ede3;
+}
+.calendarModes .button {
+  min-height: 36px;
+  background: transparent;
+}
+.calendarModes .button[aria-pressed='true'] {
+  background: var(--forest);
+  color: #fff;
+}
+.calendarWeekdays,
+.calendarDays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.calendarWeekdays {
+  border-bottom: 1px solid var(--line);
+  background: #f3f6f1;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 650;
+  text-align: center;
+}
+.calendarWeekdays span {
+  padding-block: 6px;
+}
+.calendarDay {
+  min-width: 0;
+  min-height: 210px;
+}
+.calendarDay + .calendarDay {
+  border-left: 1px solid var(--line);
+}
+.calendarDay h3 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
+  padding: 10px 9px;
+  min-height: 36px;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.calendarDay h3[aria-current] {
+  color: #173d2b;
+  background: #e6f4d0;
+}
+.calendarEvents {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 7px;
+  min-width: 0;
+}
+.calendarFree {
+  margin: 3px 4px;
+  color: var(--sub);
+}
+.calendarJob {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 8px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  border: 1px solid #a2bba3;
+  border-left: 3px solid #39784d;
+  border-radius: 6px;
+  background: #eef6e9;
+  font-size: 14px;
+}
+.calendarJob:hover {
+  background: #e3f0d7;
+}
+.calendarJob small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.calendarJob.completed {
+  background: #f5f7f4;
+  border-left-color: #70877a;
+}
+.calendarJob .calendarSpecs {
+  color: var(--ink);
+}
+.calendarMonth {
+  gap: 1px;
+  background: var(--line);
+}
+.calendarMonth .calendarDay {
+  min-height: 98px;
+  border: 0;
+  background: #fff;
+}
+.calendarMonth .outsideMonth {
+  background: #f3f6f1;
+  color: var(--sub);
+}
+.calendarMonth .calendarJob {
+  padding: 6px;
+  font-size: 13px;
+}
+.calendarMonth .calendarDay h3 {
+  padding: 6px 9px;
+}
+@media (min-width: 761px) {
+  .calendarMonth .calendarDay h3 span:not(.calendarPlus) {
+    display: none;
+  }
+}
+.calendarDay h3:has(> .calendarBooking) {
+  padding: 0;
+}
+.calendarBooking {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px;
+  min-height: 36px;
+  width: 100%;
+  padding: 6px 9px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+}
+.calendarBooking:hover {
+  background: #e6f4d0;
+}
+.calendarBooking[aria-pressed='true'] {
+  background: #dcedcf;
+  box-shadow: inset 0 0 0 2px var(--green);
+}
+.calendarBooking:focus-visible {
+  outline-offset: -3px;
+}
+.calendarPlus {
+  color: var(--green);
+  font-size: 15px;
+}
+.jobScope,
+.orderExtras {
+  margin-block: 12px;
+}
+.jobFacts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px 16px;
+  overflow-wrap: anywhere;
+}
+.jobFacts dt {
+  font-size: 13px;
+  color: var(--sub);
+}
+.jobFacts dd:first-of-type {
+  font-weight: 650;
+  margin-top: 2px;
+}
+.jobFacts dd + dd {
+  font-size: 13px;
+  white-space: pre-line;
+}
+.materialSection,
+.workNotes {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 10px;
+}
+.materialSection .table {
+  padding-inline: 0;
+}
+.materialSection .tr:not(.head) {
+  padding: 5px 0;
+}
+.workNotes summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.workNotes[open] summary,
+.workNotes .two {
+  margin-bottom: 8px;
+}
+.workNotes .upload {
+  margin-top: 0;
+}
+.deliveryActions,
+#remarks > .field + .field {
+  margin-top: 12px;
+}
+@media (max-width: 760px) {
+  .calendarWeekdays,
+  .calendarMonth .outsideMonth {
+    display: none;
+  }
+  .calendarDays {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .calendarDay {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    min-height: 42px;
+  }
+  .calendarMonth .calendarDay {
+    min-height: 42px;
+  }
+  .calendarDay + .calendarDay {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .calendarDay h3 {
+    align-content: start;
+    justify-content: flex-start;
+    border-bottom: 0;
+    border-right: 1px solid var(--line);
+  }
+  .calendarEvents {
+    grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr));
+  }
+  .jobFacts {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

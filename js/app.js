@@ -1244,7 +1244,7 @@ function renderArchive(message = '') {
       const title = [job.number, job.customer, job.address].filter(Boolean).join(' · ') || 'Bez názvu';
       return `<div class="savedJob"><div><strong>${esc(title)}</strong>
         <small>${esc([job.date, quote.supplier, amount, money(quote.price) + ' bez DPH'].join(' · '))}</small></div>
-        <div class="archiveButtons"><button class="btn" type="button" data-contract-job="${esc(id)}">Do smlouvy</button>
+        <div class="archiveButtons"><button class="btn" type="button" data-contract-job="${esc(id)}">Založit zakázku</button>
         <button class="btn" type="button" data-load-job="${esc(id)}">Otevřít</button>
         <button class="btn" type="button" data-remove-job="${esc(id)}">Smazat</button></div></div>`;
     }).join('');

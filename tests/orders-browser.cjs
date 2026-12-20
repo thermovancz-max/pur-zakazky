@@ -14,6 +14,7 @@ fs.mkdirSync(out, { recursive: true });
   const lib = await import(pathToFileURL(require.resolve('pdfjs-dist/legacy/build/pdf.mjs')).href);
   for (const mode of ['area', 'cycles', 'volume', 'URSA', ...(process.argv[3] ? ['demo'] : [])]) {
     if (process.env.ORDER_MODES && !process.env.ORDER_MODES.split(',').includes(mode)) continue;
+    const statement = ['area', 'cycles'].includes(mode) ? 'Rozsah jsem zkontroloval.\nDěkuji za úklid.' : '';
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'pur-flow-'));
     const sample = mode === 'demo';
     let p, context;
@@ -72,11 +73,28 @@ fs.mkdirSync(out, { recursive: true });
       }
       str = str.replace(/\s+/g, '');
       assert(str.includes('AdamVzorový'));
-      assert(!/marže|Provize|spotřeba|Náklad|Polyol|ISO\/|INTERNÍTEST/i.test(str));
+      assert(!/marže|Provize|Náklad/i.test(str));
+      if (kind === 'job') {
+        assert.equal(doc.numPages, 1);
+        assert(str.includes('Zakázkovýlist'));
+        assert(str.includes('Termínaposádka'));
+        assert(str.includes('Skutečnárealizace'));
+        assert(str.includes('Převzetízákazníkem'));
+        assert(str.includes(mode === 'URSA' ? 'Načatépytle' : 'cyklů'));
+        assert(!/Polyol|ISO\//i.test(str));
+        assert(!str.includes('Kč'));
+        assert(!str.includes('Sjednanálhůta'));
+        assert(str.includes(mode === 'area' ? '07:30' : '08:00'));
+      } else {
+        assert(!/spotřeba|Polyol|ISO\/|INTERNÍTEST/i.test(str));
+      }
       if (kind === 'contract') {
         assert(str.includes('Smlouvaodílo'));
         assert(str.includes('Kč/' + (mode === 'cycles' ? 'cyklus' : mode === 'volume' ? 'm³' : 'm²')));
         assert(str.includes('Záloha30%'));
+        assert.equal(str.includes('Sjednanálhůta'), mode === 'area');
+        if (mode === 'area') assert(str.includes('Do30dnůodpřipravenostistavby'));
+        assert(!/07:30|08:00/.test(str));
       } else if (kind === 'signed') {
         assert.equal(images, 1);
         assert(str.includes('Podpiszákazníka'));
@@ -86,13 +104,16 @@ fs.mkdirSync(out, { recursive: true });
           )
         );
         if (mode === 'area') assert(str.includes('Opravitokraj'));
+        const label = 'Vyjádřenízákazníka';
+        assert.equal(str.includes(label), Boolean(statement));
+        if (statement) assert(str.includes(statement.replace(/\s+/g, '')));
       }
       fs.writeFileSync(path.join(out, mode + '-' + kind + '.pdf'), file);
       await doc.destroy();
       return file;
     }
     const fit = async (screen) => {
-      for (const width of [320, 390, 768, 1280]) {
+      for (const width of screen === 'work' ? [320, 390, 768, 1100, 1280] : [320, 390, 768, 1280]) {
         await p.setViewportSize({ width, height: 840 });
         const dims = await p.evaluate(() => {
           const s = document.getElementById('ordersRoot').shadowRoot;
@@ -103,15 +124,56 @@ fs.mkdirSync(out, { recursive: true });
           dims.every((x) => x <= 1),
           mode + ' ' + screen + ' ' + width + ' ' + dims
         );
+        if (screen === 'work') {
+          const [scope, work, handover] = await p.evaluate(() => {
+            const doc = document.getElementById('ordersRoot').shadowRoot;
+            return [...doc.querySelectorAll('.applicatorStack > div')]
+              .map((el) => el.getBoundingClientRect().toJSON());
+          });
+          assert.equal(scope.left, work.left);
+          assert.equal(work.left, handover.left);
+          assert.equal(scope.right, work.right);
+          assert.equal(work.right, handover.right);
+          assert(scope.bottom < work.top);
+          assert(work.bottom < handover.top);
+        }
         if (mode === 'area' && width === 390) await shot(screen + '-mobile');
       }
     };
+    async function openCalendar() {
+      if (!(await p.isVisible('#listBtn'))) await act('jobs-home');
+      await act('list');
+    }
+    async function openOffice() {
+      if (p.url().endsWith('/aplikator')) {
+        await act('quote');
+        await p.click('#orderList');
+      } else {
+        await act('jobs-home');
+      }
+      await act('all-jobs');
+      await p.fill('#find', 'Vzorový');
+      assert.equal(await p.locator('.entry').count(), 1);
+      await p.locator('.entry').click();
+      await p.waitForSelector('#officeContract');
+    }
     try {
       await launch();
       await p.clock.setFixedTime(new Date('2027-01-16T12:00:00Z'));
       await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
       if (!sample) {
         await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+        if (mode === 'area') {
+          await p.click('#orderList');
+          await p.getByRole('heading', { name: 'Zakázky', exact: true }).waitFor();
+          assert.equal(await p.locator('#registerBtn').getAttribute('aria-current'), 'page');
+          assert.equal(await p.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('button').count(), 2);
+          await act('all-jobs');
+          await p.reload();
+          await p.waitForSelector('#find');
+          assert.equal(await p.getByRole('button', { name: 'Seznam', exact: true }).getAttribute('aria-pressed'), 'true');
+          await act('quote');
+        }
         if (mode === 'URSA') {
           await p.click('[data-technology=ursa]');
           await p.click('#editUrsaRates');
@@ -148,81 +210,160 @@ fs.mkdirSync(out, { recursive: true });
           await p.click('#tab_customer');
           await p.click('[data-contract-job]');
         } else await p.click('#takeQuote');
-      }
+      } else await p.click('#takeQuote');
       await p.waitForSelector('#acceptedOn');
       await fit('intake');
       await act('accept');
-      await p.waitForSelector('#f-from');
-      await field('from', '2027-01-12');
-      await field('to', '2027-01-13');
+      await p.waitForSelector('#f-contractTerm');
+      if (mode === 'area') {
+        await openCalendar();
+        await p.locator('summary', { hasText: 'Bez termínu (1)' }).click();
+        await p.locator('.entry').click();
+      }
+      if (mode === 'area') await field('contractTerm', 'Do 30 dnů od připravenosti stavby');
       const base = await data();
       assert.equal(base.phase, 1);
       assert.equal(base.s.qty, mode === 'cycles' ? 2819 : mode === 'volume' ? 30 : 120);
       assert.equal(base.s.u, mode === 'cycles' ? 'cyklů' : mode === 'volume' ? 'm³' : 'm²');
-      await field('team', 'INTERNÍ TEST');
       await fit('contract');
       await shot('contract');
       await pdf('download-offer', 'quote');
-      await field('to', '2027-01-11');
-      await act('contract');
-      assert(await p.isVisible('#problem'));
-      await field('to', '2027-01-13');
-      await act('contract');
-      await fit('terms');
-      const draft = await pdf('pdf', 'contract');
+      const draft = await pdf('contract', 'contract');
+      assert.equal(await p.isVisible('#sheet'), false);
       assert.equal((await data()).phase, 1);
       await act('confirm');
-      await act('schedule');
-      await p.waitForSelector('#f-done');
+      await act('record-contract');
+      await p.waitForSelector('[data-act=reschedule]');
+      const confirmed = await data();
+      assert.equal(confirmed.phase, 2);
+      assert.equal(confirmed.form.from, '');
+      assert.equal(confirmed.visit, undefined);
+      assert.equal(await p.locator('[data-act=work-view]').count(), 0);
       if (mode === 'area') {
+        await act('quote');
+        await p.click('#orderList');
+        await act('list');
+        await act('book-2027-01-12');
+        assert.equal(await p.inputValue('#start'), '2027-01-12');
+        assert.equal(await p.inputValue('#scheduleJob'), confirmed.id);
+      } else {
         await act('reschedule');
-        await p.fill('#start', '2027-01-14');
+        await p.fill('#start', mode === 'cycles' ? '2027-01-13' : '2027-01-12');
+      }
+      if (mode !== 'cycles') await p.fill('#end', '2027-01-13');
+      await p.fill('#arrival', '08:00');
+      await p.fill('#team', 'INTERNÍ TEST');
+      await act('move');
+      await p.waitForSelector('#visitPlanner', { state: 'hidden' });
+      if (mode === 'cycles') assert.equal((await data()).visit.to, '2027-01-13');
+      if (mode === 'area') {
+        await p.locator('.calendarJob').first().click();
+        await p.waitForSelector('#officeContract');
+        assert.equal(await p.getByRole('heading', { name: 'Smlouva', exact: true }).count(), 1);
+        assert.equal(await p.locator('#officeContract [data-act="download-offer"]').count(), 0);
+        assert.equal(await p.locator('.jobScope [data-act="download-offer"]').count(), 1);
+        assert.equal(await p.getByRole('heading', { name: 'Smluvní strany', exact: true }).count(), 0);
+        await act('reschedule');
+        await p.waitForSelector('#visitPlanner');
+        assert.equal(await p.isVisible('#calendarDays'), true);
+        assert.equal(await p.isVisible('#sheet'), false);
+        await act('book-2027-01-14');
+        assert.equal(await p.inputValue('#start'), '2027-01-14');
+        assert.equal(await p.inputValue('#end'), '2027-01-15');
+        assert.equal(await p.inputValue('#team'), 'INTERNÍ TEST');
         await p.fill('#end', '2027-01-13');
         await act('move');
-        assert(await p.isVisible('#modalError'));
+        await p.waitForSelector('#planningError');
         await p.fill('#end', '2027-01-15');
+        await p.fill('#arrival', '07:30');
         await act('move');
-        await p.waitForSelector('#sheet', { state: 'hidden' });
+        await p.waitForSelector('#visitPlanner', { state: 'hidden' });
         const afterMove = await data();
-        assert.equal(afterMove.form.from, '2027-01-12');
+        assert.equal(afterMove.form.from, '');
+        assert.equal(afterMove.form.contractTerm, 'Do 30 dnů od připravenosti stavby');
         assert.equal(afterMove.visit.from, '2027-01-14');
+        await p.locator('.calendarJob').first().click();
+        await pdf('doc-' + confirmed.documents.find((f) => f.kind === 'draft').id, 'contract');
+        await openCalendar();
+        await fit('calendar');
+        await p.waitForSelector('#calendarDays.calendarMonth');
+        assert.equal(await p.locator('#calendarWeekdays span').count(), 7);
+        assert.equal(await p.locator('.calendarDay:not(.outsideMonth)').count(), 31);
+        assert.equal(await p.locator('.calendarJob').count(), 2);
+        assert.equal(await p.locator('.calendarJob').first().getByText('07:30').count(), 1);
+        assert.equal(await p.locator('.calendarJob').last().getByText('Pokračování').count(), 1);
+        assert.match(await p.locator('.calendarJob').first().getAttribute('title'), /INTERNÍ TEST/);
+        assert.match(await p.locator('.calendarPlace').first().innerText(), /Jeseník/);
+        assert.match(await p.locator('.calendarSpecs').first().innerText(), /^120\s*m² · PUR pěna$/);
+        await act('next-period');
+        await p.getByRole('heading', { name: 'únor 2027', exact: true }).waitFor();
+        assert.equal(await p.locator('.calendarJob').count(), 0);
+        await act('previous-period');
+        await p.getByRole('heading', { name: 'leden 2027', exact: true }).waitFor();
+        await act('calendar-today');
+        await p.setViewportSize({ width: 390, height: 844 });
+        await p.waitForSelector('#calendarDays:not(.calendarMonth)');
+        assert.equal(await p.locator('.calendarDay').count(), 7);
+        await act('calendar-month');
+        await p.waitForSelector('#calendarDays.calendarMonth');
+        await act('calendar-week');
+        await p.waitForSelector('#calendarDays:not(.calendarMonth)');
+        await p.setViewportSize({ width: 1280, height: 840 });
+        await act('worker-calendar');
+        await p.waitForSelector('#calendarDays');
+        assert.equal(await p.locator('.calendarBooking').count(), 0);
+        await p.locator('.calendarJob').first().click();
+      } else {
+        await openCalendar();
+        const info = await p.locator('.calendarSpecs').first().innerText();
+        assert.match(info, /m² · /);
+        assert.equal(info.startsWith('≈ '), mode === 'cycles' || mode === 'volume');
+        assert(info.endsWith(mode === 'URSA' ? 'Foukaná URSA' : 'PUR pěna'));
+        await p.locator('.calendarJob').first().click();
+        await act('work-view');
       }
+      await p.waitForSelector('#f-by');
+      assert.equal(await p.locator('[data-act=contract], [data-act=reschedule], #officeContract').count(), 0);
+      assert.equal(await p.locator('[data-act="doc-' + base.documents[0].id + '"]').count(), 0);
+      assert.equal(await p.locator('#f-iso, #f-poly').count(), 0);
+      if (mode !== 'URSA')
+        assert.equal(await p.getByLabel('Skutečná spotřeba (cykly)').count(), 1);
+      await pdf('job-pdf', 'job');
       if (sample) await act('example');
       else {
-        await act('asplanned');
         await field('by', 'Jan Ukázkový');
-        await field('workDate', mode === 'area' ? '2027-01-15' : '2027-01-13');
         if (mode === 'URSA') {
           await field('packs', 37);
           await field('rest', 9000);
-          await act('handover');
-          assert(await p.isVisible('#problem'));
+          await act('sign');
+          await p.waitForSelector('#problem');
           await field('rest', 1.6);
           assert((await p.innerText('#usedKg')).includes('612,6'));
         } else {
-          await field('iso', 201);
-          await field('poly', 188);
-          if (mode !== 'cycles') await field('cycles', 3250);
+          const cyclesField = mode === 'cycles' ? 'done' : 'cycles';
+          await act('sign');
+          await p.waitForSelector('#problem');
+          await field(cyclesField, mode === 'cycles' ? 2819 : 3250);
         }
       }
-      await field('hours', '10');
+      await p.locator('#workNotes > summary').click();
+      if (mode === 'area') await field('workDate', '2027-01-15');
       await fit('work');
       if (mode === 'area') {
         await p.setInputFiles('#photos', 'icon-192.png');
-        await p.waitForSelector('.docs button:has-text("icon-192.png")');
+        await p.waitForSelector('#work .docs button:has-text("icon-192.png")');
         await field('done', '125');
-        await act('handover');
-        assert(await p.isVisible('#problem'));
+        await act('sign');
+        await p.waitForSelector('#problem');
         await field('change', 'Upřesněno měřením na stavbě.');
         await p.waitForSelector('#ordersRoot:not([aria-busy])');
         await p.reload();
-        await p.waitForSelector('#f-done');
+        await p.waitForSelector('#f-by');
         assert.equal(await p.inputValue('#f-done'), '125');
         assert.equal((await data()).s.totals.total, base.s.totals.total);
       }
-      await act('handover');
       await act('sign');
-      assert(await p.isVisible('#problem'));
+      await p.waitForSelector('#problem');
       const outcome = mode === 'area' ? 'defect' : mode === 'URSA' ? 'refused' : 'clean';
       await p.check('[name=result][value=' + outcome + ']');
       if (outcome !== 'clean') {
@@ -230,10 +371,24 @@ fs.mkdirSync(out, { recursive: true });
         await field('due', '2027-01-17');
       }
       await fit('handover');
+      if (mode === 'area') await field('customerStatement', 'Rozepsáno na zakázkovém listu.');
       await act('sign');
       await fit('signature');
+      const editor = p.locator('#statementAtSigning');
+      if (statement) {
+        if (mode === 'area') assert.equal(await editor.inputValue(), 'Rozepsáno na zakázkovém listu.');
+        await editor.fill(mode === 'cycles' ? 'Rozepsané vyjádření' : statement);
+        if (mode === 'area') {
+          await act('close');
+          assert.equal(await p.inputValue('#f-customerStatement'), statement);
+          await p.reload();
+          await p.waitForSelector('#f-by');
+          await act('sign');
+          assert.equal(await editor.inputValue(), statement);
+        }
+      }
       await act('finish');
-      assert(await p.isVisible('#modalError'));
+      await p.waitForSelector('#modalError');
       if (mode === 'cycles') await p.setViewportSize({ width: 390, height: 844 });
       const draw = async () => {
         await p.locator('#ink').scrollIntoViewIfNeeded();
@@ -247,13 +402,27 @@ fs.mkdirSync(out, { recursive: true });
       await act('clear');
       await draw();
       await p.check('#assent');
+      if (mode === 'cycles') {
+        await editor.fill(statement);
+        assert.equal(await p.isChecked('#assent'), false);
+        assert.match(await p.locator('#statementNotice').textContent(), /podepište ho znovu/);
+        await draw();
+        await p.check('#assent');
+      }
       const signed = await pdf('finish', 'signed');
       await p.waitForSelector('dialog.receipt');
       await act('close');
       assert.equal((await data()).phase, 4);
+      assert.equal((await data()).form.customerStatement, statement);
+      assert.equal((await data()).reports[0].fields.customerStatement, statement);
+      assert.equal((await data()).form.done, String(mode === 'area' ? 125 : base.s.qty));
+      assert.equal((await data()).form.depth, String(base.s.depth));
       assert(!JSON.stringify(await data()).includes('data:image/'));
+      await openOffice();
+      await p.locator('#jobExtras > summary').click();
       await field('actualCost', 45123);
       assert((await p.innerText('#result')).includes('Marže'));
+      await act('work-view');
       await fit('final');
       await shot('final');
       const last = p.url();
@@ -262,21 +431,26 @@ fs.mkdirSync(out, { recursive: true });
       await p.goto(last, { waitUntil: 'domcontentloaded', timeout: 45000 });
       await p.waitForSelector('[data-act=again]');
       assert(await p.isDisabled('#f-person'));
-      assert.equal(await p.inputValue('#f-actualCost'), '45123');
+      if (statement) assert.equal(await p.locator('#handover .customerStatement p').textContent(), statement);
       assert.deepEqual(await getFile('again'), signed);
+      await openOffice();
+      await p.locator('#jobExtras > summary').click();
+      assert.equal(await p.inputValue('#f-actualCost'), '45123');
       assert.deepEqual(
-        await getFile('doc-' + base.documents[0].id),
+        await getFile('download-offer'),
         fs.readFileSync(path.join(out, mode + '-quote.pdf'))
       );
-      await act('list');
+      await openCalendar();
       await fit('list');
-      await p.fill('#find', 'Vzorový');
-      assert.equal(await p.locator('.entry').count(), 1);
-      await p.locator('.entry').click();
+      await p.locator('.calendarJob').first().click();
+      await act('work-view');
       await act('revision');
       await p.waitForSelector('#f-by');
       assert.equal((await data()).phase, 2);
       assert.equal((await data()).reports[0].fields.outcome, outcome);
+      assert.equal((await data()).form.customerStatement, '');
+      assert.equal((await data()).reports[0].fields.customerStatement, statement);
+      await p.locator('#jobExtras > summary').click();
       assert.deepEqual(
         await getFile('doc-' + (await data()).documents.find((d) => d.kind === 'protocol').id),
         signed
