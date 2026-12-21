@@ -428,7 +428,7 @@
   const paymentMethods = {bank:'Převod',cash:'Hotovost',other:'Jiný způsob'};
   function cents(value) { if(value==null||value==="")return null; const n=Number(value); return Number.isFinite(n) && n>=0 && n<=1e10 ? Math.round(n*100) : null; }
   function paymentSummary(record) {
-    const total=cents(record.s?.totals?.total), advance=cents(record.s?.totals?.advance ?? 0);
+    const total=settlement(record).gross, advance=cents(record.s?.totals?.advance ?? 0);
     const rows=Array.isArray(record.payments)?record.payments:[];
     const paid=rows.filter(x=>!x.voided).reduce((sum,x)=>sum+(Number.isSafeInteger(x.cents)&&x.cents>0?x.cents:0),0);
     return {total,advance,paid,balance:total===null?null:Math.max(0,total-paid),overpaid:total===null?0:Math.max(0,paid-total),advanceDue:advance===null?null:Math.max(0,advance-paid)};
@@ -455,6 +455,26 @@
     if(!r.ready)return {text:'Stavba není připravena',style:'bad'};
     return {text:'Připraveno k realizaci',style:'good'};
   }
-  return { readinessKeys, paymentMethods, paymentSummary, paymentEntry, readinessStatus, commercialStatus, snapshot, create, conflict, scheduleOverlaps, stateStyle, scopeConfirmation, confirmedScope, contactLinks, evaluation, repository, registerRows, syncInfo,
+  function extraEntry(input,id,at) {
+    const description=String(input.description||'').trim(), raw=String(input.net??'').trim().replace(',','.');
+    const net=cents(raw), vat=Number(input.vat);
+    if(!description||description.length>500||!/^\d+(?:\.\d{1,2})?$/.test(raw)||!net||![0,12,21].includes(vat))throw Error('Zadejte popis, kladnou cenu a sazbu DPH.');
+    return {id,description,net,vat,gross:net+Math.round(net*vat/100),at,approved:false};
+  }
+  function settlement(record) {
+    const baseNet=cents(record.s?.totals?.price),baseGross=cents(record.s?.totals?.total);
+    const approved=(record.extras||[]).filter(x=>x.approved&&!x.voided);
+    const extrasNet=approved.reduce((s,x)=>s+x.net,0), extrasGross=approved.reduce((s,x)=>s+x.gross,0);
+    const net=baseNet===null?null:baseNet+extrasNet,gross=baseGross===null?null:baseGross+extrasGross;
+    const raw=String(record.form?.actualCost??'').trim().replace(',','.');const cost=raw?cents(raw):null;
+    const profit=net===null||cost===null?null:net-cost;
+    return {baseNet,baseGross,extrasNet,extrasGross,net,gross,cost,profit,margin:profit===null||!net?null:profit/net};
+  }
+  function managementSummary(cases,offers=[]) {
+    const active=cases.filter(c=>!c.cancelled), out={jobs:active.length,completed:0,contracted:0,receivables:0,paid:0,profit:0,profitKnown:0,missingPrice:0,unready:0,scheduled:0,offers:0,converted:0};
+    for(const c of active){const s=settlement(c),p=paymentSummary(c);if(s.gross===null)out.missingPrice++;else{out.contracted+=s.gross;out.receivables+=p.balance;}out.paid+=p.paid;if(c.phase===4){out.completed++;if(s.profit!==null){out.profit+=s.profit;out.profitKnown++;}}if(c.phase<3&&!readinessStatus(c).ready)out.unready++;if(c.phase>=2&&c.phase<4&&(c.visit||c.form)?.from)out.scheduled++;}
+    const series=new Set(offers.map(x=>x.seriesId||x.id));const accepted=new Set(active.map(c=>c.s?.offerVersion?.seriesId||c.s?.offerVersion?.archiveId||c.archiveId).filter(Boolean));out.offers=series.size;out.converted=[...series].filter(x=>accepted.has(x)).length;return out;
+  }
+  return { extraEntry, settlement, managementSummary, readinessKeys, paymentMethods, paymentSummary, paymentEntry, readinessStatus, commercialStatus, snapshot, create, conflict, scheduleOverlaps, stateStyle, scopeConfirmation, confirmedScope, contactLinks, evaluation, repository, registerRows, syncInfo,
     acceptedOfferVersion, contractSnapshot, signedContractReview };
 });

@@ -537,7 +537,7 @@
       '<div class="offerDetailTools">' + btn('quote-revise-' + e(id), 'Vytvořit novou verzi', 'forest', 'edit') +
       btn('quote-duplicate-' + e(id), 'Duplikovat pro nového zákazníka', 'secondary') + btn('ux-saved-pdf-' + e(id), 'Stáhnout PDF', 'secondary', 'file') +
       (linked ? linkedJobButton(item, 'secondary') : btn('quote-accept-' + e(id), 'Vytvořit smlouvu', 'secondary', 'document')) + '</div>' +
-      '<p class="sub">Nová verze zachová zákazníka, číslo a ceny z tohoto podkladu. Duplikace založí samostatnou nabídku. Vydané verze a jejich PDF se nepřepisují.</p>' + history +
+      '<p class="sub">Nová verze zachová zákazníka, číslo a ceny z tohoto podkladu. Duplikace založí samostatnou nabídku. Vydané verze a jejich PDF se nepřepisují.</p>' + (document.getElementById('purMailNav')?'<p><a class="button secondary" href="/mail-offers?quoteId='+encodeURIComponent(item.id)+'">Odeslat e-mailem</a></p>':'') + history +
       (!linked ? '<div class="offerDanger">' + btn('ux-remove-' + e(id), 'Odstranit tuto verzi z evidence', 'link small danger') + '</div>' : ''));
   }
   function offerRegisterRows(words) {
@@ -799,6 +799,7 @@
       <button class="button small" type="button" data-act="list" aria-pressed="${!showAllJobs}">Kalendář</button></div>
       ${!showAllJobs && !protectedView ? btn('worker-calendar','Náhled aplikátora','link') : ''}</div>`}</div>
       <div id="problem" role="alert" class="failure" tabindex="-1" hidden></div>
+      ${!fieldId&&!workerCalendar&&!offerView?managementView():''}
       ${showAllJobs ? `<section class="card register"><div class="cardhead registerTools">
       <input id="find" aria-label="Hledat ${offerView?'nabídku':'zakázku'}" type="search" value="${e(filters.query)}" placeholder="Zákazník, číslo nebo místo">
       ${offerView ? '<select id="offerFilter" aria-label="Zobrazení nabídek"><option value="latest">Koncepty a poslední verze</option><option value="drafts">Jen koncepty</option><option value="all">Všechny vydané verze</option><option value="converted">Propojené se zakázkou</option></select>' : `<select id="filterPhase" aria-label="Stav zakázky">
@@ -1338,12 +1339,23 @@
       '<div class="orderActions">' + (protocol ? btn('latest-protocol', f.outcome === 'refused' ? 'Stáhnout záznam o nepřevzetí' : 'Stáhnout předávací protokol', 'forest', 'file') : '') +
       btn('revision', 'Nové předání', 'link', 'edit') + '</div></div></section>';
   }
+  function settlementView(){
+    const s=PUROrders.settlement(rec), p=PUROrders.paymentSummary(rec), fmt=v=>v===null?'Nezadáno':cash(v/100);
+    const rows=(rec.extras||[]).map(x=>'<tr><td>'+e(x.description)+'</td><td>'+e(fmt(x.net))+'</td><td>'+e(x.vat)+' %</td><td>'+e(fmt(x.gross))+'</td><td>'+(x.voided?'Stornováno':x.approved?'Schváleno '+e(x.approvedAt?.slice(0,10)||''):btn('extra-approve-'+e(x.id),'Potvrdit schválení','secondary small'))+(!x.voided?btn('extra-void-'+e(x.id),'Stornovat','secondary small'):'')+'</td></tr>').join('');
+    return card('Vícepráce a vyúčtování','money',row('Původní cena bez DPH',fmt(s.baseNet))+row('Schválené vícepráce bez DPH',fmt(s.extrasNet))+row('Konečná cena bez DPH',fmt(s.net))+row('Konečná cena včetně DPH',fmt(s.gross))+row('Přijato',fmt(p.paid))+row('Zbývá k úhradě',fmt(p.balance))+row('Skutečné náklady bez DPH',fmt(s.cost))+row('Zisk po vícepracích',fmt(s.profit))+row('Marže',s.margin===null?'Nezadáno':n(s.margin*100,1)+' %')+row('Plocha / množství plán a skutečnost',qty(rec.s)+' / '+qty(rec.s,rec.form.done))+row('Tloušťka plán / skutečnost',e(String(rec.s.depth||'—'))+' / '+e(String(rec.form.depth||'—'))+' mm')+row('Hodiny plán / skutečnost',n(rec.s.plan.hours)+' / '+(rec.form.hours?n(rec.form.hours):'—'))+row('Materiál skutečnost',rec.s.type==='URSA'?(rec.form.packs||'—')+' balení, zbytek '+(rec.form.rest||'—')+' kg':(rec.form.cycles||'—')+' cyklů, ISO '+(rec.form.iso||'—')+', POLY '+(rec.form.poly||'—'))+'<div class="paymentTable"><table><thead><tr><th>Popis</th><th>Bez DPH</th><th>DPH</th><th>Celkem</th><th>Stav</th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="commercialInputs"><label>Popis vícepráce<input id="extraDescription" maxlength="500"></label><label>Cena bez DPH<input id="extraNet" type="number" min="0.01" step="0.01"></label><label>DPH<select id="extraVat"><option value="21">21 %</option><option value="12">12 %</option><option value="0">0 %</option></select></label><label>Celkové skutečné náklady bez DPH<input id="settlementCost" type="number" min="0" step="0.01" value="'+e(rec.form.actualCost||'')+'"></label></div>'+btn('extra-add','Přidat vícepráci','secondary')+btn('settlement-cost','Uložit skutečné náklady','secondary')+'<p class="sub">Pouze potvrzené vícepráce mění vyúčtování. Původní vydaná nabídka a smlouva zůstávají beze změny. Nejde o daňový doklad.</p>');
+  }
+  function managementView(){
+    let offers=[];try{offers=PURStorage.readArchive(storage);}catch{}
+    const t=PUROrders.managementSummary(data.cases,offers), fmt=v=>cash(v/100);
+    return '<details class="card" id="managementSummary" open><summary>Manažerský přehled · načtené zakázky</summary><div class="pad commercialInputs">'+row('Zakázky',String(t.jobs))+row('Dokončeno',String(t.completed))+row('Sjednané ceny vč. DPH',fmt(t.contracted))+row('Přijaté platby',fmt(t.paid))+row('Zbývá k úhradě',fmt(t.receivables))+row('Známý zisk dokončených zakázek',fmt(t.profit))+row('Zisk vyčíslen u',t.profitKnown+' / '+t.completed)+row('Naplánované realizace',String(t.scheduled))+row('Neúplná připravenost',String(t.unready))+row('Série nabídek převedené na zakázku',t.converted+' / '+t.offers)+'</div><p class="pad sub">Přehled je pouze z načtených záznamů tohoto zařízení, nikoli účetní obrat. Neznámé ceny: '+t.missingPrice+'. Firemní záznamy dosud neobnovené do zařízení nejsou započtené.</p></details>';
+  }
+
   function paymentReadinessView() {
     const p=PUROrders.paymentSummary(rec), r=PUROrders.readinessStatus(rec), state=PUROrders.commercialStatus(rec);
     const moneyC=v=>v===null?'Neznámá':cash(v/100);
     const rows=(rec.payments||[]).map(x=>'<tr><td>'+e(x.date)+'</td><td>'+e(moneyC(x.cents))+'</td><td>'+e(PUROrders.paymentMethods[x.method]||x.method)+'</td><td>'+e(x.note||'')+'</td><td>'+(x.voided?'Stornováno':btn('payment-void-'+e(x.id),'Stornovat','secondary small'))+'</td></tr>').join('');
     const checks=Object.entries(PUROrders.readinessKeys).map(([k,label])=>'<label class="readinessCheck"><input type="checkbox" id="ready-'+k+'" '+(rec.readiness?.checks?.[k]?'checked':'')+'> '+e(label)+'</label>').join('');
-    return '<section id="commercialPanel" class="card"><div class="pad"><h2>Platby a připravenost stavby</h2><p class="commercialBadge '+state.style+'">'+e(state.text)+'</p><h3>Platby včetně DPH</h3><div class="commercialTotals">'+row('Sjednaná cena',moneyC(p.total))+row('Požadovaná záloha',moneyC(p.advance))+row('Přijato',moneyC(p.paid))+row('Zbývá k úhradě',moneyC(p.balance))+row('Zbývá ze zálohy',moneyC(p.advanceDue))+(p.overpaid?row('Přeplatek',moneyC(p.overpaid)):'')+'</div><div class="paymentTable"><table><thead><tr><th>Datum</th><th>Částka</th><th>Způsob</th><th>Poznámka</th><th>Stav</th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="commercialInputs"><label>Částka Kč<input id="paymentAmount" type="number" min="0.01" step="0.01"></label><label>Datum<input id="paymentDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></label><label>Způsob<select id="paymentMethod"><option value="bank">Převod</option><option value="cash">Hotovost</option><option value="other">Jiný způsob</option></select></label><label>Poznámka<input id="paymentNote" maxlength="500"></label></div>'+btn('payment-add','Zapsat přijatou platbu','secondary')+'<h3>Kontrola připravenosti</h3><p>Splněno '+(Object.keys(PUROrders.readinessKeys).length-r.missing.length)+' z '+Object.keys(PUROrders.readinessKeys).length+'</p><div class="readinessGrid">'+checks+'</div><label>Poznámka ke kontrole<textarea id="readinessNote" maxlength="2000">'+e(r.note)+'</textarea></label><p>Poslední potvrzení: '+e(r.checkedAt?new Date(r.checkedAt).toLocaleString('cs-CZ'):'Dosud nepotvrzeno')+'</p><p>Fotografie jsou v sekci dokumentů zakázky.</p>'+btn('readiness-save','Uložit kontrolu připravenosti','secondary')+'<p class="sub">Evidence je ruční; stav nezakládá bankovní potvrzení ani automaticky neposouvá fázi zakázky.</p></div></section>';
+    return '<section id="commercialPanel" class="card"><div class="pad"><h2>Platby a připravenost stavby</h2><p class="commercialBadge '+state.style+'">'+e(state.text)+'</p><h3>Platby včetně DPH</h3><div class="commercialTotals">'+row('Konečná cena včetně schválených víceprací',moneyC(p.total))+row('Požadovaná záloha',moneyC(p.advance))+row('Přijato',moneyC(p.paid))+row('Zbývá k úhradě',moneyC(p.balance))+row('Zbývá ze zálohy',moneyC(p.advanceDue))+(p.overpaid?row('Přeplatek',moneyC(p.overpaid)):'')+'</div><div class="paymentTable"><table><thead><tr><th>Datum</th><th>Částka</th><th>Způsob</th><th>Poznámka</th><th>Stav</th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="commercialInputs"><label>Částka Kč<input id="paymentAmount" type="number" min="0.01" step="0.01"></label><label>Datum<input id="paymentDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></label><label>Způsob<select id="paymentMethod"><option value="bank">Převod</option><option value="cash">Hotovost</option><option value="other">Jiný způsob</option></select></label><label>Poznámka<input id="paymentNote" maxlength="500"></label></div>'+btn('payment-add','Zapsat přijatou platbu','secondary')+'<h3>Kontrola připravenosti</h3><p>Splněno '+(Object.keys(PUROrders.readinessKeys).length-r.missing.length)+' z '+Object.keys(PUROrders.readinessKeys).length+'</p><div class="readinessGrid">'+checks+'</div><label>Poznámka ke kontrole<textarea id="readinessNote" maxlength="2000">'+e(r.note)+'</textarea></label><p>Poslední potvrzení: '+e(r.checkedAt?new Date(r.checkedAt).toLocaleString('cs-CZ'):'Dosud nepotvrzeno')+'</p><p>Fotografie jsou v sekci dokumentů zakázky.</p>'+btn('readiness-save','Uložit kontrolu připravenosti','secondary')+'<p class="sub">Evidence je ruční; stav nezakládá bankovní potvrzení ani automaticky neposouvá fázi zakázky.</p></div></section>';
   }
 
   function render(reset = true) {
@@ -1357,7 +1369,7 @@
       ? `<div id="work">${workView()}</div>${signedOff() ? '' : '<div id="handover">' + deliveryView() + '</div>'}`
       : '';
     const officeDetails = office
-      ? contractView() + paymentReadinessView()
+      ? contractView() + paymentReadinessView() + settlementView() + (document.getElementById('purMailNav')?card('Komunikace','document','<a class="button secondary" href="/mail-inbox?case='+encodeURIComponent(rec.id)+'&amp;quote='+encodeURIComponent(rec.archiveId||rec.s?.offerVersion?.archiveId||'')+'&amp;reference='+encodeURIComponent(rec.reference||'')+'">Zobrazit přiřazené příchozí zprávy</a>'):'')
       : '';
     let layout = office
       ? scope + officeDetails + (realization ? '<div class="stack officeRealization">' + realization + '</div>' : '')
@@ -2404,6 +2416,14 @@
       return;
     }
     await flushed();
+    if(a==='extra-add'||a==='settlement-cost'||a.startsWith('extra-approve-')||a.startsWith('extra-void-')){
+      if(!office||fieldId||!rec||rec.cancelled)return;
+      const next=structuredClone(rec),at=new Date().toISOString();let label;
+      if(a==='extra-add'){next.extras=next.extras||[];if(next.extras.length>=200)throw Error('Limit víceprací.');next.extras.push(PUROrders.extraEntry({description:by('extraDescription').value,net:by('extraNet').value,vat:by('extraVat').value},crypto.randomUUID(),at));label='Zapsána vícepráce';}
+      else if(a==='settlement-cost'){const raw=by('settlementCost').value;if(raw&&!/^\d+(?:\.\d{1,2})?$/.test(raw))throw Error('Neplatné náklady.');next.form.actualCost=raw;label='Uloženy skutečné náklady';}
+      else{const approve=a.startsWith('extra-approve-'),id=a.slice((approve?'extra-approve-':'extra-void-').length),x=next.extras?.find(v=>v.id===id);if(!x||x.voided||approve&&x.approved)return;if(!confirm(approve?'Potvrzujete, že zákazník vícepráci schválil?':'Stornovat vícepráci?'))return;if(approve){x.approved=true;x.approvedAt=at;label='Potvrzeno schválení vícepráce';}else{x.voided=at;label='Stornována vícepráce';}}
+      await commit(next,label);render(false);return;
+    }
     if (a==='payment-add'||a==='readiness-save'||a.startsWith('payment-void-')) {
       if(!office||fieldId||!rec||rec.cancelled)return;
       const next=structuredClone(rec);const at=new Date().toISOString();let label;
