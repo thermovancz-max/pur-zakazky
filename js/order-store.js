@@ -366,6 +366,22 @@
   }
   // A local and a shared revision have independent counters. A new remote
   // revision can replace a clean copy only, never unsaved local edits.
+  // Read-only comparison; arrays remain atomic to avoid misleading merges of payments/documents.
+  function compareVersions(local, remote) {
+    const out=[];
+    const canonical=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
+    const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+    function walk(a,b,path){
+      if(canonical(a)===canonical(b))return;
+      if(plain(a)&&plain(b)){
+        for(const k of [...new Set([...Object.keys(a),...Object.keys(b)])].sort()){
+          if(!path&&['version','evidence'].includes(k))continue;
+          walk(Object.hasOwn(a,k)?a[k]:undefined,Object.hasOwn(b,k)?b[k]:undefined,path?path+'.'+k:k);
+        }
+      }else out.push({path,local:a,remote:b});
+    }
+    walk(local,remote,'');return out;
+  }
   function syncInfo(local, remote, checked) {
     if (!local) return { text: 'Ve firemní evidenci', remote: true };
     const saved = local.evidence;
@@ -475,6 +491,6 @@
     for(const c of active){const s=settlement(c),p=paymentSummary(c);if(s.gross===null)out.missingPrice++;else{out.contracted+=s.gross;out.receivables+=p.balance;}out.paid+=p.paid;if(c.phase===4){out.completed++;if(s.profit!==null){out.profit+=s.profit;out.profitKnown++;}}if(c.phase<3&&!readinessStatus(c).ready)out.unready++;if(c.phase>=2&&c.phase<4&&(c.visit||c.form)?.from)out.scheduled++;}
     const series=new Set(offers.map(x=>x.seriesId||x.id));const accepted=new Set(active.map(c=>c.s?.offerVersion?.seriesId||c.s?.offerVersion?.archiveId||c.archiveId).filter(Boolean));out.offers=series.size;out.converted=[...series].filter(x=>accepted.has(x)).length;return out;
   }
-  return { extraEntry, settlement, managementSummary, readinessKeys, paymentMethods, paymentSummary, paymentEntry, readinessStatus, commercialStatus, snapshot, create, conflict, scheduleOverlaps, stateStyle, scopeConfirmation, confirmedScope, contactLinks, evaluation, repository, registerRows, syncInfo,
+  return { compareVersions, extraEntry, settlement, managementSummary, readinessKeys, paymentMethods, paymentSummary, paymentEntry, readinessStatus, commercialStatus, snapshot, create, conflict, scheduleOverlaps, stateStyle, scopeConfirmation, confirmedScope, contactLinks, evaluation, repository, registerRows, syncInfo,
     acceptedOfferVersion, contractSnapshot, signedContractReview };
 });

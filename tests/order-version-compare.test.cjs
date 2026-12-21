@@ -1,0 +1,3 @@
+const test=require('node:test'),assert=require('node:assert/strict');const {compareVersions}=require('../js/order-store.js');
+test('comparison ignores local revision metadata and property ordering',()=>{assert.deepEqual(compareVersions({version:1,evidence:{version:3},form:{a:1,b:2}},{version:2,form:{b:2,a:1}}),[])});
+test('comparison reports payment arrays atomically and missing values',()=>{const a={form:{name:'A'},payments:[{id:'a',cents:100}]},b={form:{name:'B',note:'x'},payments:[{id:'a',cents:200}]};const before=JSON.stringify(a);assert.deepEqual(compareVersions(a,b).map(x=>x.path),['form.name','form.note','payments']);assert.equal(JSON.stringify(a),before)});
