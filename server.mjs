@@ -1,3 +1,4 @@
+import {mailbox,clientPage,clientScript} from './mail/client.mjs';
 import {microsoftOAuth,microsoftInbox} from './mail/microsoft.mjs';
 import {msPage,msScript} from './mail/microsoft-ui.mjs';
 import {offerMail} from './mail/offer-mail.mjs';
@@ -203,7 +204,7 @@ function loginForm(fieldEntry, fieldEnabled) {
 }
 
 function mailHubPage({inbox, offers, microsoft}) {
-  return `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PUR | Pošta</title><style>body{font:16px system-ui;background:#f5f6f1;color:#173a2b;margin:0}header{background:#173a2b;color:white;padding:18px}main{max-width:900px;margin:auto;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.card{background:white;padding:20px;border:1px solid #d5ded5;border-radius:10px}a,button{display:inline-block;color:#173a2b;background:#c2ea81;padding:12px;border-radius:7px;border:0;font:inherit;text-decoration:none;cursor:pointer}header a{margin-right:12px}button:disabled{opacity:.5}small{display:block;margin-top:12px}</style></head><body><header><a href="/">PUR – Kalkulačka</a> Obchodní pošta</header><main><h1>Pošta</h1><div class="grid"><section class="card"><h2>Příchozí zprávy</h2>${inbox?'<a href="/mail-inbox">Poptávky a odpovědi</a><p><button id="sync">Synchronizovat</button></p><label><input id="auto" type="checkbox"> Automaticky obnovovat při otevřené Poště</label><p id="status" role="status" aria-live="polite"></p>':'<p>Příjem není nakonfigurován.</p>'}</section><section class="card"><h2>Nabídky</h2>${offers?'<a href="/mail-offers">Odeslat nabídku s PDF</a>':'<p>Odesílání není nakonfigurováno.</p>'}</section><section class="card"><h2>Nastavení</h2><a href="/mail-settings">Gmail</a> ${microsoft?'<a href="/mail-microsoft">Microsoft 365</a>':''}</section></div><small>Automatická synchronizace běží pouze při otevřené a viditelné stránce Pošta. Importuje pouze nastavený štítek.</small></main><script src="/mail-hub.js" defer></script></body></html>`;
+  return `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PUR | Pošta</title><style>body{font:16px system-ui;background:#f5f6f1;color:#173a2b;margin:0}header{background:#173a2b;color:white;padding:18px}main{max-width:900px;margin:auto;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.card{background:white;padding:20px;border:1px solid #d5ded5;border-radius:10px}a,button{display:inline-block;color:#173a2b;background:#c2ea81;padding:12px;border-radius:7px;border:0;font:inherit;text-decoration:none;cursor:pointer}header a{margin-right:12px}button:disabled{opacity:.5}small{display:block;margin-top:12px}</style></head><body><header><a href="/">PUR – Kalkulačka</a> Obchodní pošta</header><main><h1>Pošta</h1><p><a href="/mail-client">Gmail: Doručená a odeslaná</a></p><div class="grid"><section class="card"><h2>Příchozí zprávy</h2>${inbox?'<a href="/mail-inbox">Poptávky a odpovědi</a><p><button id="sync">Synchronizovat</button></p><label><input id="auto" type="checkbox"> Automaticky obnovovat při otevřené Poště</label><p id="status" role="status" aria-live="polite"></p>':'<p>Příjem není nakonfigurován.</p>'}</section><section class="card"><h2>Nabídky</h2>${offers?'<a href="/mail-offers">Odeslat nabídku s PDF</a>':'<p>Odesílání není nakonfigurováno.</p>'}</section><section class="card"><h2>Nastavení</h2><a href="/mail-settings">Gmail</a> ${microsoft?'<a href="/mail-microsoft">Microsoft 365</a>':''}</section></div><small>Automatická synchronizace běží pouze při otevřené a viditelné stránce Pošta. Importuje pouze nastavený štítek.</small></main><script src="/mail-hub.js" defer></script></body></html>`;
 }
 const mailHubScript = `(() => {
 const button=document.getElementById('sync'), auto=document.getElementById('auto'), status=document.getElementById('status');
@@ -334,6 +335,14 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         if (req.method !== 'GET') return send(405);
         if (url.pathname === '/mail-hub.js') return send(200, mailHubScript, {'Content-Type':'text/javascript; charset=utf-8'});
         return send(200, mailHubPage({inbox: !!inbox, offers: !!offersMail, microsoft: !!msOAuth}), {'Content-Type':'text/html; charset=utf-8'});
+      }
+      if (['/mail-client','/mail-client.js','/api/mail/client'].includes(url.pathname)) {
+        if (!session || session.workerId || !gmailOAuth) return send(403);
+        if (req.method !== 'GET') return send(405);
+        const headers={'Cache-Control':'no-store'};
+        if(url.pathname==='/mail-client') return send(200,clientPage,{...headers,'Content-Type':'text/html; charset=utf-8'});
+        if(url.pathname==='/mail-client.js') return send(200,clientScript,{...headers,'Content-Type':'text/javascript; charset=utf-8'});
+        try { const data=await mailbox({oauth:gmailOAuth,folder:url.searchParams.get('folder'),pageToken:url.searchParams.get('pageToken')});return send(200,JSON.stringify(data),{...headers,'Content-Type':'application/json'}); } catch {return send(400,'',{...headers});}
       }
       if (url.pathname === '/mail-inbox' || url.pathname === '/mail-inbox.js' || url.pathname.startsWith('/api/mail/inbox/')) {
         if (!session || session.workerId || !inbox) return send(403);

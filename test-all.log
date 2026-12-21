@@ -1,0 +1,1259 @@
+
+> pur-kalkulacka@1.1.0 test
+> node --test tests/*.test.cjs google-storage/storage.test.cjs
+
+✔ Independent draft records round-trip through the real adapter and preserve optimistic concurrency per concept (105.445932ms)
+✔ Workspace initializes alongside a live job archive and restores full values and tombstones (4293.760366ms)
+✔ Workspace can reopen the exact archived offer PDF and rejects missing, unrelated and deleted copies (20.854454ms)
+✔ Archive sizes cover both permitted supplier logos and the maximum contract templates (3257.528125ms)
+✔ Workspace commits batches atomically and recovers data-only writes and lost replies (26.054555ms)
+✔ Workspace rejects invalid keys, incompatible values, oversize data and changed chunks (272.913318ms)
+✔ Only manual setup provisions a private sheet, and is safe to repeat (4.335508ms)
+✔ Original record, contract changes, signed PDF and photos survive retrieval, duplicates and stale writes (219.662028ms)
+✔ Retries repair interrupted writes in Drive, data, commit marker and summary without duplicate jobs or files (196.360232ms)
+✔ No public or foreign documents, no altered binary and no unlinked file downloads (170.084158ms)
+✔ Real server adapter and Apps Script exchange a complete record and exact PDF bytes offline (46.065593ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/app.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/app.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/app.test.cjs (122.715729ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/backup-copies-ui.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/backup-copies-ui.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/backup-copies-ui.test.cjs (174.613613ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/helpers/orders-harness.cjs
+- /mnt/data/work/tests/backup-orders-ui.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/helpers/orders-harness.cjs',
+    '/mnt/data/work/tests/backup-orders-ui.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/backup-orders-ui.test.cjs (212.267169ms)
+✔ complete backup round-trips two offers, versions, jobs, exact PDF and photo bytes after a fresh load (102.858189ms)
+✔ different company and local records are accessible as two copies with original IDs and the previous live copy preserved (62.94945ms)
+✔ legacy concept-only JSON remains importable and keeps company rates separate from the concept snapshot (7.555804ms)
+✔ missing referenced originals stop export and a damaged blob, count or reference stops inspect before any restore writes (31.916876ms)
+✔ historical offers without an original PDF are explicitly identified, never regenerated (57.810602ms)
+✔ provider failure never activates partial data and preserves the previous live storage and databases (17.6337ms)
+✔ readback failure never activates partial data and preserves the previous live storage and databases (16.974757ms)
+✔ pointer failure never activates partial data and preserves the previous live storage and databases (60.86938ms)
+✔ a stale export is rejected and paused synchronization cannot publish restored data or resume the former copy (151.564264ms)
+✔ workspace export reads all company jobs and original files, including uncached records, using GET only (79.450155ms)
+✔ restoring either source preserves numbers learned by a real workspace pull before a later remote deletion (62.499741ms)
+✔ both restored copies retain the maximum from hidden drafts, company jobs and the saved counter without changing source documents (123.970312ms)
+✔ malformed UI text and nested job structures are rejected before restore, including the reported contractTerm case (85.621116ms)
+✔ missing historical optional form fields survive unchanged and signed contract metadata is validated without changing PDF bytes (24.555933ms)
+✔ removing an inactive restored copy deletes its entire namespace and both databases while preserving active and original data (70.283448ms)
+✔ deletion protects the active copy and original data and refuses browsers without a cross-tab lock before any writes (24.810853ms)
+✔ a partially failed deletion is visibly pending, cannot be activated and can be safely retried after reload (24.1668ms)
+✔ marker and final registry failures never expose a partial copy and unfinished removal remains retryable (86.577206ms)
+✔ activation from another tab cannot race an asynchronous copy deletion (76.785658ms)
+✔ removing an inactive copy frees space even when localStorage has no spare bytes for another flag (21.318871ms)
+✔ complete restore rejects malformed draft metadata from every source before activation (200.587837ms)
+✔ complete backup keeps legacy missing and empty draft timestamps readable without rewriting their source metadata (59.362511ms)
+✔ backup after a synchronized quote tombstone never recycles its previously observed offer number (20.971621ms)
+✔ a manual m² rate that rounds to zero must not produce a free quote (4.375879ms)
+✔ loads in a browser without a module loader (8.365439ms)
+✔ retains production estimates and includes a return journey on each default work day (0.438503ms)
+✔ manual site days change daily costs without rounding labor or changing the reservation (1.322007ms)
+✔ automatic logistics uses daily returns through the distance limit and only intervening nights beyond it (1.664027ms)
+✔ an adjustable overnight limit is inclusive and only an absent old setting defaults to 100 km (1.204352ms)
+✔ automatic accommodation retains per-crew or per-person rates and independent meal days (0.624582ms)
+✔ manual logistics and older callers preserve explicit trips and nights under time pricing (0.549865ms)
+✔ a saved Mapy route matches normalized addresses and survives a JSON round trip without mutation (44.868658ms)
+✔ Mapy distances use the exact inclusive 100 km limit and reject a rounded stored distance (2.086365ms)
+✔ stale saved Mapy routes cannot produce a price after either address or the distance changes (3.060008ms)
+✔ malformed saved Mapy metadata requires a fresh route while zero length and duration remain valid (2.580678ms)
+✔ only explicit manual distance or a missing legacy source bypasses route metadata validation (1.131304ms)
+✔ working-day length converts hours without changing daily performance or costs (0.447698ms)
+✔ requires only the coverage coefficients used by automatic quantities (2.731683ms)
+✔ applies the same additive surcharge to all five strategies (0.799692ms)
+✔ rounds money at each defined step and calculates actual margin from the final sale (0.989538ms)
+✔ compares four variants using the original thickness and prices without VAT (1.328806ms)
+✔ leaves differences unavailable if the selected thickness is invalid (0.416691ms)
+✔ preserves the two-layer calculation and requires manual performance there (0.755768ms)
+✔ handles missing tables, damaged rows and unknown selections without throwing (3.589227ms)
+✔ ceil increases the automatic unit price for any quotient above an integer (0.369563ms)
+✔ rejects duplicate and blank thickness variant keys without selecting either duplicate (0.328249ms)
+✔ rounds decimal ties up and leaves genuine sub-half-cent products down (0.557011ms)
+✔ legacy singleton history preserves consumed numbers and lets the current migrated concept keep its number (109.505921ms)
+✔ legacy singleton keeps its proven raw quote link without sharing the number with a modern series (17.291926ms)
+✔ singleton migration leaves ambiguous legacy groups and unrelated modern owners as explicit conflicts (14.452099ms)
+✔ already-seeded singleton repair survives a lost durable write without changing original reservation rows (44.51796ms)
+✔ a blank current legacy singleton receives a fresh durable number while prior numbers remain consumed (5.794837ms)
+✔ legacy singleton repair preserves an already-issued modern series despite a different later singleton number (7.271972ms)
+✔ two simultaneous series reserve distinct numbers and repeated same-series requests return one durable number (5.844076ms)
+✔ a lost reservation response is safely retried by seriesId without consuming another number (5.113964ms)
+✔ manual numbers and existing records are retained, revisions share their number, and counters grow past four digits (7.782315ms)
+✔ workspace writes reject colliding different series and changes to an already assigned series number atomically (10.314983ms)
+✔ after PDF staging the central quote write still rejects another series claiming a reserved number (6.665114ms)
+✔ draft and quote tombstones never release their consumed numbers, including an upgrade from old workspace history (6.507358ms)
+✔ legacy aliases survive deletion of the first raw version without merging unrelated modern series (46.229125ms)
+✔ failed sheet and workspace commits remain retryable and never recycle a reservation (7.949005ms)
+✔ numbering rejects malformed requests and unexpected adapter replies without changing data (6.750181ms)
+✔ offer-number route preserves session, origin, role and context gates and reports typed failures (218.237358ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/company-overview.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/company-overview.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/company-overview.test.cjs (155.366698ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/helpers/orders-harness.cjs
+- /mnt/data/work/tests/contract-concurrency.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/helpers/orders-harness.cjs',
+    '/mnt/data/work/tests/contract-concurrency.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/contract-concurrency.test.cjs (209.043697ms)
+✔ company evidence accepts a corrected acceptance date in a draft but preserves the immutable accepted offer (32.545084ms)
+✔ company evidence preserves appended reconciliation history for signed contract metadata (63.136014ms)
+✔ a closed contract cannot return to draft and unlock its acceptance date while work phases remain reversible (27.983253ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/helpers/orders-harness.cjs
+- /mnt/data/work/tests/contract-review-ui.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/helpers/orders-harness.cjs',
+    '/mnt/data/work/tests/contract-review-ui.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/contract-review-ui.test.cjs (244.03135ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/contract-template.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/contract-template.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/contract-template.test.cjs (121.276466ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/helpers/orders-harness.cjs
+- /mnt/data/work/tests/contract-version-flow.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/helpers/orders-harness.cjs',
+    '/mnt/data/work/tests/contract-version-flow.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/contract-version-flow.test.cjs (212.519519ms)
+✔ legacy contact migration separates only clear channels, preserves its text and keeps quote content equivalent (12.387781ms)
+✔ ambiguous legacy contacts and extra instructions survive without selecting or inventing a phone or email (4.295269ms)
+✔ explicit clearing survives synchronization, backup, reload and contact links without reviving old channels (3.315854ms)
+✔ loading and saving an issued legacy concept keeps it archived and leaves its history and PDF untouched (14.080222ms)
+✔ structured contacts reach offer HTML, PDF data and an independent job snapshot without changing prices (42.440507ms)
+✔ a duplicate clears every customer contact field while a revision preserves the selected source (1.247593ms)
+✔ the applicator projection retains separated contacts and the legacy fallback (13.627788ms)
+✔ new version display metadata uses V while previously stored PDF metadata is not rewritten (3.389827ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/customer-editor.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/customer-editor.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/customer-editor.test.cjs (110.00841ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/customer-green.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/customer-green.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/customer-green.test.cjs (107.724953ms)
+✔ new offer preserves the previous draft including the latest in-memory edits and restores it by ID (65.331323ms)
+✔ two tabs editing different concepts preserve both, but competing edits of the same concept are rejected (16.89752ms)
+✔ draft snapshots and historical revisions never replace company rates without an explicit settings save (11.047671ms)
+✔ autosave does not acknowledge unrelated company rate changes before explicit settings conflict checks (3.652375ms)
+✔ archived completed drafts stay closed during navigation and reopen only when content changes (5.570831ms)
+✔ revision identity is reserved before PDF work, local races preserve both source concepts and original PDF (9.415429ms)
+✔ remote simultaneous revisions have distinct visible identities and preserve all archived bytes (55.683719ms)
+✔ duplicating an offer retains technical work and rates, clears identity and route, and starts a new series (3.675572ms)
+✔ corrupt concept collections are preserved until explicit recovery; healthy drafts do not replace corrupt settings (6.942008ms)
+✔ backup preserves pending company settings separately from historical rates and restores them only explicitly (16.21698ms)
+✔ legacy backup date API remains compatible and malformed optional company settings fail visibly (2.430414ms)
+✔ removing the first legacy revision preserves the remaining lineage, rates, PDF and newer explicit revisions (6.324635ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/editor-ux.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/editor-ux.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/editor-ux.test.cjs (108.948425ms)
+✔ Evidence requires a session and advertises the UI only when configured (242.502677ms)
+✔ Evidence adds and restores the exact PDF, validates inputs, and redacts adapter errors (93.625221ms)
+✔ Google stage encodes a validated attachment and checks the returned identifiers (4.42637ms)
+✔ Aplikátor vidí jen přidělenou realizaci a její povolené přílohy (63.647481ms)
+✔ Uložení sloučí skutečnost a podepsaný protokol. Podvržené kancelářské údaje zůstanou beze změny (6.415977ms)
+✔ Změna stavu smlouvy, mazání a přidání nepovolených dokumentů jsou odmítnuté (2.184457ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/field-name.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/field-name.test.cjs:7:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [ '/mnt/data/work/tests/field-name.test.cjs' ]
+}
+
+Node.js v24.22.1
+✖ tests/field-name.test.cjs (107.960569ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/final-ux.integration.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/final-ux.integration.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/final-ux.integration.test.cjs (191.564221ms)
+✔ Přenos zakázky zachová cykly, verzi a PDF. Klíč neputuje za přesměrováním. (99.44338ms)
+✔ Přemosťovací služba odmítá jiné cíle a nezobrazuje vzdálené odpovědi v chybě (1.533981ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/input-validation.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/input-validation.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/input-validation.test.cjs (105.441167ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/labor-time.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/labor-time.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/labor-time.test.cjs (134.533224ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/local-input-guards.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/local-input-guards.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/local-input-guards.test.cjs (162.354862ms)
+✔ live folders, pagination and label isolation (71.70251ms)
+✔ cloud vault persists encrypted data across adapter instances and clears (108.332273ms)
+✔ settings script compiles and controls exist (5.35024ms)
+✔ imports are idempotent and mailbox-specific (15.093327ms)
+✔ draft revision conflict, exact PDF binding, duplicate send intent (1.566758ms)
+✔ Gmail reader enforces label and OAuth state (5.433472ms)
+✔ label-scoped inbox import, replay, explicit case assignment (161.397571ms)
+✔ UI script parses (5.403984ms)
+✔ Microsoft OAuth checks state and account, renews and disconnects (18.075025ms)
+✔ Microsoft folder delta imports only allowed folder, persists cursor and deduplicates (94.783089ms)
+✔ Microsoft page script syntax (47.252017ms)
+✔ OAuth uses one-time state, PKCE, and encrypted refresh token vault (22.574255ms)
+✔ OAuth refuses missing refresh token and expired state (2.461224ms)
+✔ offer pilot sends exact PDF once per revision and rejects changed PDF (119.059616ms)
+✔ offer MIME prevents header injection and script parses (5.669404ms)
+✔ pilot HTTP routes require office session and same-origin mutations (270.616366ms)
+✔ thread mapping is account-specific and refuses ambiguous quotes (22.084862ms)
+✔ Mapy adapter loads as a browser global without making any requests (6.454761ms)
+✔ geocoding uses documented CZ filters and keeps candidates separate without exposing the key in URLs (2.194484ms)
+✔ municipality lookup remains exact and refuses ambiguous matches (1.010331ms)
+✔ geocoding distinguishes no match from malformed or disallowed results (4.167001ms)
+✔ invalid input or a missing key does not start a network request (5.972047ms)
+✔ routing converts documented metre/second values and preserves exact coordinates and restricted access (3.012093ms)
+✔ routing rejects API errors even in HTTP 200 and never substitutes an air-distance estimate (1.586388ms)
+✔ HTTP and native errors are translated without echoing keys, URLs or response text (1.816349ms)
+✔ caller cancellation is immediate and does not expose a caller-provided abort reason (1.037835ms)
+✔ timeout covers a stalled response body and aborts the underlying request (19.149662ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/offer-numbering.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/offer-numbering.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/offer-numbering.test.cjs (307.295638ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/helpers/orders-harness.cjs
+- /mnt/data/work/tests/offer-register-ui.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/helpers/orders-harness.cjs',
+    '/mnt/data/work/tests/offer-register-ui.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/offer-register-ui.test.cjs (125.92175ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/offers.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/offers.test.cjs:8:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [ '/mnt/data/work/tests/offers.test.cjs' ]
+}
+
+Node.js v24.22.1
+✖ tests/offers.test.cjs (162.612168ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/helpers/orders-harness.cjs
+- /mnt/data/work/tests/order-contacts-ui.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/helpers/orders-harness.cjs',
+    '/mnt/data/work/tests/order-contacts-ui.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/order-contacts-ui.test.cjs (364.7132ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/helpers/orders-harness.cjs
+- /mnt/data/work/tests/orders-ui.integration.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/helpers/orders-harness.cjs',
+    '/mnt/data/work/tests/orders-ui.integration.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/orders-ui.integration.test.cjs (300.614655ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/helpers/orders-harness.cjs
+- /mnt/data/work/tests/orders-unsaved-local.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/helpers/orders-harness.cjs',
+    '/mnt/data/work/tests/orders-unsaved-local.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/orders-unsaved-local.test.cjs (239.453935ms)
+✔ Job visual states distinguish rejection, reservations, cancellation and successful handover (1.517497ms)
+✔ Contact actions use a valid standalone phone and an encoded place, never arbitrary href text (14.651937ms)
+✔ Parallel visits warn only about a shared team or applicator, with unknown allocation distinguished (4.509129ms)
+✔ Scope confirmation survives reload only for the exact confirmed values; historical signed records remain readable (0.559115ms)
+✔ An accepted offer retains its own rates, price adjustment, site, terms and deposit (9.450225ms)
+✔ Archived pricing mismatch and incomplete identity stop a conversion (6.958328ms)
+✔ Orders preserve the commercial unit independently of estimated area and material (6.230975ms)
+✔ Calendar overlap includes boundary days but ignores self, closed and cancelled cases (2.100696ms)
+✔ Missing total cost is distinct from zero. Recorded usage cannot reprice a job. (53.506148ms)
+✔ partial payments, cents and reversals (1.65078ms)
+✔ reject invalid amounts and dates (0.522837ms)
+✔ readiness and payment status change without modifying job phase (6.498006ms)
+✔ missing price is unknown not zero (0.240128ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/pedropur.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/pedropur.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/pedropur.test.cjs (200.003591ms)
+✖ Chráněný test vyžaduje heslo také pro soubory, odmítá cizí původ a ukončí relaci (308.827557ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/pricing-advance.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/pricing-advance.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/pricing-advance.test.cjs (121.254824ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/release.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/release.test.cjs:6:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [ '/mnt/data/work/tests/release.test.cjs' ]
+}
+
+Node.js v24.22.1
+✖ tests/release.test.cjs (123.588132ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/routing.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/routing.test.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [ '/mnt/data/work/tests/routing.test.cjs' ]
+}
+
+Node.js v24.22.1
+✖ tests/routing.test.cjs (105.394988ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/helpers/orders-harness.cjs
+- /mnt/data/work/tests/save-status-ui.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/helpers/orders-harness.cjs',
+    '/mnt/data/work/tests/save-status-ui.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/save-status-ui.test.cjs (293.316882ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/service-worker.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/service-worker.test.cjs:8:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [ '/mnt/data/work/tests/service-worker.test.cjs' ]
+}
+
+Node.js v24.22.1
+✖ tests/service-worker.test.cjs (103.255037ms)
+✔ only approved extras affect settlement and balance; original totals stay unchanged (1.571895ms)
+✔ unknown costs and zero costs differ; invalid extras rejected (0.586264ms)
+✔ dashboard excludes cancelled jobs and counts offer series once (0.489524ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/helpers/shared-workspace-harness.cjs
+- /mnt/data/work/tests/shared-numbering-conflicts.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/helpers/shared-workspace-harness.cjs',
+    '/mnt/data/work/tests/shared-numbering-conflicts.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/shared-numbering-conflicts.test.cjs (209.89021ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/shared-numbering.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/shared-numbering.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/shared-numbering.test.cjs (197.614243ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/solo.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/solo.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/solo.test.cjs (123.307981ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/stage2.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/stage2.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/stage2.test.cjs (126.328258ms)
+✔ legacy settings and draft migrate without losing zeroes, nulls or ARES metadata (18.652597ms)
+✔ new offer retains all rates and document preferences but clears customer identity (0.943275ms)
+✔ backup round-trip preserves settings and excludes unknown keys (2.645642ms)
+✔ only pre-existing jobs migrate to manual logistics and keep their explicit trips (8.399923ms)
+✔ route text normalizes without dropping distance metadata or resetting explicit logistics settings (0.765919ms)
+✔ imports preserve invalid distance sources for validation and only missing legacy sources become manual (42.719258ms)
+✔ imported malformed route restrictions remain invalid instead of becoming unrestricted (5.773747ms)
+✔ corrupt saved data produces a visible warning without being overwritten on load (2.481849ms)
+✔ numeric identifiers in an old backup become text as displayed in the form (0.969645ms)
+✔ partial save failure rolls back the complete previous state (4.550304ms)
+✔ legacy migration preserves original bytes and later draft-only edits keep the exact settings bytes (6.091972ms)
+✔ historical missing or empty draft timestamps sort deterministically without rewriting stored records (8.548973ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work/tests/helpers/app-harness.cjs
+- /mnt/data/work/tests/ursa.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work/tests/helpers/app-harness.cjs',
+    '/mnt/data/work/tests/ursa.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/ursa.test.cjs (247.362129ms)
+✔ Sites accepts only same-origin Mapy POSTs with a fixed schema and a configured secret (147.802236ms)
+✔ the client sends only the address or endpoints to Sites and the server alone sees its key (12.396106ms)
+✔ Worker transport uses compatible fetch options and never passes the shared key through a redirect (9.178022ms)
+✔ Sites strips upstream errors, limits bursts and preserves the HTTP status used for manual fallback (36.234882ms)
+✔ the adapter refuses malformed draft metadata before writing to Google (61.280001ms)
+✔ Apps Script rejects malformed draft metadata without committing any workspace record (7.240286ms)
+✔ the adapter rejects malformed metadata received from a provider snapshot (110.45872ms)
+✔ legacy absent or empty timestamps and boolean archive flags survive the complete Google round trip (62.547454ms)
+✔ startup defaults for the same selected draft yield to cloud while unrelated keys are ignored (217.794112ms)
+✔ first local records publish to empty cloud and deleted quotes restore as tombstones (61.647379ms)
+✔ startup defaults stay recognizable after an offline restart and migrated local records are protected (7.096755ms)
+✔ opening a first empty workspace does not publish an untouched form (6.168728ms)
+✔ both sides changing the draft preserves local edits until explicit confirmation against the current conflict (5.203798ms)
+✔ draft conflict permits independent quotes and allows deliberate use of the local version (9.316589ms)
+✔ retries reuse the request ID before write and recover an acknowledged version after a lost response and restart (5.281819ms)
+✔ another tab editing while cloud reads leaves the edits intact and prevents overwriting the cloud (3.633958ms)
+✔ recovery rolls back earlier writes if an updated setting no longer fits in local storage (3.308826ms)
+✔ bulk migration splits both record and request limits without losing later offers (1382.460844ms)
+✔ a missing local quote PDF leaves that quote pending and does not block the rest of the evidence (4.647582ms)
+✔ automatic sync observes meaningful local changes after startup without exposing unrelated storage (3.247282ms)
+✔ colleagues work on independent draft IDs and remote changes never select another active draft (8.929066ms)
+✔ legacy shared draft is preserved once as a selectable concept, without overriding active work or legacy source (3.99663ms)
+✔ restoring remote sibling drafts preserves the active concept rate snapshot (57.490339ms)
+✔ deleted last concept cannot resurrect from the compatibility cache on reload or synchronization (15.391046ms)
+✔ archived concepts stay archived after cloud restore and are not silently recreated by an unchanged open tab (8.815346ms)
+✔ corrupt local concept collection is never overwritten by cloud recovery (3.916021ms)
+▶ numbering and attachment 409 errors preserve their code and do not retry an identical workspace write
+  ✔ OFFER_NUMBER_CONFLICT (5.184002ms)
+  ✔ OFFER_NUMBER_MISMATCH (3.061537ms)
+  ✔ MISSING_FILE (2.584148ms)
+  ✔ IDEMPOTENCY_CONFLICT (3.168351ms)
+✔ numbering and attachment 409 errors preserve their code and do not retry an identical workspace write (15.718954ms)
+✔ bootstrap readiness is not reported before a successful remote read and applied restoration (3.664886ms)
+✔ a genuine workspace version 409 still re-reads the competing version and preserves local work (44.72891ms)
+✔ synchronized remote draft and quote numbers survive later tombstones in the local high-water counter (6.304513ms)
+✔ number preservation and restored records roll back together when either write exceeds quota (8.945567ms)
+✔ an older low counter is advanced before a remote tombstone removes its last local numbered source (3.021367ms)
+✔ a newer counter written by another tab during restore is retained while the sync retries its guarded write (3.106639ms)
+ℹ tests 231
+ℹ suites 0
+ℹ pass 197
+ℹ fail 34
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 26814.845758
+
+✖ failing tests:
+
+test at tests/app.test.cjs:1:1
+✖ tests/app.test.cjs (122.715729ms)
+  'test failed'
+
+test at tests/backup-copies-ui.test.cjs:1:1
+✖ tests/backup-copies-ui.test.cjs (174.613613ms)
+  'test failed'
+
+test at tests/backup-orders-ui.test.cjs:1:1
+✖ tests/backup-orders-ui.test.cjs (212.267169ms)
+  'test failed'
+
+test at tests/company-overview.test.cjs:1:1
+✖ tests/company-overview.test.cjs (155.366698ms)
+  'test failed'
+
+test at tests/contract-concurrency.test.cjs:1:1
+✖ tests/contract-concurrency.test.cjs (209.043697ms)
+  'test failed'
+
+test at tests/contract-review-ui.test.cjs:1:1
+✖ tests/contract-review-ui.test.cjs (244.03135ms)
+  'test failed'
+
+test at tests/contract-template.test.cjs:1:1
+✖ tests/contract-template.test.cjs (121.276466ms)
+  'test failed'
+
+test at tests/contract-version-flow.test.cjs:1:1
+✖ tests/contract-version-flow.test.cjs (212.519519ms)
+  'test failed'
+
+test at tests/customer-editor.test.cjs:1:1
+✖ tests/customer-editor.test.cjs (110.00841ms)
+  'test failed'
+
+test at tests/customer-green.test.cjs:1:1
+✖ tests/customer-green.test.cjs (107.724953ms)
+  'test failed'
+
+test at tests/editor-ux.test.cjs:1:1
+✖ tests/editor-ux.test.cjs (108.948425ms)
+  'test failed'
+
+test at tests/field-name.test.cjs:1:1
+✖ tests/field-name.test.cjs (107.960569ms)
+  'test failed'
+
+test at tests/final-ux.integration.test.cjs:1:1
+✖ tests/final-ux.integration.test.cjs (191.564221ms)
+  'test failed'
+
+test at tests/input-validation.test.cjs:1:1
+✖ tests/input-validation.test.cjs (105.441167ms)
+  'test failed'
+
+test at tests/labor-time.test.cjs:1:1
+✖ tests/labor-time.test.cjs (134.533224ms)
+  'test failed'
+
+test at tests/local-input-guards.test.cjs:1:1
+✖ tests/local-input-guards.test.cjs (162.354862ms)
+  'test failed'
+
+test at tests/offer-numbering.test.cjs:1:1
+✖ tests/offer-numbering.test.cjs (307.295638ms)
+  'test failed'
+
+test at tests/offer-register-ui.test.cjs:1:1
+✖ tests/offer-register-ui.test.cjs (125.92175ms)
+  'test failed'
+
+test at tests/offers.test.cjs:1:1
+✖ tests/offers.test.cjs (162.612168ms)
+  'test failed'
+
+test at tests/order-contacts-ui.test.cjs:1:1
+✖ tests/order-contacts-ui.test.cjs (364.7132ms)
+  'test failed'
+
+test at tests/orders-ui.integration.test.cjs:1:1
+✖ tests/orders-ui.integration.test.cjs (300.614655ms)
+  'test failed'
+
+test at tests/orders-unsaved-local.test.cjs:1:1
+✖ tests/orders-unsaved-local.test.cjs (239.453935ms)
+  'test failed'
+
+test at tests/pedropur.test.cjs:1:1
+✖ tests/pedropur.test.cjs (200.003591ms)
+  'test failed'
+
+test at tests/preview.test.cjs:7:1
+✖ Chráněný test vyžaduje heslo také pro soubory, odmítá cizí původ a ukončí relaci (308.827557ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /HttpOnly; Secure; SameSite=Strict/. Input:
+  
+  '__Host-pur_preview=3250652005a23c2b7030d86a6633701eba671cde67a4869c4825a2ba6ba31339; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=28800'
+  
+      at TestContext.<anonymous> (/mnt/data/work/tests/preview.test.cjs:71:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '__Host-pur_preview=3250652005a23c2b7030d86a6633701eba671cde67a4869c4825a2ba6ba31339; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=28800',
+    expected: /HttpOnly; Secure; SameSite=Strict/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests/pricing-advance.test.cjs:1:1
+✖ tests/pricing-advance.test.cjs (121.254824ms)
+  'test failed'
+
+test at tests/release.test.cjs:1:1
+✖ tests/release.test.cjs (123.588132ms)
+  'test failed'
+
+test at tests/routing.test.cjs:1:1
+✖ tests/routing.test.cjs (105.394988ms)
+  'test failed'
+
+test at tests/save-status-ui.test.cjs:1:1
+✖ tests/save-status-ui.test.cjs (293.316882ms)
+  'test failed'
+
+test at tests/service-worker.test.cjs:1:1
+✖ tests/service-worker.test.cjs (103.255037ms)
+  'test failed'
+
+test at tests/shared-numbering-conflicts.test.cjs:1:1
+✖ tests/shared-numbering-conflicts.test.cjs (209.89021ms)
+  'test failed'
+
+test at tests/shared-numbering.test.cjs:1:1
+✖ tests/shared-numbering.test.cjs (197.614243ms)
+  'test failed'
+
+test at tests/solo.test.cjs:1:1
+✖ tests/solo.test.cjs (123.307981ms)
+  'test failed'
+
+test at tests/stage2.test.cjs:1:1
+✖ tests/stage2.test.cjs (126.328258ms)
+  'test failed'
+
+test at tests/ursa.test.cjs:1:1
+✖ tests/ursa.test.cjs (247.362129ms)
+  'test failed'
+npm notice
+npm notice New major version of npm available! 11.21.2 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice

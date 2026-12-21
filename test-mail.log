@@ -1,0 +1,12 @@
+✔ live folders, pagination and label isolation (42.803835ms)
+✔ label-scoped inbox import, replay, explicit case assignment (126.499068ms)
+✔ UI script parses (5.761787ms)
+✔ pilot HTTP routes require office session and same-origin mutations (280.752447ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 876.466781

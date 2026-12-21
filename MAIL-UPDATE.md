@@ -1,0 +1,2 @@
+# Aktualizace Gmail
+Zalohujte projekt a rozbalte ZIP do jeho korene. Soubory server.mjs, mail/client.mjs a tests/mail-client.test.cjs jsou aktualizace. Restartujte stavajici Node server. V Poste otevřete Gmail: Doručená a odeslaná. Pouziva existujici OAuth a pouze cteni. Na rozdil od importu poptavek zobrazuje vsechny zpravy ve zvolene systemove slozce; nic neuklada do archivu. HTML se nevykonava, zobrazuje se text nebo Gmail snippet. Prilohy jsou zatim pouze seznam. Zivy Gmail nebyl testovan. Viz testovaci logy.
