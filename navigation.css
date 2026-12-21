@@ -1,0 +1,156 @@
+
+#uxTop,body.inOrders>#uxTop {display:block!important;position:sticky;top:0;z-index:39;background:#102f20;color:#fff;box-shadow:0 1px 0 #0002}
+#uxTop .uxRow,#uxTop nav,#uxTop button,.uxLogo,.uxEnd{display:flex;align-items:center}
+#uxTop .uxRow{margin:auto;max-width:var(--workspace-width,1480px);padding:0 20px;gap:26px;height:58px}
+#uxTop button{font:inherit;border:none;border-radius:6px;min-height:40px;padding:0 14px;background:none;color:inherit;cursor:pointer;font-weight:600;justify-content:center;line-height:1.15;transition:background .12s}
+#uxTop nav{gap:4px;height:100%}#uxTop nav button{gap:8px;min-width:102px;color:#deece5;font-size:15px}
+#uxTop button:hover{background:#ffffff19}
+#uxTop button[aria-current=page]{background:#29543b;color:#f8ffed;box-shadow:inset 0 -3px 0 #b9e968;border-radius:4px 4px 0 0;height:100%}
+.uxLogo{font-weight:770;font-size:21px;letter-spacing:-.7px;gap:8px}.uxLogo svg{color:#c1eb68}
+.uxEnd{position:relative;margin-left:auto;gap:20px}
+.uxDemo{font-size:12px;color:#d0dfd1}
+#uxTop #uxPerson{gap:8px;border:1px solid #ffffff42;min-height:38px;padding:0 11px;font-size:14px}
+#uxAccountMenu{position:absolute;z-index:180;top:calc(100% + 6px);right:0;background:#fff;color:#123426;border:1px solid #95aea0;width:230px;border-radius:10px;overflow:hidden;box-shadow:0 8px 26px #102f2033}
+.uxAcctTitle{display:grid;gap:3px;padding:12px 15px;background:#eff5ed}
+.uxAcctTitle small{color:#526a5c}
+#uxTop #uxAccountMenu button{border-radius:0;justify-content:flex-start;width:100%;border-top:1px solid #dfe9df;padding:0 15px;min-height:44px}
+#uxTop #uxAccountMenu button:hover{background:#eef6e6}
+#uxTop #uxAccountMenu #uxLogout{font-weight:400;color:#873427}
+#uxTop :focus-visible{outline:2px solid #b7ee65;outline-offset:-3px}
+#uxTop #uxAccountMenu :focus-visible{outline-color:#32613c}
+#workspaceHeader .bar{display:none!important}
+#workspaceHeader{top:58px;z-index:25}
+body.clientMode #uxTop,body.inOrders>#uxTop:has(+.clientMode){display:none!important}
+body.clientMode #workspaceHeader{top:0}
+body.clientMode #workspaceHeader .bar{display:flex!important}
+body.inOrders>#settingsOverlay:not([hidden]){display:flex!important;position:fixed;z-index:160}
+body.inOrders>dialog[open]{display:block!important}
+#uxConfirm,#uxOff{border:1px solid #74917c;border-radius:13px;width:min(510px,94vw);padding:20px;color:#153722;box-shadow:0 16px 70px #112c1e44}
+#uxConfirm::backdrop,#uxOff::backdrop{background:#0b241dcc;backdrop-filter:blur(5px)}
+#uxOff::backdrop{background:#102f20}
+#uxConfirm h2,#uxOff h2{margin:0;font-size:19px}
+#uxConfirm p,#uxOff p{line-height:1.55;white-space:pre-line}
+#uxConfirm form,#uxOff form{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.uxYes{background:#1d563a!important;color:white!important}
+body:not(.clientMode) #workspace .quoteActions{display:grid;grid-template-columns:1.18fr 1fr;gap:7px;padding:12px}
+#workspace .quoteControls{position:relative}
+body:not(.clientMode) #workspace .quoteActions .btn{padding:7px 5px;font-size:14px;min-height:44px;white-space:normal;line-height:1.2}
+#workspace .quoteControls #newOfferBtn{position:absolute;right:13px;top:12px;min-height:36px;border:1px solid #afdb8b73;border-radius:6px;padding:6px 10px;color:#d8f3ae;background:#ffffff08;cursor:pointer;font-weight:600}
+#workspace .quoteControls #newOfferBtn:hover{background:#ffffff21}
+body:not(.clientMode) #workspace .quoteHeading h1{padding-right:122px}
+body.clientMode #workspace :is(#uxClient,#newOfferBtn),body.clientMode #workspaceHeader .uxMobile,body.clientMode #settingsOverlay{display:none!important}
+#uxClient{border-color:#73967c;color:#174529}
+body:not(.clientMode) #workspace .quoteActions #printBtn{display:flex;gap:6px}
+#workspace .quoteActions #printBtn svg{display:none}
+#uxMore{margin:0 0 12px!important}#uxMore>summary{cursor:pointer;padding:9px 14px;font-weight:650;background:linear-gradient(#fbfcfa,#edf2eb);border-radius:7px}
+#uxMore>div{padding:8px}#uxMore details{margin-bottom:6px!important}
+#uxMore .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;padding:8px}
+body.inOrders #uxTop{position:relative}
+#workspaceHeader .uxMobile{display:none}
+@media(min-width:1041px){body:not(.clientMode) #workspaceHeader {display:none}}
+@media(max-width:1040px){
+  body:not(.clientMode) #workspaceHeader #mobileQuote{display:flex!important;align-items:center;background:#1a412e;gap:8px;justify-content:space-between;padding:6px 14px}
+  body:not(.clientMode) #workspaceHeader #mobileSummaryLink{position:absolute;inset:0 auto 0 0;min-width:120px;width:28%;z-index:1;opacity:0}
+  body:not(.clientMode) #workspaceHeader #mobileSummaryLink:focus-visible{opacity:1;background:#184a2c}
+  body:not(.clientMode) #workspaceHeader #mobilePrice::after{content:" ↘";font-size:14px;color:#d1f6b2}
+  body:not(.clientMode) #workspaceHeader .uxMobile{display:flex;align-items:center;gap:6px;margin-left:auto}
+  #workspaceHeader .uxMobile button{min-height:42px;padding-inline:11px;background:#ffffff0b;color:#fff;border:1px solid #ffffff55}
+  #workspaceHeader .uxMobile #uxMobileClient{background:#d6efad;color:#123820}
+  body:not(.clientMode) #workspace .quoteControls #newOfferBtn,body:not(.clientMode) #workspace .quoteActions #uxClient{display:none}
+  body:not(.clientMode) #workspace .quoteHeading h1{padding-right:0}
+  body:not(.clientMode) #workspace .quoteActions{grid-template-columns:1fr}
+  #workspace #resultSummary,#workspace #alert{scroll-margin-top:135px}
+}
+@media(max-width:650px){#uxTop .uxRow{gap:10px;padding:0 12px;height:50px}#workspaceHeader{top:50px}#uxTop nav{gap:1px}#uxTop nav button{min-width:0;padding:0 12px;font-size:14px}#uxTop #uxPerson{gap:2px;padding:0 6px;min-height:40px}#uxTop #uxPerson span,.uxDemo{display:none}.uxLogo{font-size:18px;gap:5px}.uxLogo svg{width:20px}
+#workspaceHeader .uxMobile button{padding-inline:7px;font-size:12px}
+body:not(.clientMode) #workspaceHeader #mobileQuote{padding:6px 11px;gap:3px}
+#workspaceHeader .uxMobile{flex-shrink:0}#workspaceHeader .mobilePriceValue{min-width:0}
+body:not(.clientMode) #workspaceHeader #mobilePrice{font-size:16px;white-space:normal}
+body:not(.clientMode) #workspaceHeader #mobileSummaryLink{min-width:90px}
+#uxMore .fields{grid-template-columns:1fr 1fr}}
+@media(max-width:374px){.uxLogo svg{display:none}#uxTop .uxRow{gap:6px;padding:0 9px}#uxTop nav button{padding:0 10px}#uxNewMobile span{display:none}}
+@media(max-height:480px) and (orientation:landscape){#uxTop,#workspaceHeader{position:static!important}}
+@media print{body #uxTop,body.inOrders>#uxTop{display:none!important}}
+
+#workspace #jobForm .technicalSection:has(.fields){margin-bottom:0;border-bottom-right-radius:0;border-bottom-left-radius:0}
+#workspace #uxMore{margin-top:-1px!important;border-radius:0 0 8px 8px;overflow:clip}
+#workspace #uxMore>summary{border-radius:0}
+#uxNewMobile{gap:3px}
+#uxNewMobile span{padding-left:0}
+#uxTop[hidden],#uxAccountMenu[hidden]{display:none!important}
+#workspace #uxMore details>summary {cursor:pointer;padding:9px 13px;background:#eff4ed;font-weight:650}
+#workspace #uxMore .internalResults{padding:10px}
+#workspace #uxMore .section{overflow:hidden}
+#uxOptions{overflow-x:auto}
+#workspace #uxMore .fields{padding:12px}
+#workspace #uxMore .field{min-width:0}
+#workspace #uxMore .field label{white-space:normal}
+#uxTop button#uxPerson{position:relative}
+@media(min-width:1041px){#workspace .quoteControls #newOfferBtn{padding-inline:7px}}
+#uxTop button:focus-visible, #workspace .quoteControls #newOfferBtn:focus-visible{outline:2px solid #d5f591;outline-offset:-3px}
+
+@media screen and (min-width:1041px){
+ body:not(.clientMode) #workspace .quoteCard{position:relative}
+ body:not(.clientMode) #workspace .quoteControls{display:contents}
+ body:not(.clientMode) #workspace #priceSummary{order:-3}
+ body:not(.clientMode) #workspace .quoteFooter{order:-2;flex:0 0 auto}
+ body:not(.clientMode) #workspace .quoteActions{position:static;background:#163924;padding:3px 16px 16px;gap:8px}
+ body:not(.clientMode) #workspace #uxClient{border-color:#bde668;background:#bde668;color:#102f20;justify-content:center}
+ body:not(.clientMode) #workspace #uxClient:hover:enabled{background:#cdf87a}
+ body:not(.clientMode) #workspace #printBtn{border-color:#ffffff75;color:white;background:#ffffff0b}
+ body:not(.clientMode) #workspace #printBtn:hover:enabled{background:#ffffff20}
+ body:not(.clientMode) #workspace #pricingControls{padding-block:14px}
+ body:not(.clientMode) #workspace #economySection{margin-bottom:16px}
+}
+#uxTop .uxRow nav button:focus-visible{outline-offset:-3px}
+#uxTop[aria-hidden="true"]{display:none!important}
+#uxConfirm .btn {min-height:42px}
+@media(max-width:480px){#uxConfirm form{display:grid;grid-template-columns:1fr}#uxConfirm .uxYes{grid-row:1}#uxConfirm form button:first-child{grid-row:3}}
+
+#uxTop .uxRow{gap:20px}
+#uxTop nav button{min-width:110px}
+body:not(.clientMode) #workspace .quoteActions #saveJob{grid-column:1/-1;background:#c1ed77;border:1px solid #c1ed77;color:#112f21;justify-content:center;display:flex;align-items:center;gap:7px;min-height:43px;font-weight:700}
+body:not(.clientMode) #workspace .quoteActions #saveJob:hover:enabled{background:#d0f895}
+body:not(.clientMode) #workspace .quoteActions #uxClient{border-color:#ffffff75;color:white;background:#ffffff0b}
+body:not(.clientMode) #workspace .quoteActions #uxClient:hover:enabled{background:#ffffff20}
+body:not(.clientMode) #workspace .quoteActions :is(#printBtn,#uxClient){min-height:39px}
+body.clientMode #workspace .quoteActions #saveJob{display:none!important}
+#uxSaveMobile:disabled,#saveJob:disabled{opacity:.54}
+#workspaceHeader .uxMobile #uxMobileClient{background:#ffffff0b;color:white;border:1px solid #ffffff55}
+#workspaceHeader .uxMobile #uxSaveMobile{background:#c1ed77;color:#102f20;border-color:#c1ed77}
+@media(min-width:1041px){body:not(.clientMode) #workspace .quoteActions{grid-template-columns:1.28fr 1fr;padding:0 16px 14px;gap:8px}}
+@media(max-width:1040px){
+ body:not(.clientMode) #workspace .quoteActions #saveJob{display:none!important}
+ body:not(.clientMode) #workspace .quoteControls #newOfferBtn{display:flex}
+ body:not(.clientMode) #workspace .quoteHeading h1{padding-right:122px}
+ body:not(.clientMode) #workspace .quoteActions #printBtn{min-height:42px}
+ #uxTop .uxRow{gap:14px}
+}
+@media(max-width:755px){#uxTop .uxDemo{display:none}#uxTop nav button{padding-inline:10px;min-width:80px}}
+@media(max-width:650px){#uxTop .uxRow{gap:8px;padding:0 10px}#uxTop .uxLogo{font-size:0;gap:0}#uxTop .uxLogo svg{display:block;width:24px}
+ #uxTop nav{flex:1;max-width:357px}#uxTop nav button{padding:0 9px;min-width:0;flex:auto;font-size:14px}#uxTop #uxPerson svg:last-child{display:none}#uxTop #uxPerson{min-width:40px;padding:0}
+ #workspaceHeader .uxMobile #uxSaveMobile span{display:none}#workspaceHeader .uxMobile #uxSaveMobile{padding-inline:12px}
+ body:not(.clientMode) #workspaceHeader #mobileSummaryLink{min-width:0;width:calc(100% - 223px)}
+}
+@media(max-width:373px){#uxTop .uxRow{padding-inline:6px;gap:5px}#uxTop nav button{font-size:13px;padding:0 6px}#uxTop .uxLogo svg{width:20px}
+ #workspaceHeader .uxMobile #uxSaveMobile{padding-inline:8px}
+ body:not(.clientMode) #workspaceHeader #mobileQuote{padding-inline:7px}
+ body:not(.clientMode) #workspaceHeader #mobilePrice{font-size:14px}
+ body:not(.clientMode) #workspaceHeader #uxMobileClient{max-width:94px;white-space:normal;line-height:1.15}
+ body:not(.clientMode) #workspaceHeader #mobileSummaryLink{width:calc(100% - 186px)}
+}
+@media(max-width:340px){#uxTop .uxLogo{display:none}}
+
+#uxTop #cloudStatus:not([hidden]){order:initial;flex-basis:auto;max-width:175px}
+#uxTop #uxAccountMenu form{margin:0}
+#uxTop #uxAccountMenu button[type=submit]{color:#8e382c}
+#uxTop #settingsBtn{display:flex}
+#uxTop #orderList{display:flex}
+#uxTop #uxPerson.hasWarning{border-color:#ffcd70;color:#ffdf92}
+@media(max-width:920px){#uxTop #cloudStatus{display:none}}
+body.inOrders #uxTop{position:sticky}
+body.inOrders #settingsOverlay:not([hidden]){display:flex!important}
+body.clientMode #uxTop{display:none!important}
+#uxTop [hidden],#workspace .offerActions[hidden],#workspace [aria-labelledby=archiveHeading][hidden]{display:none!important}
+#workspace #saveJob svg{width:17px;height:17px}
+@media print{body #uxTop,body.inOrders>#uxTop{display:none!important}}

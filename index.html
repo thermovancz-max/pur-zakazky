@@ -15,8 +15,20 @@
 <link rel="stylesheet" href="./workspace.css">
 <link rel="stylesheet" href="./client.css">
 <link rel="stylesheet" href="./offer.css">
+<link rel="stylesheet" href="./navigation.css">
+<link rel="stylesheet" href="./contract-template.css">
 </head>
 <body>
+<div id="uxTop">
+  <div class="uxRow">
+   <div class="uxLogo"><svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M2 10 16 3 30 10 16 17Z" fill="currentColor"/><path d="m2 16 14 7 14-7M2 22l14 7 14-7"/></svg>PUR</div>
+   <nav aria-label="Hlavní navigace"><button type="button" id="uxOffer" aria-current="page">Kalkulačka</button><button type="button" id="uxOffers">Nabídky</button><button type="button" id="orderList">Zakázky</button></nav>
+   <div class="uxEnd"><span id="cloudStatus" role="status" hidden></span><button type="button" aria-controls="uxAccountMenu" aria-expanded="false" id="uxPerson" aria-label="Účet obchodníka a nastavení" title="Účet obchodníka a nastavení"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg><span>Obchodník</span><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg></button>
+   <div id="uxAccountMenu" hidden><div class="uxAcctTitle"><strong>Obchodník</strong><small id="accountStatus"></small></div><button id="settingsBtn" type="button">Nastavení firmy</button><!-- office-logout --></div></div>
+  </div>
+</div>
+<dialog id="uxConfirm" aria-labelledby="uxAsk"><h2 id="uxAsk">Převzít změny do nabídky?</h2><p id="uxDiff"></p><form method="dialog"><button class="btn" value="cancel">Zpět</button><button class="btn" value="discard">Ponechat původní</button><button class="btn uxYes" value="apply">Převzít změny</button></form></dialog>
+
 <header id="workspaceHeader">
 <div class="bar">
 <div class="brand">PUR <small>Kalkulačka zakázek</small>
@@ -28,23 +40,14 @@
 </div>
 <div class="push">
 </div>
-<span id="cloudStatus" role="status" hidden></span>
-<button id="orderList" class="btn" type="button" title="Zakázky" aria-label="Zakázky"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/></svg><span>Zakázky</span></button>
-<button id="clientMode" class="btn" type="button" aria-pressed="false">Pro zákazníka</button>
-<button class="btn" id="newOfferBtn" type="button">Nová nabídka</button>
-
-<button class="btn gear" id="settingsBtn" type="button" title="Nastavení" aria-label="Nastavení">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-<circle cx="12" cy="12" r="3"/>
-<path d="M10 3h4l.7 2.8 2 .9 2.5-1.4 2.8 2.8-1.4 2.5.9 2L24 13v-2l-2.8-.7M21 14l-2.8.7-.9 2 1.4 2.5-2.8 2.8-2.5-1.4-2 .9L10 24" style="display:none"/>
-<path d="M9.8 3h4.4l.6 2.5 2 .9 2.2-1.3 2 3.8-2.1 1.5.1 2.2 2 1.6-2 3.8-2.3-1.2-1.9 1-.6 2.5H9.8l-.6-2.5-2-1-2.2 1.2-2-3.8 2-1.6.1-2.2L3 8.9l2-3.8 2.2 1.3 2-.9z"/>
-</svg>
-<span>Nastavení</span>
-</button>
+<button id="clientMode" class="btn" type="button" aria-pressed="false">Zpět k nabídce</button>
 </div>
 <div id="mobileQuote" class="mobileQuote" aria-label="Stručná cena nabídky">
 <div class="mobilePriceValue"><span id="mobilePriceLabel">Cena bez DPH</span><strong id="mobilePrice" aria-live="polite" aria-atomic="true">—</strong></div>
-<a id="mobileSummaryLink" class="mobileSummaryLink" href="#resultSummary">Cena a čas</a>
+<div class="uxMobile">
+<button type="button" id="uxMobileClient" class="btn">Ukázat zákazníkovi</button>
+<button type="button" id="uxSaveMobile" class="btn" aria-label="Uložit nabídku">Uložit<span> nabídku</span></button>
+</div><a id="mobileSummaryLink" class="mobileSummaryLink" href="#resultSummary">Cena a čas</a>
 </div>
 </header>
 <main id="workspace">
@@ -97,11 +100,7 @@
 <section id="customerPanel" class="workspaceTabPanel" role="tabpanel" aria-labelledby="tab_customer" hidden>
 <div id="customerForm"></div>
 <div id="offerOptions"></div>
-<div class="offerActions">
-<button id="saveJob" type="button" class="btn">Uložit nabídku</button>
-<button type="button" id="takeQuote" class="btn primary">Založit zakázku z otevřené nabídky</button>
-</div>
-<section class="section" aria-labelledby="archiveHeading">
+<section class="section" hidden aria-labelledby="archiveHeading">
 <div class="sectionTitle"><h2 id="archiveHeading">Uložené nabídky</h2>
 <div class="archiveButtons">
 <button id="exportJobs" type="button" class="btn" title="Včetně interních nákladů a zisku zakázky" disabled>Export pro Excel (CSV)</button>
@@ -156,6 +155,7 @@ Rozměry a typ izolace</h2></div>
 <section class="quoteCard" aria-label="Cena nabídky">
 <div class="quoteControls">
 <div id="priceSummary" aria-label="Výsledná cena"></div>
+<button id="newOfferBtn" type="button">+ Nová nabídka</button>
 <div id="pricingControls">
 <div class="pricingHeader"><span id="strategyTitle">Cenová strategie</span><div id="vatControl"></div></div>
 <div id="job_strategy" role="group" aria-labelledby="strategyTitle"></div>
@@ -174,11 +174,14 @@ Rozměry a typ izolace</h2></div>
 <div id="marginSummary" hidden></div>
 </div>
 <div class="quoteFooter">
-<div class="quoteActions"><button class="btn primary" id="printBtn" type="button">
+<div class="quoteActions">
+<button id="saveJob" type="button" class="btn primary"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3h12l5 5v13H3V3zm3 0v7h9V3m-9 18v-7h10v7"/></svg>Uložit nabídku</button>
+<button class="btn" type="button" id="uxClient">Ukázat zákazníkovi</button>
+<button class="btn primary" id="printBtn" type="button">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
 <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/>
 <circle cx="12" cy="12" r="3"/>
-</svg>Náhled nabídky</button>
+</svg>Náhled PDF</button>
 <button class="btn clientOnly" id="clientPdf" type="button">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Stáhnout nabídku v PDF</button>
 <div id="clientPdfStatus" class="clientOnly" role="status"></div>
@@ -230,7 +233,7 @@ Rozměry a typ izolace</h2></div>
 <div id="settingsOverlay" hidden>
 <section id="settings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
 <div class="dialogHead">
-<h2 id="settingsTitle">Nastavení</h2>
+<h2 id="settingsTitle">Nastavení firmy</h2>
 <button class="btn" id="closeSettings" type="button">Hotovo</button>
 </div>
 <div class="dialogBody">
@@ -356,10 +359,12 @@ Rozměry a typ izolace</h2></div>
 </script>
 <script src="./js/routing.js">
 </script>
+<script src="./js/contract-template.js"></script>
 <script src="./js/app.js">
 </script>
 <div id="ordersRoot" hidden></div>
 <script src="./js/order-store.js"></script>
 <script src="./js/orders.js"></script>
+<script src="./js/navigation.js"></script>
 </body>
 </html>

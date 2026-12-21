@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { KEYS } = require('../js/storage.js');
 const { create } = require('../js/workspace-sync.js');
+const { randomUUID } = require('node:crypto');
 
 const settings = (label) => ({ version: 1, rates: { supplier: label } });
 const draft = (label) => ({ version: 1, job: { customer: label } });
@@ -322,6 +323,22 @@ test('bulk migration splits both record and request limits without losing later 
   assert.equal(server.posts.flatMap((post) => post.changes).length, base.length + large.length);
   assert.equal(server.read('quote:record-251').value.quote.price, 799);
   assert.equal(server.read('quote:large-3').value.state.job.customer.length, 1250000);
+});
+
+test('a missing local quote PDF leaves that quote pending and does not block the rest of the evidence', async () => {
+  const server = fakeWorkspace();
+  const a = localStorage();
+  const localQuote = { ...quote('offer'), pdf: { id: randomUUID(), name: 'nabidka.pdf', size: 30 } };
+  a.write('archive', [localQuote, quote('legacy')]);
+  a.write('draft', draft('Místní zákazník'));
+  const first = instance(a, server);
+  await first.sync.start();
+  assert.equal(first.status().error, true);
+  assert.equal(first.status().pending, true);
+  assert.equal(first.sync.quoteState('offer'), 'pending');
+  assert.equal(first.sync.quoteState('legacy'), 'saved');
+  assert.deepEqual(server.read('draft').value, draft('Místní zákazník'));
+  assert.deepEqual(a.read('archive'), [localQuote, quote('legacy')]);
 });
 
 test('automatic sync observes meaningful local changes after startup without exposing unrelated storage', async () => {

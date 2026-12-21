@@ -9,7 +9,7 @@ test('Chráněný test vyžaduje heslo také pro soubory, odmítá cizí původ 
   const password = randomBytes(30).toString('hex'),
     origin = 'https://preview.example';
   const worker = {
-    fetch: () => new Response('<html lang="cs"><button id="orderList">Zakázky</button></html>'),
+    fetch: () => new Response('<html lang="cs"><!-- office-logout --><button id="orderList">Zakázky</button></html>'),
   };
   assert.throws(() => preview(worker, { origin }), /PASSWORD/);
   const server = preview(worker, { password, origin });

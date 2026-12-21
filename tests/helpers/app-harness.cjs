@@ -10,6 +10,9 @@ const repository = path.join(__dirname, '../..');
 function appHarness(initialStorage = {}, options = {}) {
   const { window: dom } = parseHTML(fs.readFileSync(path.join(repository, 'index.html'), 'utf8'));
   const document = dom.document;
+  const dialog = document.getElementById('uxConfirm');
+  dialog.showModal = () => { dialog.open = true; };
+  dialog.close = value => { dialog.open = false; dialog.returnValue = value; dialog.onclose(); };
   const descriptor = Object.getOwnPropertyDescriptor(dom.HTMLSelectElement.prototype, 'value');
   if (!descriptor.set) {
     Object.defineProperty(dom.HTMLSelectElement.prototype, 'value', {
@@ -41,7 +44,7 @@ function appHarness(initialStorage = {}, options = {}) {
     confirm: options.confirm ?? (() => true),
   });
   const read = expression => vm.runInContext(expression, context);
-  for (const file of ['calculator', 'storage', 'offers', 'maps', 'routing', 'app']) {
+  for (const file of ['calculator', 'storage', 'offers', 'maps', 'routing', 'contract-template', 'app']) {
     vm.runInContext(fs.readFileSync(path.join(repository, 'js', file + '.js'), 'utf8'), context, { filename: file + '.js' });
   }
   read('pdfScripts = Promise.resolve()');

@@ -53,6 +53,13 @@ async function exercise(cycles) {
     ? page.click('#job_strategy [data-preset="' + value + '"]')
     : page.selectOption('#job_' + key, value);
   const screenshot = name => page.screenshot({ path: path.join(out, mode + '-' + name + '.png') });
+  const enterClient = () => page.locator('#uxMobileClient:visible, #uxClient:visible').click();
+  async function leaveClient() {
+    await page.click('#clientMode');
+    const changes = page.locator('#uxConfirm[open] [value=apply]');
+    if (await changes.isVisible()) await changes.click();
+    await page.locator('body:not(.clientMode)').waitFor();
+  }
   async function checkLayout(tab) {
     await page.click('#tab_' + tab);
     const work = await page.locator('#realizationSummary').boundingBox();
@@ -72,7 +79,9 @@ async function exercise(cycles) {
         assert.equal(await page.locator('#mobileSummaryLink').innerText(), 'Nabídka');
         assert.ok(Math.abs(quote.width - panel.width) <= 1);
       } else {
-        assert.ok(Math.abs(panel.y + panel.height - quote.y - quote.height) <= 1);
+        const tabs = await page.locator('#workspaceTabs').boundingBox();
+        assert.ok(quote.x >= panel.x + panel.width);
+        assert.ok(Math.abs(tabs.y - quote.y) <= 1);
       }
     } else if (calculation) {
       const route = await page.locator('#routeSection').boundingBox();
@@ -81,7 +90,9 @@ async function exercise(cycles) {
       assert.ok(Math.abs(work.y - route.y - route.height - (cycles ? 14 : 12)) <= 1);
       assert.ok(Math.abs(dispatch.y - work.y - work.height - 12) <= 1);
       assert.ok(Math.abs(dispatch.width - work.width) <= 1 && Math.abs(dispatch.x - work.x) <= 1);
-      assert.ok(economy.y >= pricing.y + pricing.height && economy.y + economy.height <= preview.y);
+      assert.ok(economy.y >= pricing.y + pricing.height);
+      if (cycles) assert.ok(economy.y + economy.height <= preview.y);
+      else assert.ok(preview.y + preview.height <= pricing.y);
       assert.ok(economy.x > quote.x && economy.x + economy.width < quote.x + quote.width);
       if (cycles) assert.ok(quote.y >= dispatch.y + dispatch.height);
       else {
@@ -131,7 +142,7 @@ async function exercise(cycles) {
       await select('quantityMode', 'cycles');
       await input('cycleCount', 2500);
     }
-    await page.click('#clientMode');
+    await enterClient();
     if (cycles) await page.click('#clientMore summary');
     await select('method', 'K hraně bez ořezu');
     await select('cover', 'Náročné zakrytí');
@@ -150,7 +161,7 @@ async function exercise(cycles) {
       assert.doesNotMatch(text, /Ziskzakázky|marž|OOPP|normovýčas|Práceposádky/i);
     }
     await page.click('#closePreview');
-    await page.click('#clientMode');
+    await leaveClient();
     await page.click('#tab_calculation');
     assert.equal(await page.inputValue('#job_paidDays'), '2');
     assert.match(await page.locator('#economyRows').innerText(), /Zisk zakázky \(marže\)/);
@@ -172,7 +183,7 @@ async function exercise(cycles) {
       await section.locator('summary').click();
       assert.ok(await page.locator('#' + id).isVisible());
     }
-    await page.click('#clientMode');
+    await enterClient();
     assert.equal(await page.locator('#workHelp').count(), 0);
     for (const id of ['workSummary', 'economySection', 'dispatchSection']) assert.ok(await page.isHidden('#' + id));
     for (const id of ['quantityMode', 'area', 'thick', 'foam', 'construction']) {
@@ -229,7 +240,7 @@ async function exercise(cycles) {
       assert.doesNotMatch(text, /Dispečink|marž|Provize|Internínáklady|Cenovástrategie|Normovýčas|Dnyvceně|posádk|Jaksepočítácenaačas/i);
     }
     await page.click('#closePreview');
-    await page.click('#clientMode');
+    await leaveClient();
     assert.equal(await page.inputValue('#job_thick'), '200');
     assert.equal(await page.inputValue(cycles ? '#job_cycleCount' : '#job_area'), cycles ? '2500' : '100');
     assert.equal(await page.inputValue('#job_foam'), 'H200 / SF 640100');
@@ -245,12 +256,12 @@ async function exercise(cycles) {
     await checkLayout('customer');
     await checkLayout('comparison');
     assert.ok(await page.isHidden('#energyPeriod'));
-    await page.click('#clientMode');
+    await enterClient();
     await page.reload();
     await page.locator('#clientMeasures #job_area').waitFor();
     assert.doesNotMatch(await page.locator('body').innerText(), privateText);
     assert.equal(await page.locator('#workHelp').count(), 0);
-    await page.click('#clientMode');
+    await leaveClient();
     assert.equal(await page.locator('#tab_comparison').getAttribute('aria-selected'), 'true');
     await page.reload();
     await page.locator('#workHelp summary').waitFor();
@@ -322,12 +333,14 @@ async function exercise(cycles) {
       await select('offerFormat', 'detailed');
       await page.check('#job_includeAlternatives');
     }
-    await page.click('#saveJob');
-    await page.locator('.savedJob').waitFor();
+    await page.locator('#uxSaveMobile:visible, #saveJob:visible').click();
+    await page.locator('.offerRow').waitFor();
     await screenshot('customer');
-    const csv = fs.readFileSync(await getFile('#exportJobs', mode + '.csv'), 'utf8');
+    const csv = fs.readFileSync(await getFile('[data-act=ux-csv]', mode + '.csv'), 'utf8');
     assert.ok(csv.includes(customer) && csv.includes(cycles ? '2500;"cyklus";27,19' : '123,5;"m²";612,4'));
     // The last edit must survive a complete browser restart without another manual save.
+    await page.click('#uxOffer');
+    await page.click('#tab_customer');
     await input('detail', 'Poslední úprava');
     await context.close();
     await launch(true);
@@ -388,8 +401,9 @@ async function exercise(cycles) {
     }
     page.on('dialog', dialog => dialog.accept());
     await page.click('#newOfferBtn');
-    await page.click('#tab_customer');
-    await page.click('[data-load-job]');
+    await page.click('#uxOffers');
+    await page.locator('.offerRow .offerFacts').click();
+    await page.locator('.offerDetailTools [data-act^=quote-open-]').click();
     assert.equal(await page.inputValue('#job_advancePercent'), '30');
     assert.equal(await page.inputValue('#job_customer'), customer);
     assert.equal(await page.inputValue('#job_detail'), '');
@@ -438,8 +452,10 @@ async function exercise(cycles) {
       const preview = await page.locator('#printBtn').boundingBox();
       assert.ok(work.y >= Math.max(variants.y + variants.height, savings.y + savings.height));
       assert.ok(work.x <= variants.x && work.x + work.width >= savings.x + savings.width - 1);
-      assert.ok(Math.abs((work.y + work.height) - (quote.y + quote.height)) <= 1);
-      assert.ok(quote.y + quote.height - (preview.y + preview.height) < 20);
+      assert.ok(quote.x >= Math.max(variants.x + variants.width, savings.x + savings.width) - 1);
+      const price = await page.locator('#priceSummary').boundingBox();
+      assert.ok(price.y + price.height <= preview.y);
+      assert.ok(preview.y + preview.height <= quote.y + quote.height);
     }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (!cycles) {
@@ -465,7 +481,7 @@ async function exercise(cycles) {
         assert.equal(await page.inputValue('#job_' + field), value);
       }
       await page.click('#tab_calculation');
-      await page.click('#clientMode');
+      await enterClient();
       for (const id of ['settingsBtn', 'pricingControls', 'job_strategy', 'marginSummary', 'realizationSummary',
         'economySection', 'dispatchSection', 'economyRows', 'dispatchRows', 'costBreakdown', 'materialBreakdown']) {
         assert.equal(await page.locator('#' + id).isVisible(), false, id);
@@ -476,7 +492,7 @@ async function exercise(cycles) {
       await page.locator('#variantCards .variantCard').filter({hasText: '250 mm'}).locator('button').click();
       assert.match(await page.locator('#woolChart').innerText(), /264 mm/);
       await screenshot('customer-view');
-      await page.click('#clientMode');
+      await leaveClient();
       assert.equal(await page.locator('#job_netVolume').isVisible(), true);
       for (const format of ['summary', 'detailed']) {
         await page.click('#tab_customer');
@@ -516,6 +532,6 @@ async function exercise(cycles) {
 
 (async () => {
   console.log('Outputs:', out);
-  await exercise(true);
-  await exercise(false);
+  if (process.env.PUR_BROWSER_MODE !== 'area') await exercise(true);
+  if (process.env.PUR_BROWSER_MODE !== 'cycles') await exercise(false);
 })().catch(err => { console.error(err); process.exitCode = 1; });

@@ -37,6 +37,7 @@ let j = state.job;
 let r = state.rates;
 const supplier = () => PUROffers.supplierFor(j, r);
 const ratesForField = key => PURStorage.supplierKeys.includes(key) ? supplier() : r;
+let refreshContractTemplate;
 let previewModel = null;
 let previewPrintMissing = [];
 let activeWorkspaceTab = 'calculation';
@@ -65,7 +66,13 @@ function showStorageStatus(result) {
   $('reloadStored').hidden = !result.stale;
 }
 
+function setActiveArea(id) {
+  for (const key of ['uxOffer', 'uxOffers', 'orderList'])
+    $(key).setAttribute('aria-current', key === id ? 'page' : 'false');
+}
+
 function save(options) {
+  if (clientMode) return true;
   const result = loaded.save(state, options);
   showStorageStatus(result);
   workspaceChanged(result);
@@ -109,7 +116,9 @@ function render() {
   $('clientPdf').disabled = $('printBtn').disabled || !clientMode;
   $('clientPdfStatus').textContent = '';
   renderClientContact(o);
-  $('saveJob').disabled = !!o.errors.length || !!missingDetails.length;
+  $('uxMobileClient').disabled = $('uxClient').disabled = $('clientMode').disabled;
+  $('uxSaveMobile').disabled = $('saveJob').disabled = clientMode || $('saveJob').hasAttribute('aria-busy') ||
+    !!o.errors.length || !!missingDetails.length;
   $('hero').innerHTML = metric('Cena bez DPH', money(o.price), '', 'main')
     + metric('Základní cena / ' + priceUnit(), money(o.baseUnitPrice), 'bez DPH a příplatku')
     + metric('Cena celkem', money(o.total), j.vat)
@@ -579,6 +588,10 @@ techSwitch.addEventListener('click', event => {
 });
 
 function buildForm() {
+  if (!$('uxMore')) $('routeSection').insertAdjacentHTML('beforebegin',
+    '<details id="uxMore" class="section"><summary>Další volby této nabídky</summary><div id="uxOptions"></div></details>');
+  if ($('internalCalculation')) $('settings').append($('internalCalculation'));
+  $('uxOptions').replaceChildren();
   const foams = r.foams.map(foam => foam.name);
   $('paidDaysControl').innerHTML = formField(num('paidDays', 'Dny v ceně', {
     step: 1, min: 1, placeholder: 'Automaticky',
@@ -662,7 +675,8 @@ function buildForm() {
     txt('dic', 'DIČ'), txt('phone', 'Telefon'), txt('email', 'E-mail'), txt('bank', 'Bankovní účet'),
     num('valid', 'Platnost nabídky (dny)', { step: 1 }),
     field('offerTerms', 'Obchodní a platební podmínky', 'textarea', { wide: 3 }),
-  ], true, 'rates') + `<details class="section"><summary>Logo v hlavičce nabídky</summary><div class="logoSettings"><label for="logoUpload">Logo PNG nebo JPEG (do 1 MB)</label><input id="logoUpload" type="file" accept="image/png,image/jpeg"><div id="logoPreview"></div><button id="removeLogo" class="btn" type="button">Odebrat logo</button><small id="logoStatus" role="status"></small></div></details>`
+  ], true, 'rates') + PURContractTemplate.settingsMarkup()
+    + `<details class="section"><summary>Logo v hlavičce nabídky</summary><div class="logoSettings"><label for="logoUpload">Logo PNG nebo JPEG (do 1 MB)</label><input id="logoUpload" type="file" accept="image/png,image/jpeg"><div id="logoPreview"></div><button id="removeLogo" class="btn" type="button">Odebrat logo</button><small id="logoStatus" role="status"></small></div></details>`
     + section('Foukaná URSA · sazby a výkon', [
       num('ursaBagPrice', 'Pytel 16,6 kg (Kč bez DPH)', { min: 0.01, step: 0.01, note: 'Počítají se celé pytle.' }),
       num('ursaMachine', 'Foukací stroj (Kč/den)', { note: 'Stroj a OOPP po dnech, práce podle času.' }),
@@ -707,9 +721,18 @@ function buildForm() {
     + table('Zakrytí', ['Zakrytí', 'Výkon', 'Fólie m²/m²', 'Páska bm/m²'], r.covers, [0, 1, 2, 3], { table: 'covers', readonly: [0] })
     + table('Koeficienty dokončení', ['Dokončení', 'Koeficient'], r.finishes, [0, 1], { table: 'finishes', readonly: [0] })
     + table('Cílové marže', ['Strategie', 'Marže (%)'], r.margins, [0, 1], { table: 'margins', readonly: [0] });
+  $('uxOptions').append($('job_layers').closest('details'), $('job_other').closest('details'), $('internalCalculation'));
   prepareCustomerLookup();
   $('logoUpload').addEventListener('change', uploadLogo);
   $('removeLogo').onclick = () => { supplier().logo = ''; updateLogo(); save(); };
+  refreshContractTemplate = PURContractTemplate.bind($('contractTemplateSettings'), () => supplier().contractTemplate, value => {
+    const profile = supplier();
+    const previous = profile.contractTemplate;
+    profile.contractTemplate = value;
+    if (save()) return true;
+    profile.contractTemplate = previous;
+    return false;
+  });
   updateLogo();
   visibility();
   routing.attach();
@@ -966,6 +989,7 @@ function refreshSupplierFields() {
   $('form').querySelector('summary').textContent = 'Dodavatel a nabídka · ' + (j.supplierProfile === 'CHPB' ? 'CHPB' : 'PedroPur');
   $('logoStatus').textContent = '';
   updateLogo();
+  refreshContractTemplate?.();
 }
 
 const tabNames = Array.from($('workspaceTabs').querySelectorAll('[data-workspace-tab]'), tab => tab.dataset.workspaceTab);
@@ -1027,26 +1051,71 @@ function switchClientEntry() {
 
 // A reload while presenting must not switch this tab back to company prices.
 const clientTabKey = 'pur-client-from:' + location.pathname;
+let presentationBase = null, restoredDuringPresentation = null;
 function setClientMode(enabled, fromTab = activeWorkspaceTab) {
-  if (enabled) previousTab = fromTab;
+  if (enabled) {
+    stopCustomerLookup();
+    previousTab = fromTab;
+    presentationBase = copy(state);
+  }
   clientMode = enabled;
   document.body.classList.toggle('clientMode', clientMode);
   $('comparisonLabel').textContent = clientMode ? 'Tloušťky a ceny' : 'Tloušťky izolace';
   $('energyLabel').textContent = clientMode ? 'Úspora a návratnost' : 'Úspora tepla';
-  $('clientMode').textContent = clientMode ? 'Zpět do firmy' : 'Pro zákazníka';
+  $('clientMode').textContent = clientMode ? 'Zpět k nabídce' : 'Ukázat zákazníkovi';
   $('clientMode').setAttribute('aria-pressed', String(clientMode));
   switchClientEntry();
   showWorkspaceTab(clientMode ? 'comparison' : previousTab);
 }
 
-$('clientMode').onclick = () => {
-  setClientMode(!clientMode);
-  try {
-    if (clientMode) window.sessionStorage?.setItem(clientTabKey, previousTab);
-    else window.sessionStorage?.removeItem(clientTabKey);
-  } catch { /* The current view still works when browser storage is blocked. */ }
-  render();
+function finishPresentation(keep) {
+  if (!clientMode) return;
+  const remote = restoredDuringPresentation;
+  if (keep && remote && JSON.stringify(remote.state) !== JSON.stringify(presentationBase)) {
+    if (!confirm('Během prezentace se změnilo firemní zadání. Převzít předvedenou variantu s aktuálními firemními sazbami?')) return;
+  }
+  const next = copy(remote?.state ?? presentationBase);
+  if (keep) {
+    // Only copy fields changed on the customer screen, never the global rates.
+    for (const key of Object.keys(j))
+      if (JSON.stringify(j[key]) !== JSON.stringify(presentationBase.job[key])) next.job[key] = copy(j[key]);
+  }
+  setClientMode(false);
+  try { window.sessionStorage?.removeItem(clientTabKey); } catch {}
+  if (remote) loaded = remote;
+  restoredDuringPresentation = presentationBase = null;
+  if (remote || JSON.stringify(next) !== JSON.stringify(state)) displayState(next);
+  else render();
+  showWorkspaceTab(previousTab);
+  if (keep) save();
+  $('tab_' + previousTab).focus({preventScroll:true});
   window.scrollTo?.(0, 0);
+}
+
+$('clientMode').onclick = () => {
+  if (!clientMode) {
+    setClientMode(true);
+    try { window.sessionStorage?.setItem(clientTabKey, previousTab); } catch {}
+    render();
+    window.scrollTo?.(0, 0);
+    $('clientMode').focus({preventScroll:true});
+    return;
+  }
+  if (JSON.stringify(j) === JSON.stringify(presentationBase.job)) return finishPresentation(false);
+  const describe = ({job, rates}) => {
+    const result = calculate(job, rates);
+    const qty = !result.ursa && job.quantityMode === 'cycles' ? PUROffers.cycleQuantity(job.cycleCount) :
+      !result.ursa && job.quantityMode === 'volume' ? volumeLabel(job.netVolume) : unit(result.area, 'm²', 2);
+    return [qty, thickness(result.t), result.errors.length ? 'zkontrolujte zadání' : money(result.total) + ' s DPH'].join(' · ');
+  };
+  $('uxDiff').textContent = 'Původní nabídka\n' + describe(presentationBase) + '\n\nVyzkoušená varianta\n' + describe(state);
+  const dialog = $('uxConfirm');
+  dialog.returnValue = 'cancel';
+  dialog.showModal();
+};
+$('uxConfirm').onclose = () => {
+  const action = $('uxConfirm').returnValue;
+  if (action === 'apply' || action === 'discard') finishPresentation(action === 'apply');
 };
 
 $('useNormTime').onclick = () => {
@@ -1104,11 +1173,14 @@ function setModal(overlay, open) {
   $(overlay).hidden = !open;
   const anyModal = !$('settingsOverlay').hidden || !$('previewOverlay').hidden;
   document.body.classList.toggle('settings-open', anyModal);
+  $('uxTop').inert = anyModal;
+  $('ordersRoot').inert = anyModal;
   $('workspaceHeader').inert = anyModal;
   $('workspace').inert = anyModal;
 }
 
 function openSettings() {
+  if (clientMode) return;
   setModal('settingsOverlay', true);
   $('settingsBtn').setAttribute('aria-expanded', 'true');
   $('closeSettings').focus();
@@ -1119,7 +1191,7 @@ function closeSettings() {
   $('settingsBtn').setAttribute('aria-expanded', 'false');
   save();
   const soloTrigger = $('workSummary').hidden ? 'mobileSummaryLink' : 'editSoloRates';
-  $(returnToSoloRates && j.crew === 1 ? soloTrigger : 'settingsBtn').focus();
+  $(returnToSoloRates && j.crew === 1 ? soloTrigger : 'uxPerson').focus();
   returnToSoloRates = false;
 }
 
@@ -1263,15 +1335,40 @@ function renderArchive(message = '') {
   }
 }
 
-$('saveJob').onclick = () => {
+$('saveJob').onclick = async () => {
+  if (clientMode || $('saveJob').hasAttribute('aria-busy')) return;
   const calculation = calculate(j, r);
   if (calculation.errors.length || missingPrintDetails(calculation).length) return;
+  const snapshot = copy(state);
+  const request = { model: currentOffer(calculation), number: j.number };
+  const button = $('saveJob');
+  button.setAttribute('aria-busy', 'true');
+  $('uxSaveMobile').disabled = button.disabled = true;
   try {
-    PURStorage.addToArchive(storage, state, currentOffer(calculation), calculation);
-    workspaceChanged();
+    let record = PURStorage.readArchive(storage).find(row =>
+      row.pdf && JSON.stringify(row.state) === JSON.stringify(snapshot));
+    if (!record) {
+      // Freeze the price, the input and the PDF together even when the form changes while rendering.
+      let pdf;
+      if (window.indexedDB || cloudReady) {
+        await buildPdfFile(request, () => true);
+        pdf = await PURWorkspaceSync.saveQuotePdf(request.file);
+      }
+      record = PURStorage.addToArchive(storage, snapshot, request.model, calculation, { pdf });
+      workspaceChanged();
+    }
     renderArchive(cloudReady ? 'Uloženo v prohlížeči. Čekám na potvrzení z evidence.' : 'Nabídka uložena.');
-  } catch {
-    $('archiveStatus').textContent = 'Zakázku se nepodařilo uložit. Zkontrolujte místo v prohlížeči a stáhněte zálohu JSON v Nastavení.';
+    if (!clientMode && $('ordersRoot').hidden && typeof CustomEvent === 'function')
+      document.dispatchEvent(new CustomEvent('pur-saved-offer', { detail: record.id }));
+  } catch (error) {
+    const message = 'Nabídku se nepodařilo uložit. ' + (error.name === 'QuotaExceededError' ?
+      'Zkontrolujte místo v prohlížeči.' : error.message);
+    $('archiveStatus').textContent = message;
+    notify(message, true);
+    $('notice').scrollIntoView?.({block:'center'});
+  } finally {
+    button.removeAttribute('aria-busy');
+    render();
   }
 };
 
@@ -1297,15 +1394,16 @@ $('savedJobs').addEventListener('click', event => {
 });
 
 function openSavedQuote(record) {
-  if (!confirm('Nahradit rozpracovanou nabídku i nastavení uloženou verzí? Aktuální nabídku můžete nejdřív uložit do seznamu.')) return false;
+  if (!confirm('Vytvořit pracovní kopii s dnešními sazbami? Rozpracovaná kalkulace se nahradí. Původní nabídka zůstane uložená.')) return false;
   const next = PURStorage.normalize(record.state, DEFAULT, { snapshot: true });
+  next.rates = copy(r);
   const result = loaded.save(next, { requireComplete: true });
   showStorageStatus(result);
   if (!result.ok || result.stale || result.warning) return false;
   workspaceChanged(result);
   displayState(next);
   showWorkspaceTab('calculation');
-  notify('Načtena uložená nabídka včetně původních sazeb.');
+  notify('Otevřena pracovní kopie podle aktuálních sazeb.');
   return true;
 }
 
@@ -1324,7 +1422,7 @@ window.addEventListener('storage', event => {
 });
 
 function startNewOffer() {
-  if (!confirm('Založit novou nabídku? Aktuální zadání a zákazník se vymažou. Dodavatel, sazby, logo a podmínky zůstanou. Aktuální nabídku lze předem uložit na kartě Zákazník a nabídka.')) return;
+  if (!confirm('Založit novou nabídku? Aktuální zadání a zákazník se vymažou. Dodavatel, sazby, logo a podmínky zůstanou.')) return;
   replaceState(PURStorage.newOffer(state, DEFAULT, today()));
   notify('Nová nabídka je připravená. Dodavatel a nastavení zůstaly zachované.');
   showWorkspaceTab('calculation');
@@ -1576,6 +1674,7 @@ function connectWorkspace() {
       status.textContent = conflict ? 'Rozdílné verze' : error ? 'Neuloženo v evidenci' : pending ? 'Ukládám…' : 'Uloženo v evidenci';
       status.title = message;
       status.classList.toggle('syncError', !!error);
+      $('uxPerson').classList.toggle('hasWarning', !!error);
       $('cloudWarning').hidden = !error;
       $('cloudMessage').textContent = message;
       $('cloudRetry').hidden = !!conflict;
@@ -1588,6 +1687,10 @@ function connectWorkspace() {
     onRestore() {
       const current = PURStorage.load(storage, DEFAULT, today());
       if (current.warning) return showStorageStatus({ ok: false, warning: current.warning });
+      if (clientMode) {
+        restoredDuringPresentation = current;
+        return;
+      }
       loaded = current;
       if (JSON.stringify(current.state) !== JSON.stringify(state)) displayState(current.state);
       renderArchive();

@@ -141,17 +141,12 @@ fs.mkdirSync(out, { recursive: true });
       }
     };
     async function openCalendar() {
-      if (!(await p.isVisible('#listBtn'))) await act('jobs-home');
+      await p.click('#orderList');
       await act('list');
     }
     async function openOffice() {
-      if (p.url().endsWith('/aplikator')) {
-        await act('quote');
-        await p.click('#orderList');
-      } else {
-        await act('jobs-home');
-      }
-      await act('all-jobs');
+      await p.click('#orderList');
+      if (!(await p.isVisible('#find'))) await act('all-jobs');
       await p.fill('#find', 'Vzorový');
       assert.equal(await p.locator('.entry').count(), 1);
       await p.locator('.entry').click();
@@ -162,17 +157,17 @@ fs.mkdirSync(out, { recursive: true });
       await p.clock.setFixedTime(new Date('2027-01-16T12:00:00Z'));
       await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
       if (!sample) {
-        await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+        await p.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 30000 });
         if (mode === 'area') {
           await p.click('#orderList');
           await p.getByRole('heading', { name: 'Zakázky', exact: true }).waitFor();
-          assert.equal(await p.locator('#registerBtn').getAttribute('aria-current'), 'page');
-          assert.equal(await p.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('button').count(), 2);
-          await act('all-jobs');
+          assert.equal(await p.locator('#orderList').getAttribute('aria-current'), 'page');
+          assert.equal(await p.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('button').count(), 3);
+          await p.waitForSelector('#find');
           await p.reload();
           await p.waitForSelector('#find');
           assert.equal(await p.getByRole('button', { name: 'Seznam', exact: true }).getAttribute('aria-pressed'), 'true');
-          await act('quote');
+          await p.click('#uxOffer');
         }
         if (mode === 'URSA') {
           await p.click('[data-technology=ursa]');
@@ -202,25 +197,31 @@ fs.mkdirSync(out, { recursive: true });
         await fill('customer', 'Adam Vzorový');
         await fill('customerAddress', 'Jesenní 2, Jeseník');
         await p.check('#job_advance');
-        await p.click('#saveJob');
         await fit('quote');
-        if (mode === 'area') {
-          await p.click('#tab_calculation');
-          await fill('area', 131);
-          await p.click('#tab_customer');
-          await p.click('[data-contract-job]');
-        } else await p.click('#takeQuote');
-      } else await p.click('#takeQuote');
+      } else await p.click('#tab_customer');
+      await p.click('#saveJob');
+      const acceptOffer = p.locator('.offerRow [data-act^="quote-accept-"]');
+      await acceptOffer.waitFor();
+      if (mode === 'area') {
+        await p.click('#uxOffer');
+        await p.click('#tab_calculation');
+        await fill('area', 131);
+        await p.click('#uxOffers');
+      }
+      await acceptOffer.click();
       await p.waitForSelector('#acceptedOn');
       await fit('intake');
       await act('accept');
-      await p.waitForSelector('#f-contractTerm');
+      await p.waitForSelector('#officeContract');
       if (mode === 'area') {
         await openCalendar();
         await p.locator('summary', { hasText: 'Bez termínu (1)' }).click();
         await p.locator('.entry').click();
       }
-      if (mode === 'area') await field('contractTerm', 'Do 30 dnů od připravenosti stavby');
+      if (mode === 'area') {
+        await p.locator('#editContract > summary').click();
+        await field('contractTerm', 'Do 30 dnů od připravenosti stavby');
+      }
       const base = await data();
       assert.equal(base.phase, 1);
       assert.equal(base.s.qty, mode === 'cycles' ? 2819 : mode === 'volume' ? 30 : 120);
@@ -240,9 +241,7 @@ fs.mkdirSync(out, { recursive: true });
       assert.equal(confirmed.visit, undefined);
       assert.equal(await p.locator('[data-act=work-view]').count(), 0);
       if (mode === 'area') {
-        await act('quote');
-        await p.click('#orderList');
-        await act('list');
+        await openCalendar();
         await act('book-2027-01-12');
         assert.equal(await p.inputValue('#start'), '2027-01-12');
         assert.equal(await p.inputValue('#scheduleJob'), confirmed.id);
@@ -306,19 +305,40 @@ fs.mkdirSync(out, { recursive: true });
         assert.equal(await p.locator('.calendarDay').count(), 7);
         await act('calendar-month');
         await p.waitForSelector('#calendarDays.calendarMonth');
+        for (const width of [320, 390]) {
+          await p.setViewportSize({ width, height: 844 });
+          assert.equal(await p.locator('#calendarWeekdays').isVisible(), true);
+          const week = p.locator('.calendarWeek').filter({ has: p.locator('.calendarJob') });
+          const dates = await week.locator('h3:visible').evaluateAll((days) => days.map((date) => {
+            const { x, y } = date.getBoundingClientRect();
+            return { x, y };
+          }));
+          assert.equal(dates.length, 7);
+          assert(dates.every((date, index) => date.y === dates[0].y && (!index || date.x > dates[index - 1].x)));
+          const first = await p.locator('#day-2027-01-01').boundingBox();
+          const friday = await p.locator('#calendarWeekdays span').nth(4).boundingBox();
+          assert(Math.abs(first.x - friday.x) < 1);
+          assert.equal(await week.locator('.calendarMobileDate:visible').count(), 2);
+          assert.match(await week.locator('.calendarMobileDate').first().innerText(), /14\.\s*1\./);
+          assert.match(await week.locator('.calendarMobileDate').last().innerText(), /15\.\s*1\./);
+          assert((await p.locator('#calendarDays').boundingBox()).height < 500);
+          const overflow = await p.locator('#calendarDays').evaluate((grid) => grid.scrollWidth - grid.clientWidth);
+          assert(overflow <= 1);
+          if (width === 390) await shot('calendar-month-mobile');
+        }
         await act('calendar-week');
         await p.waitForSelector('#calendarDays:not(.calendarMonth)');
         await p.setViewportSize({ width: 1280, height: 840 });
         await act('worker-calendar');
-        await p.waitForSelector('#listBtn:visible');
+        await p.waitForSelector('#uxBack');
         await p.waitForSelector('#calendarDays');
         assert.equal(await p.locator('.calendarBooking').count(), 0);
         await p.locator('.calendarJob').first().click();
       } else {
         await openCalendar();
         const info = await p.locator('.calendarSpecs').first().innerText();
-        assert.match(info, /m² · /);
-        assert.equal(info.startsWith('≈ '), mode === 'cycles' || mode === 'volume');
+        assert.match(info, mode === 'cycles' ? /^2[\s\u00a0]819 cyklů · / : /m² · /);
+        assert.equal(info.startsWith('≈ '), mode === 'volume');
         assert(info.endsWith(mode === 'URSA' ? 'Foukaná URSA' : 'PUR pěna'));
         await p.locator('.calendarJob').first().click();
         await act('work-view');
@@ -329,6 +349,14 @@ fs.mkdirSync(out, { recursive: true });
       assert.equal(await p.locator('#f-iso, #f-poly').count(), 0);
       if (mode !== 'URSA')
         assert.equal(await p.getByLabel('Skutečná spotřeba (cykly)').count(), 1);
+      if (mode !== 'URSA') {
+        const measure = p.getByLabel('Skutečná spotřeba (cykly)');
+        await p.setViewportSize({ width: 320, height: 844 });
+        assert((await measure.boundingBox()).height >= 44);
+        assert.match(await p.locator('.workMeasure small').innerText(), /^Plán \d.*cyklů$/);
+        assert.equal(await p.locator('.orderHeading .state').isVisible(), true);
+        await p.setViewportSize({ width: 1280, height: 844 });
+      }
       await pdf('job-pdf', 'job');
       if (sample) await act('example');
       else {
@@ -458,7 +486,7 @@ fs.mkdirSync(out, { recursive: true });
         signed
       );
       if (mode === 'area') {
-        await act('quote');
+        await p.click('#uxOffer');
         assert.equal(await p.inputValue('#job_area'), '131');
       }
       assert.deepEqual(errors, []);

@@ -23,6 +23,8 @@ test('annual and monthly results use the same estimate, independent of price and
   input('job_supportAmount', 999999);
   assert.match(results(), /Zkontrolujtevýšidotace/);
   get('clientMode').click();
+  assert.ok(get('uxConfirm').open);
+  get('uxConfirm').close('apply');
   assert.match(results(), /Úsporazarok61991Kč/);
 });
 

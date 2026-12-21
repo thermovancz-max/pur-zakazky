@@ -103,7 +103,7 @@ async function evidence(req, url, send, archive) {
       return json(await archive.stage(id, fileId, new Blob([body], { type })));
     }
     if (type !== 'application/json') return evidenceError(send, 'MEDIA_TYPE');
-    const body = await bodyOf(req, 1024 * 1024 + 4096);
+    const body = await bodyOf(req, 5 * 1024 * 1024 + 4096);
     if (!body) return evidenceError(send, 'TOO_LARGE');
     let data;
     try {
@@ -181,7 +181,8 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
       if (req.url === '/healthz' && ['GET', 'HEAD'].includes(req.method)) return send(200, 'ok');
       const url = new URL(req.url, origin);
       if (url.origin !== origin || req.headers.host !== url.host) return send(403);
-      const isWorkspace = url.pathname === '/api/workspace';
+      const quoteFile = /^\/api\/workspace\/quotes\/([A-Za-z0-9_-]{1,100})\/pdf$/.exec(url.pathname);
+      const isWorkspace = url.pathname === '/api/workspace' || !!quoteFile;
       const isEvidence = isWorkspace || url.pathname === evidenceRoot || url.pathname.startsWith(evidenceRoot + '/');
       const fieldEntry = url.pathname === '/aplikator' && applicators.length > 0;
       if (url.pathname === '/login' && ['GET', 'HEAD'].includes(req.method))
@@ -246,6 +247,20 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         if (!['/jobs.css', '/js/orders.js', '/js/order-store.js',
           '/public/pdf/pdfmake.min.js', '/public/pdf/vfs_fonts.js'].includes(url.pathname)) return send(403);
       }
+      if (quoteFile) {
+        if (req.method !== 'GET') return evidenceError(send, 'METHOD');
+        if (!archive?.quotePdf) return evidenceError(send, 'DISABLED');
+        try {
+          const pdf = await archive.quotePdf(quoteFile[1]);
+          if (!pdf?.size || pdf.size > MAX_ARCHIVE_FILE || pdf.type !== 'application/pdf')
+            return evidenceError(send, 'INTEGRITY');
+          return send(200, Buffer.from(await pdf.arrayBuffer()), {
+            'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment',
+          });
+        } catch (error) {
+          return evidenceError(send, error?.code);
+        }
+      }
       if (isWorkspace) return await workspace(req, send, archive);
       if (isEvidence) return await evidence(req, url, send, archive);
       if (fieldEntry && req.method === 'GET') return show();
@@ -267,7 +282,7 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         const html = (await result.text())
           .replace('<html lang="cs">', '<html lang="cs" data-protected' + (archive ? ' data-evidence' : '') +
             (archive?.workspace ? ' data-workspace' : '') + roster + '>')
-          .replace('<button id="orderList"', logout + '<button id="orderList"');
+          .replace('<!-- office-logout -->', logout);
         return send(200, html, output);
       }
       if (!mapKey && url.pathname === '/js/mapy-config.js')

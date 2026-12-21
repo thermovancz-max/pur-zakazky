@@ -35,6 +35,18 @@ export const isWorkspaceKey = (key) =>
   key === 'settings' ||
   key === 'draft' ||
   (typeof key === 'string' && /^quote:[A-Za-z0-9_-]{1,100}$/.test(key));
+function validQuotePdf(pdf) {
+  return (
+    pdf &&
+    isArchiveId(pdf.id) &&
+    typeof pdf.name === 'string' &&
+    pdf.name.length > 0 &&
+    pdf.name.length <= 180 &&
+    Number.isSafeInteger(pdf.size) &&
+    pdf.size >= 5 &&
+    pdf.size <= MAX_ARCHIVE_FILE
+  );
+}
 function validWorkspaceValue(key, value) {
   const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   if (key === 'settings') return isObject(value) && value.version === 1 && isObject(value.rates);
@@ -53,6 +65,7 @@ function validWorkspaceValue(key, value) {
       isObject(value.state?.rates) &&
       isObject(value.quote) &&
       Number.isFinite(value.quote.price) &&
+      (value.pdf === undefined || validQuotePdf(value.pdf)) &&
       (value.savedAt === undefined || typeof value.savedAt === 'string'))
   );
 }
@@ -97,11 +110,11 @@ export function googleArchive({ endpoint, secret, fetchImpl = globalThis.fetch }
       );
     return result;
   }
-  async function file(id, fileId) {
-    if (!isArchiveId(id) || !isArchiveId(fileId)) throw failure('INVALID');
-    const { file } = await call('file', { id, fileId });
+  function attachmentBlob(file, fileId, pdfOnly = false) {
     if (
-      file?.id !== fileId ||
+      !isArchiveId(file?.id) ||
+      (fileId && file.id !== fileId) ||
+      (pdfOnly && file.mimeType !== 'application/pdf') ||
       !isArchiveFileType(file.mimeType) ||
       typeof file.base64 !== 'string' ||
       file.base64.length > 16 * MiB
@@ -110,6 +123,17 @@ export function googleArchive({ endpoint, secret, fetchImpl = globalThis.fetch }
     const bytes = Buffer.from(file.base64, 'base64');
     if (!bytes.length || bytes.toString('base64') !== file.base64) throw failure('INTEGRITY');
     return new Blob([bytes], { type: file.mimeType });
+  }
+  async function file(id, fileId) {
+    if (!isArchiveId(id) || !isArchiveId(fileId)) throw failure('INVALID');
+    const reply = await call('file', { id, fileId });
+    return attachmentBlob(reply.file, fileId);
+  }
+  async function quotePdf(quoteId) {
+    const key = 'quote:' + quoteId;
+    if (typeof quoteId !== 'string' || !isWorkspaceKey(key)) throw failure('INVALID');
+    const reply = await call('workspaceQuotePdf', { key });
+    return attachmentBlob(reply.file, null, true);
   }
   async function stage(id, fileId, blob) {
     if (
@@ -234,5 +258,5 @@ export function googleArchive({ endpoint, secret, fetchImpl = globalThis.fetch }
       throw failure('INTEGRITY');
     return { versions };
   }
-  return { get, save, list, file, stage, workspace, saveWorkspace, requestId: randomUUID };
+  return { get, save, list, file, stage, workspace, saveWorkspace, quotePdf, requestId: randomUUID };
 }

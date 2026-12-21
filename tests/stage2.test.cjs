@@ -159,6 +159,7 @@ test('customer dimensions, foam and site options reuse the live fields and survi
   const price = app.read('currentOffer().totals.price');
   for (let i = 0; i < 3; i++) {
     get('clientMode').click();
+    if (i === 0) { assert.ok(get('uxConfirm').open); get('uxConfirm').close('apply'); }
     assert.ok(get('jobForm').contains(area));
     assert.deepEqual(Array.from(doc.querySelectorAll('#jobForm .fields > .field')), original);
     if (i !== 2) get('clientMode').click();

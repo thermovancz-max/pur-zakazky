@@ -1,0 +1,38 @@
+.contractTemplatePanel {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+}
+
+.contractTemplatePanel p {
+  margin: 0;
+  color: #48635a;
+  font-size: .88rem;
+}
+
+.contractTemplatePanel label {
+  font-weight: 600;
+}
+
+.contractTemplatePanel textarea {
+  width: 100%;
+  min-height: 12rem;
+  resize: vertical;
+  font: inherit;
+}
+
+.contractTemplateTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.contractTemplateTools select {
+  width: auto;
+  max-width: 100%;
+}
+
+.contractTemplatePanel .contractTemplateError {
+  color: #983b2d;
+}

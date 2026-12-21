@@ -21,8 +21,98 @@
   const maxChanges = 250;
   const maxRequest = 8 * 1024 * 1024;
   const maxValue = 3 * 1024 * 1024;
+  const maxPdf = 12 * 1024 * 1024;
+  const pdfMime = 'application/pdf';
+  const fileId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+  const quoteFilesDb = 'pur-kalkulacka-quote-pdf-v1';
   const encoder = new TextEncoder();
   const bytes = (value) => encoder.encode(value).length;
+
+  function validPdf(pdf) {
+    return (
+      object(pdf) &&
+      typeof pdf.id === 'string' &&
+      fileId.test(pdf.id) &&
+      typeof pdf.name === 'string' &&
+      pdf.name.length > 0 &&
+      pdf.name.length <= 180 &&
+      Number.isSafeInteger(pdf.size) &&
+      pdf.size >= 5 &&
+      pdf.size <= maxPdf
+    );
+  }
+
+  let quoteFiles;
+  function openQuoteFiles() {
+    return (quoteFiles ||= new Promise((resolve, reject) => {
+      if (!root.indexedDB) return reject(Error('Úložiště PDF v prohlížeči není dostupné.'));
+      const request = root.indexedDB.open(quoteFilesDb, 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('files');
+      request.onsuccess = () => {
+        request.result.onversionchange = () => {
+          request.result.close();
+          quoteFiles = undefined;
+        };
+        resolve(request.result);
+      };
+      request.onerror = () => reject(Error('Úložiště PDF v prohlížeči se nepodařilo otevřít.'));
+      request.onblocked = () => reject(Error('Úložiště PDF blokuje jiné okno kalkulačky.'));
+    }).catch((error) => {
+      quoteFiles = undefined;
+      throw error;
+    }));
+  }
+
+  async function localQuotePdf(id, blob) {
+    const database = await openQuoteFiles();
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction('files', blob ? 'readwrite' : 'readonly');
+      const store = transaction.objectStore('files');
+      const request = blob ? store.put(blob, id) : store.get(id);
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () => reject(Error('Soubor se nepodařilo uložit nebo přečíst v prohlížeči.'));
+    });
+  }
+
+  async function verifyPdf(blob, size) {
+    if (!blob || blob.type !== pdfMime || blob.size !== size)
+      throw Error('PDF nabídky nemá očekávaný formát nebo velikost.');
+    if ((await blob.slice(0, 5).text()) !== '%PDF-') throw Error('Soubor neobsahuje platný začátek PDF.');
+  }
+
+  async function saveQuotePdf(file) {
+    const pdf = { id: webCrypto.randomUUID(), name: file?.name, size: file?.size };
+    if (!validPdf(pdf)) throw Error('PDF nabídky chybí nebo překročilo limit 12 MiB.');
+    await verifyPdf(file, pdf.size);
+    await localQuotePdf(pdf.id, file);
+    return pdf;
+  }
+
+  async function getQuotePdf(record) {
+    if (typeof record?.id !== 'string' || !isQuote(quoteKey(record.id)) || !validPdf(record.pdf))
+      throw Error('U této nabídky není uložen původní PDF soubor.');
+    const { pdf } = record;
+    let blob = await localQuotePdf(pdf.id).catch(() => undefined);
+    if (!blob) {
+      if (!root.document?.documentElement.hasAttribute('data-workspace'))
+        throw Error('PDF nabídky není v tomto prohlížeči dostupné.');
+      const response = await root.fetch(path + '/quotes/' + encodeURIComponent(record.id) + '/pdf', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(60000),
+      });
+      if (!response.ok)
+        throw Error(
+          response.status === 401
+            ? 'Přihlášení vypršelo. Znovu se přihlaste a stáhněte PDF.'
+            : 'Původní PDF nabídky se z firemní evidence nepodařilo načíst.'
+        );
+      blob = await response.blob();
+      await verifyPdf(blob, pdf.size);
+      await localQuotePdf(pdf.id, blob).catch(() => {});
+    } else await verifyPdf(blob, pdf.size);
+    return new File([blob], pdf.name, { type: pdfMime });
+  }
 
   function validValue(key, value) {
     if (isQuote(key))
@@ -34,6 +124,7 @@
           object(value.state?.rates) &&
           object(value.quote) &&
           Number.isFinite(value.quote.price) &&
+          (value.pdf === undefined || validPdf(value.pdf)) &&
           (value.savedAt === undefined || typeof value.savedAt === 'string'))
       );
     return (
@@ -85,7 +176,8 @@
       const quotes = local.readArchive({ getItem: () => source.archive });
       for (const quote of quotes) {
         const key = quoteKey(quote.id);
-        if (!isQuote(key) || values.has(key)) throw Error('Seznam místních nabídek obsahuje neplatný odkaz.');
+        if (!isQuote(key) || !validValue(key, quote) || values.has(key))
+          throw Error('Seznam místních nabídek obsahuje neplatný odkaz nebo soubor PDF.');
         values.set(key, quote);
       }
       return values;
@@ -137,6 +229,7 @@
     let conflicts = new Map();
     let quoteStates = new Map();
     let seedCandidates;
+    const stagedPdfs = new Set();
 
     const exclusive = (work) => (locks?.request ? locks.request(lockKey, work) : work());
     const status = (message, { error = false, conflict = false, pending = false } = {}) => {
@@ -149,11 +242,11 @@
       names.every((name) => storage.getItem(local.KEYS[name]) === original[name]) &&
       storage.getItem(metaKey) === metaText;
 
-    async function request(options) {
+    async function request(options, target = path) {
       if (!fetchImpl) throw Error('Firemní evidence není dostupná.');
       let response;
       try {
-        response = await fetchImpl(path, {
+        response = await fetchImpl(target, {
           ...options,
           credentials: 'same-origin',
           cache: 'no-store',
@@ -166,10 +259,13 @@
       if (response.status === 409) return null;
       if (!response.ok) {
         const reply = await response.json().catch(() => ({}));
-        throw Error(
-          typeof reply?.message === 'string' && reply.message.length <= 240
-            ? reply.message
-            : 'Firemní evidence je dočasně nedostupná. Změny jsou v prohlížeči.'
+        throw Object.assign(
+          Error(
+            typeof reply?.message === 'string' && reply.message.length <= 240
+              ? reply.message
+              : 'Firemní evidence je dočasně nedostupná. Změny jsou v prohlížeči.'
+          ),
+          { code: reply?.error }
         );
       }
       return response.json();
@@ -349,8 +445,29 @@
       }
       conflicts = nextConflicts;
       changes.sort((a, b) => a.key.localeCompare(b.key));
-      const eligible = changes.filter(({ value }) => bytes(JSON.stringify(value)) <= maxValue);
-      const oversize = eligible.length !== changes.length;
+      const eligible = [];
+      const uploads = new Map();
+      let oversize = false;
+      let missingPdf = false;
+      for (const change of changes) {
+        const { key, value } = change;
+        if (bytes(JSON.stringify(value)) > maxValue) {
+          oversize = true;
+          continue;
+        }
+        const pdf = isQuote(key) ? value?.pdf : null;
+        if (pdf && !stagedPdfs.has(pdf.id) && remote.get(key)?.value?.pdf?.id !== pdf.id) {
+          try {
+            const blob = await localQuotePdf(pdf.id);
+            await verifyPdf(blob, pdf.size);
+            uploads.set(key, { id: pdf.id, blob });
+          } catch {
+            missingPdf = true;
+            continue;
+          }
+        }
+        eligible.push(change);
+      }
       const part = batch(eligible);
       const more = eligible.length > part.length;
       function finalStatus(message) {
@@ -358,10 +475,15 @@
           status('Místní a firemní údaje se liší. Místní změny zůstaly zachované.', {
             error: true,
             conflict: true,
-            pending: queued || oversize,
+            pending: queued || oversize || missingPdf,
           });
         } else if (oversize) {
           status('Jedna z položek překročila 3 MiB. Změny jsou v prohlížeči.', {
+            error: true,
+            pending: true,
+          });
+        } else if (missingPdf) {
+          status('Místní PDF jedné z nabídek chybí nebo nejde načíst. Tato nabídka čeká na uložení.', {
             error: true,
             pending: true,
           });
@@ -388,14 +510,30 @@
       }
       const pendingText = JSON.stringify(state);
       status('Ukládám do firemní evidence…', { pending: true, conflict: conflicts.size > 0 });
-      const reply = await request({
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          changes: part.map(({ hash, ...change }) => change),
-          requestId: state.pending.id,
-        }),
-      });
+      for (const { key } of part) {
+        const attachment = uploads.get(key);
+        if (!attachment || stagedPdfs.has(attachment.id)) continue;
+        const id = encodeURIComponent(attachment.id);
+        await request(
+          { method: 'POST', headers: { 'Content-Type': pdfMime }, body: attachment.blob },
+          '/api/evidence/' + id + '/files/' + id
+        );
+        stagedPdfs.add(attachment.id);
+      }
+      let reply;
+      try {
+        reply = await request({
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            changes: part.map(({ hash, ...change }) => change),
+            requestId: state.pending.id,
+          }),
+        });
+      } catch (error) {
+        if (error.code === 'MISSING_FILE') stagedPdfs.clear();
+        throw error;
+      }
       if (reply === null) {
         if (canRetryConflict) return synchronize(undefined, false);
         throw Error('Evidence se mezitím změnila. Změny jsou v prohlížeči. Zkuste akci znovu.');
@@ -410,6 +548,7 @@
         known[key] = { hash, version: reply.versions[key] };
         quoteStates.set(key, 'saved');
       }
+      for (const { key, value } of part) if (isQuote(key) && value?.pdf) stagedPdfs.delete(value.pdf.id);
       state.pending = null;
       storage.setItem(metaKey, JSON.stringify(state));
       const after = raw();
@@ -490,5 +629,5 @@
     };
   }
 
-  return { create };
+  return { create, saveQuotePdf, getQuotePdf };
 });

@@ -51,6 +51,7 @@ test('company details follow the active tab and open pricing help is removed in 
     assert.doesNotMatch(text('workspace'), /Akcepoužívámarži|Normovýčasplatí|Provizejezahrnutá/);
     set({ area: 95 });
     field('clientMode').click();
+    if (field('uxConfirm').open) field('uxConfirm').close('discard');
     assert.equal(field('workHelp').open, false);
     assert.equal(field('workSummary').hidden, tab === 'customer');
     assert.equal(field('economySection').hidden, tab !== 'calculation');

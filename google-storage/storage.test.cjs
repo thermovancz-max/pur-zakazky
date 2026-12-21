@@ -85,6 +85,8 @@ test('Workspace initializes alongside a live job archive and restores full value
   changes[0].value.rates.testString = 'Příliš žluťoučký kůň úpěl ďábelské ódy.';
   changes[0].value.rates.logo = 'data:image/png;base64,' + randomBytes(1024 * 1024).toString('base64');
   changes[0].value.rates.chpb.logo = 'data:image/png;base64,' + randomBytes(1024 * 1024).toString('base64');
+  changes[0].value.rates.contractTemplate = 'Dílo pro {{objednatel}} dle nabídky {{cislo_nabidky}}.';
+  changes[0].value.rates.chpb.contractTemplate = 'Podmínky dodavatele pro {{misto_realizace}}.';
   const write = { changes, requestId: randomUUID() };
   assert.deepEqual(await archive.saveWorkspace(write), {
     versions: { settings: 1, draft: 1, 'quote:ml-9q': 1 },
@@ -109,6 +111,72 @@ test('Workspace initializes alongside a live job archive and restores full value
   assert.equal(call('get', { id: job.record.id }).record.s.no, job.record.s.no);
   assert.equal(call('list').items.length, 1);
   assert.equal(call('list').items[0].archiveId, 'legacy-cached-no-9');
+});
+
+test('Workspace can reopen the exact archived offer PDF and rejects missing, unrelated and deleted copies', async () => {
+  const db = memoryGoogle();
+  db.ctx.setup();
+  const { googleArchive } = await import('../integrations/google-archive.mjs');
+  const archive = googleArchive({
+    endpoint: 'https://script.google.com/macros/s/test/exec',
+    secret: db.values.get('PUR_STORAGE_SECRET'),
+    fetchImpl: db.fetchImpl,
+  });
+  const [change] = workspaceChanges().filter(({ key }) => key.startsWith('quote:'));
+  const bytes = Buffer.from('%PDF-1.7\nOriginál nabídky pro tuto zkoušku\n%%EOF');
+  const meta = { id: randomUUID(), name: 'nabídka.pdf', size: bytes.length };
+  change.value.pdf = meta;
+  const write = { changes: [change], requestId: randomUUID() };
+  await assert.rejects(archive.saveWorkspace(write), { code: 'MISSING_FILE' });
+  await archive.stage(meta.id, meta.id, new Blob([bytes], { type: 'application/pdf' }));
+  await assert.rejects(archive.quotePdf(change.value.id), { code: 'NOT_FOUND' });
+  await assert.rejects(archive.file(meta.id, meta.id), { code: 'NOT_FOUND' });
+  assert.deepEqual(await archive.saveWorkspace(write), { versions: { [change.key]: 1 } });
+  assert.deepEqual(await archive.saveWorkspace(write), { versions: { [change.key]: 1 } });
+  assert.equal(db.files().length, 1);
+  assert.deepEqual((await archive.workspace()).items[0].value.pdf, meta);
+  assert.deepEqual(Buffer.from(await (await archive.quotePdf(change.value.id)).arrayBuffer()), bytes);
+  const [stored] = db.files();
+  const intact = stored.getBlob();
+  const changed = Buffer.from(intact.getBytes());
+  changed[8] ^= 0x01;
+  stored.blob = db.ctx.Utilities.newBlob(changed, intact.type, intact.name);
+  await assert.rejects(archive.quotePdf(change.value.id), { code: 'INTEGRITY' });
+  stored.blob = intact;
+  assert.equal(db.call('workspaceQuotePdf', { key: change.key, secret: 'wrong' }).error, 'UNAUTHORIZED');
+  assert.equal(db.call('workspaceQuotePdf', { key: 'settings' }).error, 'INVALID');
+  await assert.rejects(archive.quotePdf('neexistent'), { code: 'NOT_FOUND' });
+  await archive.saveWorkspace({
+    changes: [{ key: change.key, expectedVersion: 1, value: null }],
+    requestId: randomUUID(),
+  });
+  await assert.rejects(archive.quotePdf(change.value.id), { code: 'NOT_FOUND' });
+});
+
+test('Archive sizes cover both permitted supplier logos and the maximum contract templates', async () => {
+  const db = memoryGoogle();
+  db.ctx.setup();
+  const firstLogo = 'data:image/png;base64,' + randomBytes(1024 * 1024).toString('base64');
+  const secondLogo = 'data:image/png;base64,' + randomBytes(1024 * 1024).toString('base64');
+  const template = '李'.repeat(40000);
+  const job = makeRecord('N-2026-099');
+  const rates = job.record.input.rates;
+  Object.assign(rates, { logo: firstLogo, contractTemplate: template });
+  Object.assign(rates.chpb, { logo: secondLogo, contractTemplate: template });
+  job.record.model.logo = firstLogo;
+  job.record.contractTemplate = template;
+  assert.ok(Buffer.byteLength(JSON.stringify(job.record)) > 4 * 1024 * 1024);
+  assert.deepEqual(db.call('save', job), { ok: true, id: job.record.id, version: 1 });
+  const reopened = db.call('get', { id: job.record.id });
+  assert.equal(reopened.ok, true);
+  assert.deepEqual(reopened.record, job.record);
+  const [quoted] = workspaceChanges().filter((row) => row.key.startsWith('quote:'));
+  quoted.value.state.rates = rates;
+  assert.ok(Buffer.byteLength(JSON.stringify(quoted.value)) <= 3 * 1024 * 1024);
+  assert.deepEqual(db.call('saveWorkspace', { changes: [quoted], requestId: randomUUID() }), {
+    ok: true, versions: { [quoted.key]: 1 },
+  });
+  assert.deepEqual(db.call('workspace').items[0].value, quoted.value);
 });
 
 test('Workspace commits batches atomically and recovers data-only writes and lost replies', () => {

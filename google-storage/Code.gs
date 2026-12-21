@@ -19,7 +19,7 @@ const PUR_ = {
   mime: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
   maxFile: 12 * 1024 * 1024,
   maxBatch: 15 * 1024 * 1024,
-  maxJson: 1024 * 1024,
+  maxJson: 5 * 1024 * 1024, // Two supplier logos and the selected logo in the frozen offer model.
   chunk: 32000,
 };
 
@@ -128,12 +128,16 @@ function doPost(e) {
     const props = PropertiesService.getScriptProperties();
     const secret = props.getProperty('PUR_STORAGE_SECRET');
     check_(secret && secret.trim().length >= 32 && req && req.secret === secret, 'UNAUTHORIZED');
-    check_(['save', 'stage', 'list', 'get', 'file', 'workspace', 'saveWorkspace'].includes(req.action));
+    check_(
+      ['save', 'stage', 'list', 'get', 'file', 'workspace', 'saveWorkspace', 'workspaceQuotePdf'].includes(
+        req.action
+      )
+    );
     delete req.secret;
     result = locked_(() => {
       const db = open_(props, false);
-      if (req.action === 'workspace' || req.action === 'saveWorkspace')
-        return executeWorkspace_(openWorkspace_(props, db.book), req);
+      if (req.action === 'workspace' || req.action === 'saveWorkspace' || req.action === 'workspaceQuotePdf')
+        return executeWorkspace_(openWorkspace_(props, db.book), req, db);
       return execute_(db, req);
     });
   } catch (err) {
@@ -195,8 +199,30 @@ function workspaceValue_(key, value) {
       isObject(value.state.rates) &&
       isObject(value.quote) &&
       Number.isFinite(value.quote.price) &&
+      (value.pdf === undefined || workspacePdf_(value.pdf)) &&
       (value.savedAt === undefined || typeof value.savedAt === 'string'))
   );
+}
+function workspacePdf_(pdf) {
+  return (
+    pdf &&
+    typeof pdf.id === 'string' &&
+    /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(pdf.id) &&
+    typeof pdf.name === 'string' &&
+    pdf.name.length > 0 &&
+    pdf.name.length <= 180 &&
+    Number.isSafeInteger(pdf.size) &&
+    pdf.size >= 5 &&
+    pdf.size <= PUR_.maxFile
+  );
+}
+
+function workspacePdfEntry_(files, pdf) {
+  // A proposal uploads under its own ID, segregated from accepted job attachments.
+  const entry = files.find((row) => row[0] === pdf.id && row[1] === pdf.id);
+  check_(entry, 'MISSING_FILE');
+  check_(entry[3] === 'application/pdf' && Number(entry[4]) === pdf.size, 'INTEGRITY');
+  return entry;
 }
 
 // Workspace sheets are initialized under the same lock as archive jobs. Existing pilots
@@ -306,7 +332,7 @@ function listWorkspace_(db, current) {
   const active = [...current.values()].filter((row) => row.count > 0).sort((a, b) => a.start - b.start);
   // Read consecutive live records together. Skip gaps of obsolete payloads and keep
   // each range bounded even after a large migration of local quotes.
-  for (let first = 0; first < active.length;) {
+  for (let first = 0; first < active.length; ) {
     const start = active[first].start;
     let stop = start + active[first].count,
       next = first + 1;
@@ -332,9 +358,25 @@ function listWorkspace_(db, current) {
   return { ok: true, items };
 }
 
-function executeWorkspace_(db, req) {
+function executeWorkspace_(db, req, archive) {
   const { current, receipts } = workspaceIndex_(db);
   if (req.action === 'workspace') return listWorkspace_(db, current);
+  if (req.action === 'workspaceQuotePdf') {
+    check_(workspaceKey_(req.key) && req.key.startsWith('quote:'));
+    const entry = current.get(req.key);
+    check_(entry?.count, 'NOT_FOUND');
+    const record = decodeWorkspaceValue_(
+      entry,
+      db.parts.getRange(entry.start, 1, entry.count, WORKSPACE_.parts.length).getValues()
+    );
+    check_(record.pdf, 'NOT_FOUND');
+    const file = workspacePdfEntry_(rows_(archive.files, PUR_.files.length), record.pdf);
+    const bytes = readFile_(archive, file);
+    return {
+      ok: true,
+      file: { id: record.pdf.id, mimeType: 'application/pdf', base64: Utilities.base64Encode(bytes) },
+    };
+  }
   const request = 'req:' + uuid_(req.requestId);
   check_(Array.isArray(req.changes) && req.changes.length > 0 && req.changes.length <= WORKSPACE_.maxChanges);
   const keys = new Set();
@@ -379,6 +421,13 @@ function executeWorkspace_(db, req) {
     const stored = current.get(key);
     const version = stored ? stored.version : 0;
     if (version !== expectedVersion) return { ok: false, error: 'CONFLICT', key, version };
+  }
+  const pdfs = changes
+    .filter(({ key, value }) => key.startsWith('quote:') && value?.pdf)
+    .map(({ value }) => value.pdf);
+  if (pdfs.length) {
+    const files = rows_(archive.files, PUR_.files.length);
+    for (const pdf of pdfs) workspacePdfEntry_(files, pdf);
   }
 
   const parts = [];
@@ -458,16 +507,20 @@ function latest_(history) {
 function readRecord_(db, row) {
   check_(row, 'NOT_FOUND');
   const n = Number(row[6]);
-  check_(Number.isInteger(n) && n > 0 && n <= 50, 'INTEGRITY');
+  const maxEncoded = 4 * Math.ceil(PUR_.maxJson / 3);
+  check_(Number.isInteger(n) && n > 0 && n <= Math.ceil(maxEncoded / PUR_.chunk), 'INTEGRITY');
   const parts = db.parts.getRange(Number(row[5]), 1, n, 4).getValues();
   const encoded = parts
     .map((p, i) => {
-      check_(p[0] === row[0] && p[1] === row[2] && Number(p[2]) === i && p[3].startsWith('d:'), 'INTEGRITY');
+      check_(p[0] === row[0] && p[1] === row[2] && Number(p[2]) === i &&
+        typeof p[3] === 'string' && p[3].startsWith('d:'), 'INTEGRITY');
       return p[3].slice(2);
     })
     .join('');
-  check_(digest_(encoded) === row[7], 'INTEGRITY');
-  const record = JSON.parse(Utilities.newBlob(Utilities.base64Decode(encoded)).getDataAsString('UTF-8'));
+  check_(encoded.length <= maxEncoded && digest_(encoded) === row[7], 'INTEGRITY');
+  const bytes = Utilities.base64Decode(encoded);
+  check_(bytes.length <= PUR_.maxJson, 'INTEGRITY');
+  const record = JSON.parse(Utilities.newBlob(bytes).getDataAsString('UTF-8'));
   check_(record.id === row[0], 'INTEGRITY');
   return record;
 }

@@ -10,6 +10,7 @@ const types = {
   '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml',
 };
 const runtime = [
+  'navigation.css', 'contract-template.css', 'js/contract-template.js', 'js/navigation.js',
   'jobs.css', 'js/order-store.js', 'js/orders.js', 'js/workspace-sync.js',
   'index.html', 'robots.txt', 'manifest.webmanifest', 'sw.js',
   'styles.css', 'workspace.css', 'client.css', 'offer.css',

@@ -16,7 +16,7 @@
     supplier: 'Chytrá pěna Bohemia s.r.o.',
     supplierAddress: 'Dělnická 397/39, 624 00 Brno / Provozovna Jeseník',
     ico: '04849183', dic: 'CZ04849183', phone: '', email: '', bank: '',
-    valid: 14, offerTerms: DEFAULT_TERMS, logo: '',
+    valid: 14, offerTerms: DEFAULT_TERMS, logo: '', contractTemplate: '',
   };
   const supplierKeys = Object.keys(CHPB);
   const clone = value => JSON.parse(JSON.stringify(value));
@@ -27,6 +27,7 @@
     state.job.offerFormat = 'summary';
     state.job.includeAlternatives = false;
     state.rates.offerTerms = DEFAULT_TERMS;
+    state.rates.contractTemplate = '';
     state.rates.logo = '';
     state.rates.chpb = clone(CHPB);
     return state;
@@ -107,6 +108,7 @@
         if (profile[key] != null) profile[key] = String(profile[key]);
       }
       if (typeof profile.offerTerms !== 'string') profile.offerTerms = DEFAULT_TERMS;
+      if (typeof profile.contractTemplate !== 'string' || profile.contractTemplate.length > 40000) profile.contractTemplate = '';
       if (typeof profile.logo !== 'string' || (profile.logo && !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=\r\n]+$/.test(profile.logo))) profile.logo = '';
     }
     if (object(value.customerAres) && typeof value.customerAres.ico === 'string') {
@@ -250,7 +252,7 @@
     return records;
   }
 
-  function addToArchive(storage, state, model, calculation) {
+  function addToArchive(storage, state, model, calculation, { pdf } = {}) {
     const records = readArchive(storage);
     const quote = {
       ...(calculation.ursa ? { ursa: true, construction: model.scope.construction, application: model.scope.method } : {}),
@@ -262,8 +264,11 @@
       cost: calculation.cost, contribution: Math.round(calculation.contribution * 100) / 100,
     };
     const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-    records.unshift({ id, savedAt: new Date().toISOString(), state: clone(state), quote });
+    const record = { id, savedAt: new Date().toISOString(), state: clone(state), quote };
+    if (pdf) record.pdf = clone(pdf);
+    records.unshift(record);
     storage.setItem(KEYS.archive, JSON.stringify(records));
+    return record;
   }
 
   function removeFromArchive(storage, id) {

@@ -19,7 +19,7 @@ async function fixture(t, archive) {
   const { preview } = await import('../server.mjs');
   const password = randomBytes(32).toString('hex');
   const worker = {
-    fetch: async () => new Response('<html lang="cs"><button id="orderList">Zakázky</button></html>'),
+    fetch: async () => new Response('<html lang="cs"><!-- office-logout --><button id="orderList">Zakázky</button></html>'),
   };
   const server = preview(worker, { password, origin, archive });
   server.listen(0, '127.0.0.1');

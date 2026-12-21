@@ -50,7 +50,13 @@ async function certificate() {
 
 const { memoryGoogle } = require('../google-storage/memory-google.cjs');
 const employee = 'realizace-a';
-const localAccount = (token, id, name) => ({ id, name, digest: createHash('sha256').update(token).digest('hex') });
+const logoFile = path.join(__dirname, '../icon-192.png');
+const contractTemplate = 'Pilotní smlouva pro {{objednatel}} podle nabídky {{cislo_nabidky}}.';
+const localAccount = (token, id, name) => ({
+  id,
+  name,
+  digest: createHash('sha256').update(token).digest('hex'),
+});
 const control = (page, action) => page.locator('[data-act="' + action + '"]:visible').last();
 
 async function localJobs(page) {
@@ -58,15 +64,37 @@ async function localJobs(page) {
 }
 
 async function download(page, action) {
-  const [file] = await Promise.all([page.waitForEvent('download'), control(page, action).click()]);
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    (typeof action === 'string' ? control(page, action) : action).click(),
+  ]);
   return fs.readFile(await file.path());
 }
 
+async function waitForSavedQuote(page, number) {
+  const result = await page.waitForFunction(
+    (value) => PURStorage.readArchive(localStorage).find((row) => row.state.job.number === value)?.id,
+    number
+  );
+  return result.jsonValue();
+}
+
 async function scheduleJob(page) {
+  await page.click('#uxPerson');
   await page.click('#settingsBtn');
   const rate = page.locator('input[data-key="crewCost"]');
-  await rate.evaluate(el => { for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; });
+  await rate.evaluate((el) => {
+    for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+  });
   await rate.fill('7031');
+  await page.setInputFiles('#logoUpload', logoFile);
+  await page.waitForFunction(() => r.logo?.startsWith('data:image/png;base64,'));
+  await page.locator('#contractTemplateText').evaluate((el) => {
+    for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+  });
+  await page.fill('#contractTemplateText', contractTemplate);
+  await page.click('#contractTemplateSave');
+  await page.waitForFunction((template) => r.contractTemplate === template, contractTemplate);
   await page.keyboard.press('Escape');
   await page.fill('#job_address', 'Ukázková 1, Jeseník');
   await page.fill('#job_distance', '50');
@@ -74,25 +102,52 @@ async function scheduleJob(page) {
   await page.fill('#job_number', 'N-2026-098');
   await page.fill('#job_customer', 'Jiří Nabídkový');
   await page.click('#saveJob');
+  const first = await waitForSavedQuote(page, 'N-2026-098');
+  await page.click('#uxOffer');
+  await page.click('#tab_customer');
   await page.fill('#job_number', 'N-2026-099');
   await page.fill('#job_customer', 'Adam Zkušební');
   await page.fill('#job_customerAddress', 'Ukázková 2, Jeseník');
   await page.check('#job_advance');
   await page.click('#saveJob');
+  const second = await waitForSavedQuote(page, 'N-2026-099');
   await page.evaluate(() => window.purCloud.flush());
-  await page.click('#orderList');
-  await control(page, 'all-jobs').click();
-  await page.fill('#find', 'zkusebni');
-  await page.locator('[data-act^="quote-accept-"]').click();
+  await page.click('#uxOffers');
+  const firstPdf = await download(page, 'ux-saved-pdf-' + first);
+  const original = await download(page, 'ux-saved-pdf-' + second);
+  assert.equal(firstPdf.subarray(0, 5).toString(), '%PDF-');
+  assert.equal(original.subarray(0, 5).toString(), '%PDF-');
+  await control(page, 'quote-accept-' + second).click();
   await page.waitForSelector('#acceptedOn');
+  await page.fill('#draftTerm', 'Do 10 dnů od potvrzení');
   await control(page, 'accept').click();
   const offer = await download(page, 'download-offer');
-  assert.equal(offer.subarray(0, 5).toString(), '%PDF-');
+  assert.deepEqual(offer, original);
+  // Use only generated test bytes as a stand-in for a signed contract scanned by the office.
+  await page.waitForSelector('#ordersRoot:not([aria-busy])');
+  await page.setInputFiles('#signedContract', {
+    name: 'pilotni-smlouva.pdf',
+    mimeType: 'application/pdf',
+    buffer: firstPdf,
+  });
+  await page.locator('#officeContract [data-act^="doc-"]').waitFor().catch(async (error) => {
+    const snapshot = await page.evaluate(async () => {
+      const host = document.getElementById('ordersRoot');
+      const root = host.shadowRoot;
+      const status = root.querySelector('#local')?.textContent;
+      const alert = root.querySelector('#problem')?.textContent;
+      const input = root.querySelector('#signedContract');
+      const [job] = await PUROrders.repository('pur-zakazky-1').all();
+      return { busy: host.getAttribute('aria-busy'), status, alert, files: input?.files.length,
+        documents: job?.documents.map(({ kind }) => kind) };
+    });
+    console.error('Signed contract upload state', snapshot);
+    throw error;
+  });
   await control(page, 'confirm').click();
   await control(page, 'record-contract').click();
   await control(page, 'back-overview').click();
   await page.waitForSelector('#filterPhase');
-  assert.equal(await page.inputValue('#find'), 'zkusebni');
   await page.selectOption('#filterPhase', 'waiting');
   await page.locator('.registerEntry').click();
   await control(page, 'reschedule').click();
@@ -100,15 +155,15 @@ async function scheduleJob(page) {
   await page.fill('#end', '2027-01-13');
   await page.selectOption('#workerId', employee);
   await control(page, 'move').click();
-  await page.waitForSelector('#ordersRoot:not([aria-busy]) #calendarDays');
-  return offer;
+  await page.waitForSelector('#ordersRoot:not([aria-busy])');
+  return { offer, first, second, firstPdf };
 }
 
 async function signJob(page) {
   await page.fill('#f-by', 'Jan Zkušební');
   await page.fill('#f-cycles', '3250');
   await page.locator('#workNotes > summary').click();
-  await page.setInputFiles('#photos', path.join(__dirname, '../icon-192.png'));
+  await page.setInputFiles('#photos', logoFile);
   await page.waitForSelector('#work .docs button:has-text("icon-192.png")');
   await page.check('[name=result][value=clean]');
   await control(page, 'sign').click();
@@ -137,8 +192,19 @@ async function run() {
   const { googleArchive } = await import('../integrations/google-archive.mjs');
   const sheets = memoryGoogle();
   sheets.ctx.setup();
-  const connect = () => googleArchive({ endpoint: 'https://script.google.com/macros/s/test/exec',
-    secret: sheets.values.get('PUR_STORAGE_SECRET'), fetchImpl: sheets.fetchImpl });
+  const uploadCalls = new Map();
+  const fetchImpl = (_url, init) => {
+    const request = JSON.parse(init.body);
+    if (request.action === 'stage')
+      uploadCalls.set(request.file.id, (uploadCalls.get(request.file.id) || 0) + 1);
+    return sheets.fetchImpl(_url, init);
+  };
+  const connect = () =>
+    googleArchive({
+      endpoint: 'https://script.google.com/macros/s/test/exec',
+      secret: sheets.values.get('PUR_STORAGE_SECRET'),
+      fetchImpl,
+    });
   let archive = connect();
   const cert = await certificate();
   const server = https.createServer(cert);
@@ -146,8 +212,12 @@ async function run() {
   await once(server, 'listening');
   const origin = 'https://127.0.0.1:' + server.address().port;
   const password = randomBytes(30).toString('hex');
-  const fieldCode = randomBytes(32).toString('base64url'), otherCode = randomBytes(32).toString('base64url');
-  const applicators = [localAccount(fieldCode, employee, 'Eda A'), localAccount(otherCode, 'realizace-b', 'Eda B')];
+  const fieldCode = randomBytes(32).toString('base64url'),
+    otherCode = randomBytes(32).toString('base64url');
+  const applicators = [
+    localAccount(fieldCode, employee, 'Eda A'),
+    localAccount(otherCode, 'realizace-b', 'Eda B'),
+  ];
   let app = preview(worker, { origin, password, archive, applicators });
   server.on('request', (req, res) => app.emit('request', req, res));
   let browser;
@@ -175,43 +245,71 @@ async function run() {
       if (token) await page.waitForSelector('#ordersRoot:not([aria-busy]) #calendarDays');
       else {
         await page.waitForSelector('#orderList');
+        await page.waitForFunction(() => window.purCloud);
         await page.evaluate(() => window.purCloud.flush());
       }
       return page;
     }
     const creator = await signIn();
-    const offer = await scheduleJob(creator);
+    const { offer, first, second, firstPdf } = await scheduleJob(creator);
     const [planned] = await localJobs(creator);
     assert.equal(planned.phase, 2);
-    const plannedRevision = (await archive.get(planned.id)).version;
+    const storedPlan = await archive.get(planned.id);
+    const plannedRevision = storedPlan.version;
     assert.ok(plannedRevision >= 1);
+    assert.equal(storedPlan.record.contractTemplate, contractTemplate);
+    assert.equal(storedPlan.record.form.contractTerm, 'Do 10 dnů od potvrzení');
+    assert.equal(storedPlan.record.visit.from, '2027-01-12');
+    assert.equal(storedPlan.record.visit.to, '2027-01-13');
+    const storedContract = storedPlan.record.documents.find(({ kind }) => kind === 'contract');
+    assert.ok(storedContract);
+    assert.deepEqual(Buffer.from(await (await archive.file(planned.id, storedContract.id)).arrayBuffer()), firstPdf);
     const items = (await archive.workspace()).items;
-    assert.equal(items.find(i => i.key === 'settings').value.rates.crewCost, 7031);
-    assert.equal(items.find(i => i.key === 'draft').value.job.customer, 'Adam Zkušební');
-    assert.equal(items.filter(i => i.key.startsWith('quote:')).length, 2);
+    assert.equal(items.find((i) => i.key === 'settings').value.rates.crewCost, 7031);
+    assert.equal(items.find((i) => i.key === 'settings').value.rates.contractTemplate, contractTemplate);
+    const logo = 'data:image/png;base64,' + (await fs.readFile(logoFile)).toString('base64');
+    assert.equal(items.find((i) => i.key === 'settings').value.rates.logo, logo);
+    assert.equal(items.find((i) => i.key === 'draft').value.job.customer, 'Adam Zkušební');
+    assert.equal(items.filter((i) => i.key.startsWith('quote:')).length, 2);
+    const offerKeys = [first, second];
+    for (const id of offerKeys) {
+      const { pdf } = items.find((item) => item.key === 'quote:' + id).value;
+      assert.equal(uploadCalls.get(pdf.id), 1);
+      assert.deepEqual(
+        Buffer.from(await (await archive.quotePdf(id)).arrayBuffer()),
+        id === first ? firstPdf : offer
+      );
+    }
     archive = connect();
     app = preview(worker, { origin, password, archive, applicators });
     assert.equal((await creator.request.get(origin + '/api/evidence')).status(), 401);
     const a = await signIn();
     assert.equal(await a.evaluate(() => r.crewCost), 7031);
+    assert.equal(await a.evaluate(() => r.logo), logo);
+    assert.equal(await a.evaluate(() => r.contractTemplate), contractTemplate);
     await a.click('#tab_customer');
     assert.equal(await a.inputValue('#job_customer'), 'Adam Zkušební');
-    assert.equal(await a.locator('#savedJobs .savedJob').count(), 2);
+    assert.equal(await a.evaluate(() => PURStorage.readArchive(localStorage).length), 2);
+    await a.click('#uxOffers');
+    assert.deepEqual(await download(a, 'ux-saved-pdf-' + first), firstPdf);
+    // The accepted quote has moved to Zakázky. Its original remains separately available in evidence.
+    const restoredOffer = await a.request.get(origin + '/api/workspace/quotes/' + second + '/pdf');
+    assert.equal(restoredOffer.status(), 200);
+    assert.deepEqual(await restoredOffer.body(), offer);
+    await a.fill('#find', 'jiri');
+    assert.match(await a.locator('.offerRow').innerText(), /Nabídkový/);
+    await a.fill('#find', '');
     await a.click('#orderList');
     await control(a, 'all-jobs').click();
     await a.waitForSelector('#ordersRoot:not([aria-busy]) #entries');
-    assert.equal(await a.locator('.registerEntry').count(), 2);
+    assert.equal(await a.locator('.registerEntry').count(), 1);
     if (process.env.PUR_SHOTS) {
-      await a.screenshot({path: path.join(process.env.PUR_SHOTS, 'register.png')});
-      await a.setViewportSize({width:390,height:844});
-      await a.screenshot({path: path.join(process.env.PUR_SHOTS, 'register-mobile.png')});
+      await a.screenshot({ path: path.join(process.env.PUR_SHOTS, 'register.png') });
+      await a.setViewportSize({ width: 390, height: 844 });
+      await a.screenshot({ path: path.join(process.env.PUR_SHOTS, 'register-mobile.png') });
       assert.equal(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-      await a.setViewportSize({width:1280,height:900});
+      await a.setViewportSize({ width: 1280, height: 900 });
     }
-    await a.selectOption('#filterPhase', 'offer');
-    await a.fill('#find', 'jiri');
-    assert.match(await a.locator('.registerEntry').innerText(), /Nabídkový/);
-    await a.fill('#find', ''); await a.selectOption('#filterPhase', '');
     await control(a, 'list').click();
     await control(a, 'next-period').click();
     await control(a, 'previous-period').click();
@@ -227,6 +325,10 @@ async function run() {
     assert.equal((await other.request.get(origin + '/api/evidence/' + planned.id)).status(), 404);
     const field = await signIn(true, fieldCode);
     assert.equal((await field.request.get(origin + '/api/workspace')).status(), 403);
+    assert.equal(
+      (await field.request.get(origin + '/api/workspace/quotes/' + second + '/pdf')).status(),
+      403
+    );
     assert.equal((await field.request.get(origin + '/js/app.js')).status(), 403);
     assert.equal(await field.locator('#orderList, #registerBtn, .calendarBooking').count(), 0);
     await field.locator('.calendarJob').first().click();
@@ -239,11 +341,15 @@ async function run() {
     const signedVersion = (await archive.get(local.id)).version;
     assert.ok(signedVersion > plannedRevision);
     assert.equal((await archive.get(local.id)).record.form.cycles, '3250');
-    assert.equal((await archive.get(local.id)).record.form.customerStatement, 'Pilot: zkušební vyjádření zákazníka.');
+    assert.equal(
+      (await archive.get(local.id)).record.form.customerStatement,
+      'Pilot: zkušební vyjádření zákazníka.'
+    );
     assert.ok(local.documents.some(({ kind }) => kind === 'photo'));
     assert.ok(local.documents.some(({ kind }) => kind === 'protocol'));
     const protocol = local.documents.find(({ kind }) => kind === 'protocol');
-    await control(a, 'jobs-home').click();
+    await a.click('#orderList');
+    if (!(await a.locator('#calendarDays').isVisible())) await control(a, 'list').click();
     await a.locator('.calendarJob.completed').first().click();
     await a.waitForSelector('#officeContract');
 
@@ -265,8 +371,13 @@ async function run() {
     assert.match(await a.locator('#evidenceState').innerText(), new RegExp('Verze ' + signedVersion));
     assert.deepEqual(await download(a, 'download-offer'), offer);
     assert.deepEqual(await download(a, 'doc-' + protocol.id), signed);
+    assert.deepEqual(await download(a, 'doc-' + storedContract.id), firstPdf);
     const photo = local.documents.find(({ kind }) => kind === 'photo');
-    assert.deepEqual(await download(a, 'doc-' + photo.id), Buffer.from(await (await archive.file(local.id, photo.id)).arrayBuffer()));
+    assert.deepEqual(await download(a, 'doc-' + photo.id), await fs.readFile(logoFile));
+    assert.deepEqual(
+      Buffer.from(await (await archive.file(local.id, photo.id)).arrayBuffer()),
+      await fs.readFile(logoFile)
+    );
     assert.equal((await archive.list()).length, 1);
     assert.ok(sheets.files().length >= local.documents.length + 2);
     const b = await signIn();
@@ -281,7 +392,7 @@ async function run() {
     await b.locator('.registerEntry').click();
     await b.waitForSelector('#officeContract');
     assert.ok(await b.isVisible('#f-actualCost'));
-    if (process.env.PUR_SHOTS) await b.screenshot({path: path.join(process.env.PUR_SHOTS, 'closed.png')});
+    if (process.env.PUR_SHOTS) await b.screenshot({ path: path.join(process.env.PUR_SHOTS, 'closed.png') });
     assert.deepEqual(await download(b, 'latest-protocol'), signed);
     await b.goBack();
     await b.waitForSelector('#filterPhase');
@@ -307,7 +418,7 @@ async function run() {
     assert.equal((await localJobs(b))[0].form.actualCost, '42000');
     assert.equal((await archive.get(local.id)).record.form.actualCost, '41000');
     assert.deepEqual(await download(b, 'doc-' + protocol.id), signed);
-    await control(b, 'jobs-home').click();
+    await b.click('#orderList');
     await control(b, 'all-jobs').click();
     await b.waitForSelector('#ordersRoot:not([aria-busy]) #entries');
     assert.match(await b.locator('.registerEntry').innerText(), /Místní i firemní změny/);
@@ -317,7 +428,7 @@ async function run() {
     assert.equal((await localJobs(b))[0].form.actualCost, '42000');
     assert.deepEqual(errors, []);
     console.log(
-      'Server restart, Sheets settings, offers, list filters, calendar, scoped applicator access, exact signed PDF, conflict OK'
+      'Server restart, settings, logo, contract template, draft, original offer PDFs, contract, dates, usage, photo, signed PDF and permissions OK'
     );
   } finally {
     await browser?.close();

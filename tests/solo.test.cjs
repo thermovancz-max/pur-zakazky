@@ -121,8 +121,11 @@ test('the first solo setup is saved, two-person jobs remain unchanged and older 
   fresh.input('rates_soloPpe', 100);
   assert.equal(fresh.read('r.soloWage'), 3700);
   fresh.document.querySelector('[data-load-job]').click();
-  assert.equal(fresh.read('calculate(j,r).price'), 92160);
-  assert.equal(fresh.read('r.soloWage'), 3800);
+  assert.equal(fresh.read('calculate(j,r).price'), 91320);
+  assert.equal(fresh.read('r.soloWage'), 3700);
+  assert.equal(fresh.read('r.soloPpe'), 100);
+  assert.equal(fresh.read('PURStorage.readArchive(storage)[0].quote.price'), 92160);
+  assert.equal(fresh.read('PURStorage.readArchive(storage)[0].state.rates.soloWage'), 3800);
   fresh.input('job_performance', 'Ruční výkon');
   fresh.input('job_manualPerf', 100);
   assert.equal(fresh.read('calculate(j,r).normHours'), 9.6);
