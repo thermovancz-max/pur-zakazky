@@ -412,7 +412,7 @@ async function run() {
     await a.locator('#jobExtras > summary').click();
     assert.match(await a.locator('#evidenceState').innerText(), new RegExp('Verze ' + signedVersion));
     assert.deepEqual(await download(a, 'download-offer'), offer);
-    assert.deepEqual(await download(a, 'doc-' + protocol.id), signed);
+    assert.deepEqual(await download(a, 'latest-protocol'), signed);
     assert.deepEqual(await download(a, 'doc-' + storedContract.id), firstPdf);
     const photo = local.documents.find(({ kind }) => kind === 'photo');
     assert.deepEqual(await download(a, 'doc-' + photo.id), await fs.readFile(logoFile));
@@ -435,6 +435,17 @@ async function run() {
     await b.locator('.registerEntry').click();
     await b.waitForSelector('#officeContract');
     assert.ok(await b.isVisible('#f-actualCost'));
+    assert.equal(await b.locator('.jobScope').count(), 1);
+    assert.equal(await b.locator('[data-act=work-view]').count(), 0);
+    assert.equal(await b.getByLabel('Skutečná spotřeba (cykly)', { exact: true }).count(), 1);
+    assert.equal(await b.locator('#f-cycles').inputValue(), '3250');
+    assert.equal(await b.locator('#handover .customerStatement p').textContent(), local.form.customerStatement);
+    assert.equal(await b.locator('#handover [data-act="latest-protocol"]').count(), 1);
+    assert.equal(await b.locator('[data-act="doc-' + photo.id + '"]').count(), 1);
+    assert.equal(await b.locator('[data-act="doc-' + protocol.id + '"]').count(), 0);
+    await b.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await b.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await b.setViewportSize({ width: 1280, height: 900 });
     if (process.env.PUR_SHOTS) await b.screenshot({ path: path.join(process.env.PUR_SHOTS, 'closed.png') });
     assert.deepEqual(await download(b, 'latest-protocol'), signed);
     await b.goBack();
@@ -445,7 +456,7 @@ async function run() {
     await b.waitForSelector('#officeContract');
     await b.locator('#jobExtras > summary').click();
     assert.match(await b.locator('#evidenceState').innerText(), new RegExp('Verze ' + signedVersion));
-    assert.deepEqual(await download(b, 'doc-' + protocol.id), signed);
+    assert.deepEqual(await download(b, 'latest-protocol'), signed);
     assert.equal((await localJobs(b))[0].id, local.id);
     assert.equal(local.s.no, undefined);
     assert.equal(local.s.totals, undefined);
@@ -460,7 +471,7 @@ async function run() {
     assert.match(await b.locator('#evidenceState').innerText(), /Místní změny/);
     assert.equal((await localJobs(b))[0].form.actualCost, '42000');
     assert.equal((await archive.get(local.id)).record.form.actualCost, '41000');
-    assert.deepEqual(await download(b, 'doc-' + protocol.id), signed);
+    assert.deepEqual(await download(b, 'latest-protocol'), signed);
     await b.click('#orderList');
     await control(b, 'all-jobs').click();
     await b.getByText('Místní i firemní změny', { exact: true }).waitFor();

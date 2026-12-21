@@ -370,6 +370,10 @@ h1 {
 .applicatorStack {
   gap: 12px;
 }
+.officeRealization {
+  gap: 12px;
+  margin-top: 12px;
+}
 .applicatorStack .jobScope {
   margin: 0;
 }
@@ -1594,11 +1598,14 @@ dialog.receipt .modalhead button {
 
 @media (max-width: 560px) {
   .applicatorStack .field input,
-  .applicatorStack .field textarea {
+  .applicatorStack .field textarea,
+  .officeRealization .field input,
+  .officeRealization .field textarea {
     min-height: 44px;
     font-size: 16px;
   }
-  .applicatorStack .choice { min-height: 44px; }
+  .applicatorStack .choice,
+  .officeRealization .choice { min-height: 44px; }
 }
 
 

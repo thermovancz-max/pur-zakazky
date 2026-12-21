@@ -127,7 +127,7 @@ fs.mkdirSync(out, { recursive: true });
         if (screen === 'work') {
           const [scope, work, handover] = await p.evaluate(() => {
             const doc = document.getElementById('ordersRoot').shadowRoot;
-            return [...doc.querySelectorAll('.applicatorStack > div')]
+            return [...doc.querySelectorAll('.jobScope, #work, #handover')]
               .map((el) => el.getBoundingClientRect().toJSON());
           });
           assert.equal(scope.left, work.left);
@@ -340,12 +340,18 @@ fs.mkdirSync(out, { recursive: true });
         assert.match(info, mode === 'cycles' ? /^2[\s\u00a0]819 cyklů · / : /m² · /);
         assert.equal(info.startsWith('≈ '), mode === 'volume');
         assert(info.endsWith(mode === 'URSA' ? 'Foukaná URSA' : 'PUR pěna'));
+        if (mode !== 'volume') await act('worker-calendar');
         await p.locator('.calendarJob').first().click();
-        await act('work-view');
       }
       await p.waitForSelector('#f-by');
-      assert.equal(await p.locator('[data-act=contract], [data-act=reschedule], #officeContract').count(), 0);
-      assert.equal(await p.locator('[data-act="doc-' + base.documents[0].id + '"]').count(), 0);
+      if (mode === 'volume') {
+        assert.equal(await p.locator('#officeContract').count(), 1);
+        assert.equal(await p.locator('[data-act="download-offer"]').count(), 1);
+        assert.equal(await p.locator('[data-act=work-view]').count(), 0);
+      } else {
+        assert.equal(await p.locator('[data-act=contract], [data-act=reschedule], #officeContract').count(), 0);
+        assert.equal(await p.locator('[data-act="doc-' + base.documents[0].id + '"]').count(), 0);
+      }
       assert.equal(await p.locator('#f-iso, #f-poly').count(), 0);
       if (mode !== 'URSA')
         assert.equal(await p.getByLabel('Skutečná spotřeba (cykly)').count(), 1);
@@ -452,17 +458,16 @@ fs.mkdirSync(out, { recursive: true });
       assert.deepEqual(await getFile('latest-protocol'), signed);
       await field('actualCost', 45123);
       assert((await p.innerText('#result')).includes('Marže'));
-      await act('work-view');
       await fit('final');
       await shot('final');
       const last = p.url();
       await context.close();
       await launch(true);
       await p.goto(last, { waitUntil: 'domcontentloaded', timeout: 45000 });
-      await p.waitForSelector('[data-act=again]');
+      await p.waitForSelector('[data-act=latest-protocol]');
       assert(await p.isDisabled('#f-person'));
       if (statement) assert.equal(await p.locator('#handover .customerStatement p').textContent(), statement);
-      assert.deepEqual(await getFile('again'), signed);
+      assert.deepEqual(await getFile('latest-protocol'), signed);
       await openOffice();
       await p.locator('#jobExtras > summary').click();
       assert.equal(await p.inputValue('#f-actualCost'), '45123');
@@ -473,7 +478,6 @@ fs.mkdirSync(out, { recursive: true });
       await openCalendar();
       await fit('list');
       await p.locator('.calendarJob').first().click();
-      await act('work-view');
       await act('revision');
       await p.waitForSelector('#f-by');
       assert.equal((await data()).phase, 2);

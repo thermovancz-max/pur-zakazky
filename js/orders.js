@@ -242,10 +242,10 @@
     by('listBtn').hidden = !workerCalendar;
     by('listBtn').setAttribute('aria-current', 'page');
   }
-  function loadCase(c, inOffice = false) {
+  function loadCase(c) {
     if (!c) throw Error('Zakázku nelze najít.');
     rec = c;
-    office = !workerCalendar && (inOffice || !isScheduled(c));
+    office = !workerCalendar;
     c.form.contractTerm ??= legacyTerm(c.form);
     c.form.customerStatement ??= '';
     if (isScheduled(c)) calendarDate ??= visit(c).from;
@@ -312,13 +312,15 @@
     incoming=null;
     highlighted='';
     selectBook(false,true);
-    loadCase(rec,true);
+    loadCase(rec);
   }
   const visit = (c) => c.visit || c.form;
   const visitTeam = (c) => c.visit?.team ?? c.form.team;
   const visitText = (v) =>
     day(v.from) + (v.to !== v.from ? ' – ' + day(v.to) : '') + (v.time ? ' · ' + v.time : '');
   const isScheduled = (c) => c.phase >= 2 && !c.cancelled && Boolean(visit(c).from);
+  const showRealization = () => !office || isScheduled(rec) || rec.phase >= 3;
+  const latestProtocol = () => rec.documents.findLast((file) => file.kind === 'protocol');
   const canSchedule = (c) => c && c.phase >= 2 && c.phase < 4 && !c.cancelled;
   const jobButton = (c) =>
     `<button type="button" data-act="office-${e(c.id)}" class="picker entry">
@@ -352,7 +354,7 @@
       const linked=data.cases.find(x=>x.archiveId===freshId);
       if(linked) {
         selectBook(false,true);
-        loadCase(linked,true);
+        loadCase(linked);
         status('Tato nabídka už má smlouvu. Otevřeli jsme její zakázku.');
         return;
       }
@@ -825,7 +827,7 @@
     }
     if (local && local.evidence.version >= version) {
       status('Načtena uložená zakázka');
-      return loadCase(local, inOffice);
+      return loadCase(local);
     }
     const files = [];
     const localFiles = new Set(local?.documents.map((doc) => doc.id));
@@ -846,7 +848,7 @@
     };
     next.version = await db.commit(next, files, { fromEvidence: true });
     await refresh();
-    loadCase(next, inOffice);
+    loadCase(next);
     status('Otevřeno z firemní evidence');
   }
 
@@ -981,6 +983,7 @@
    ${field('hours', 'Hodiny posádky', 'number', { placeholder: 'Plán ' + n(s.plan.hours) + ' h' })}</div>
    ${field('change', 'Popis změny pro zákazníka', 'area')}
  </details><p id="changeBox" class="failure" hidden></p>`,
+        office && !signedOff() ? btn('job-pdf', 'Zakázkový list PDF', 'secondary small', 'file') :
         demo && !signedOff() ? btn('example', 'Vyplnit příklad', 'link', 'edit') : ''
       );
   }
@@ -1011,6 +1014,10 @@
   function deliveryView() {
     const f = rec.form;
     const locked = signedOff();
+    const protocol = locked && latestProtocol();
+    const protocolButton = protocol ? btn(office ? 'latest-protocol' : 'again',
+      f.outcome === 'refused' ? 'Stáhnout záznam o nepřevzetí' :
+      office ? 'Stáhnout předávací protokol' : 'Stáhnout podepsané PDF', 'forest', 'file') : '';
     const statement = locked
       ? (f.customerStatement.trim()
           ? `<section class="customerStatement"><h3>${statementLabel}</h3><p>${e(f.customerStatement.trim())}</p></section>`
@@ -1033,7 +1040,7 @@
  <div class="fullcol" id="remarks" ${!f.outcome || f.outcome === 'clean' ? 'hidden' : ''}>${field('remark', f.outcome === 'refused' ? 'Důvod nepřevzetí' : 'Výhrady a způsob nápravy', 'area')}${field('due', 'Dohodnutý termín nápravy', 'date')}</div></div>
  ${statement}
  <div class="orderActions deliveryActions">${locked
-        ? btn('again', 'Stáhnout podepsané PDF', 'forest', 'file') + btn('revision', 'Nové předání', 'link', 'edit')
+        ? protocolButton + btn('revision', 'Nové předání', 'link', 'edit')
         : btn('sign', 'Předat k podpisu', 'forest', 'pen') + btn('unsigned', 'Náhled protokolu', 'link', 'document')}</div>`
     );
   }
@@ -1043,19 +1050,20 @@
     const expanded = reset ? [] : [...by('stage').querySelectorAll('details[id][open]')].map((el) => el.id);
     remember(rec.id);
     const scope = `<div class="jobScope">${agreedScope()}</div>`;
-    let layout;
-    if (office) {
-      layout = scope + (signedOff() ? '<div class="completedGrid">' + economy() + contractView() + '</div>' : contractView());
-    } else {
-      layout = `<div class="stack applicatorStack">${scope}<div id="work">${workView()}</div><div id="handover">${deliveryView()}</div></div>`;
-    }
+    const realization = showRealization()
+      ? `<div id="work">${workView()}</div><div id="handover">${deliveryView()}</div>`
+      : '';
+    const officeDetails = office
+      ? (signedOff() ? '<div class="completedGrid">' + economy() + contractView() + '</div>' : contractView())
+      : '';
+    const layout = office
+      ? scope + officeDetails + (realization ? '<div class="stack officeRealization">' + realization + '</div>' : '')
+      : '<div class="stack applicatorStack">' + scope + realization + '</div>';
     setNavigation();
     by('stage').innerHTML =
       `${btn('back-overview', showAllJobs ? 'Zpět na seznam' : 'Zpět do kalendáře', 'link backOverview', 'back')}
  <div class="titlebar orderHeading"><div><h1 id="pageHeading" tabindex="-1">${e(s.client.name)}</h1><p class="sub">${office ? 'Zakázka' : 'Zakázkový list'} · ${e(rec.reference)}</p></div>
  <div class="orderActions"><span class="state ${rec.phase === 1 ? 'draft' : ''}">${stateName(rec)}</span>
- ${office && signedOff() && rec.documents.some(f => f.kind === 'protocol') ? btn('latest-protocol', rec.form.outcome === 'refused' ? 'Stáhnout záznam o nepřevzetí' : 'Stáhnout předávací protokol', 'forest', 'file') : ''}
-  ${office && isScheduled(rec) ? btn('work-view', 'Otevřít zakázkový list', signedOff() ? 'secondary' : 'forest', 'next') : ''}
  ${!office && !signedOff() ? btn('job-pdf', 'Zakázkový list PDF', 'secondary', 'file') : ''}</div></div>
  <div id="problem" role="alert" class="failure" tabindex="-1" hidden></div>
  ${layout}
@@ -1081,9 +1089,12 @@
   const documentButtons = (files) => files.map((f) => btn('doc-' + f.id, e(f.name), 'link', 'file')).join('');
   function documentsView() {
     const mainContract = office ? contractFile() : null;
+    const protocol = signedOff() ? latestProtocol() : null;
+    const inline = showRealization();
     const docs = documentButtons(rec.documents.filter((f) => office
-      ? f.kind !== 'offer' && f.id !== mainContract?.id
-      : f.kind === 'protocol'));
+      ? f.kind !== 'offer' && f.id !== mainContract?.id &&
+        (!inline || (f.kind !== 'photo' && f.id !== protocol?.id))
+      : f.kind === 'protocol' && f.id !== protocol?.id));
     const pending = evidenceEnabled && rec.evidence?.localVersion !== rec.version;
     if (!office) return docs || pending
       ? `<details id="jobExtras" class="card history orderExtras"><summary>Přílohy realizace</summary><div class="pad docs">${docs}${pending ? btn('evidence-save', 'Uložit do firemní evidence', 'secondary', 'check') : ''}</div></details>`
@@ -1132,8 +1143,7 @@
         field('actualCost', 'Skutečné náklady celkem včetně provize (Kč bez DPH)', 'number', {
           placeholder: 'Plán ' + cash(est.cost + est.commission),
         }) +
-        '<div id="result"></div>',
-      '<small>Jen pro firmu</small>'
+        '<div id="result"></div>'
     );
   }
   function updateResult() {
@@ -1667,7 +1677,7 @@
     close();
     render();
     const receipt = archiveError
-      ? 'Protokol je uložený v tomto prohlížeči. ' + archiveError + ' Uložení můžete zopakovat v Přílohách realizace.'
+      ? 'Protokol je uložený v tomto prohlížeči. ' + archiveError + ' Uložení můžete zopakovat na kartě zakázky.'
       : evidenceEnabled ? 'Podepsaný dokument je uložený i ve firemní evidenci.' : 'Podepsaný dokument je uložený v tomto prohlížeči.';
     dialog(
       'Protokol uložen',
@@ -2067,7 +2077,7 @@
       if (fieldId && !shared && !local) return;
       if (shared && (!local || (local.version === local.evidence?.localVersion && shared.version > local.evidence.version)))
         return openEvidence(id, officeEntry);
-      return loadCase(local, officeEntry);
+      return loadCase(local);
     }
     if (!rec) return;
     if (a.startsWith('doc-')) {
@@ -2077,7 +2087,6 @@
     }
     if (a === 'pdf') return download(await makeDocument(currentPreview));
     if (office) {
-      if (a === 'latest-protocol' && signedOff()) return fileFor(rec.documents.findLast(f => f.kind === 'protocol').id);
       if (a === 'download-offer') return fileFor(rec.documents.find((f) => f.kind === 'offer').id);
       if (a === 'contract') {
         const file = await contractPdf();
@@ -2085,7 +2094,6 @@
         return;
       }
       if (a === 'email-offer' || a === 'email-contract') return prepareEmail(a.slice('email-'.length));
-      if (a === 'work-view' && isScheduled(rec)) return loadCase(rec);
       if (rec.cancelled) return;
       if (a === 'confirm') return confirmContract();
       if (a === 'record-contract') return recordContract();
@@ -2096,10 +2104,10 @@
         await commit(next, 'Zakázka zrušena');
         render();
       }
-      return;
     }
-    if (rec.cancelled) return;
-    if (a === 'again') return fileFor(rec.documents.filter((f) => f.kind === 'protocol').at(-1).id);
+    if (rec.cancelled || !showRealization()) return;
+    if ((a === 'again' || a === 'latest-protocol') && signedOff() && latestProtocol())
+      return fileFor(latestProtocol().id);
     if (a === 'revision') return revision();
     if (signedOff()) return;
     switch (a) {
@@ -2212,13 +2220,13 @@
       if (inkReady && !confirm('Zavřením se rozepsaný podpis smaže. Zavřít?')) return remember(rec.id);
       close();
       restoreContext(ev.state.purView);
-      const [, id, view] = location.hash.split('/');
+      const [, id] = location.hash.split('/');
       const job = id && !['aplikator', 'seznam'].includes(id) && await db.get(id);
       if (fieldId && job) {
         const { items } = await evidenceJson('');
         if (!items.some(item => item.id === job.id)) return listCases();
       }
-      if (job && (!workerCalendar || isScheduled(job))) return loadCase(job, view === 'detail' || (protectedView && !fieldId));
+      if (job && (!workerCalendar || isScheduled(job))) return loadCase(job);
       return listCases();
     });
   });
@@ -2284,7 +2292,7 @@
         const oldPreview = protectedView && (id === 'aplikator' || view === 'aplikator');
         showAllJobs = !workerCalendar && (oldPreview || id === 'seznam' || (view === 'detail' && showAllJobs));
         const c = data.cases.find((c) => c.id === id);
-        if (c && (!workerCalendar || isScheduled(c))) loadCase(c, oldPreview || view === 'detail' || view === 'kancelar');
+        if (c && (!workerCalendar || isScheduled(c))) loadCase(c);
         else await listCases();
       } else if (demo) {
         showWorkspaceTab('customer');
