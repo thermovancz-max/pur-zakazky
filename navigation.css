@@ -239,3 +239,5 @@ body.clientMode #workspace :is(#editorContext,#saveRequirements),body.clientMode
  .dialogActions {display:grid;grid-template-columns:1fr}
 }
 @media print {#editorContext,.editorDialog {display:none!important}}
+
+#uxTop #purMailNav{display:flex;align-items:center;padding:0 12px;color:#deece5;text-decoration:none;font-weight:600}#uxTop #purMailNav:hover{background:#315440}@media(max-width:650px){#uxTop #purMailNav{padding:0 8px;font-size:14px}#uxTop nav button{padding:0 8px}}

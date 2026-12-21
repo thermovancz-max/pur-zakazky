@@ -1722,7 +1722,7 @@ function renderArchive(message = '') {
       return `<div class="savedJob"><div><strong>${esc(title)}</strong>
         <small>${esc([job.date, quote.supplier, amount, money(quote.price) + ' bez DPH'].join(' · '))}</small></div>
         <div class="archiveButtons"><button class="btn" type="button" data-contract-job="${esc(id)}">Založit zakázku</button>
-        <button class="btn" type="button" data-load-job="${esc(id)}">Otevřít</button>
+        <button class="btn" type="button" data-load-job="${esc(id)}">Otevřít</button>${document.getElementById('purMailNav')?`<a class="btn" href="/mail-offers?quoteId=${encodeURIComponent(id)}">Odeslat e-mailem</a>`:''}
         <button class="btn" type="button" data-remove-job="${esc(id)}">Smazat</button></div></div>`;
     }).join('');
     $('archiveStatus').textContent = message;
@@ -2366,6 +2366,21 @@ function connectWorkspace() {
 const cloudSync = document.documentElement.hasAttribute('data-workspace') ? connectWorkspace() : null;
 buildForm();
 renderArchive();
+if (!clientMode && document.documentElement.hasAttribute('data-protected')) {
+  try {
+    const raw=sessionStorage.getItem('pur-mail-intake');
+    if(raw){sessionStorage.removeItem('pur-mail-intake');const m=JSON.parse(raw);
+      if(confirm('Založit nový koncept z e-mailové poptávky? Původní koncept zůstane uložen.')){
+        if(startNewOffer()){
+          const next=copy(state);const from=String(m.from||'');const address=from.match(/<([^<>]+)>/)?.[1]||from;
+          if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))next.job.customerEmail=address.slice(0,254);
+          next.job.customerContactNote=('Poptávka: '+String(m.subject||'')+'\n'+String(m.text||'')+'\nZdroj: '+String(m.key||'')).slice(0,2000);
+          replaceState(next);showWorkspaceTab('customer');
+        }
+      }
+    }
+  }catch(error){notify('Přenos poptávky se nezdařil.',true);}
+}
 let clientFrom;
 try { clientFrom = window.sessionStorage?.getItem(clientTabKey); } catch { /* Storage is optional. */ }
 if (tabNames.includes(clientFrom)) setClientMode(true, clientFrom);
