@@ -300,6 +300,7 @@
     if (clientView()) throw Error('Nejdřív se vraťte do firmy.');
     document.body.classList.add('inOrders');
     host.hidden = false;
+    document.documentElement.classList.remove('purRouteLoading');
   }
   function confirmAttachmentDiscard() {
     const inputs = [...by('stage').querySelectorAll('input[type=file]')].filter(input => input.files?.length);
@@ -313,6 +314,7 @@
     closeDetailWindow(); close(); releasePhotoUrls();
     const scroll=window.scrollY;
     document.body.classList.remove('inOrders');
+    document.documentElement.classList.remove('purRouteLoading');
     setActiveArea('uxOffer');
     window.dispatchEvent(new CustomEvent('pur-editor-active'));
     openPurEditor(async()=>{ await listCases(); window.scrollTo(0,scroll); });
@@ -630,7 +632,7 @@
   }
   function loadRegister({ refreshWorkspace = false } = {}) {
     const target = by('entries');
-    if (window.purCloud && (refreshWorkspace || performance.now() - lastWorkspaceRefresh >= 15000)) {
+    if (window.purCloud && (refreshWorkspace || performance.now() - lastWorkspaceRefresh >= 30000)) {
       lastWorkspaceRefresh = performance.now();
       window.purCloud.flush();
     }
@@ -650,7 +652,7 @@
     const stillVisible = () => !host.hidden && target === by('entries');
     void (async () => {
       try {
-        const { items } = await readEvidenceIndex();
+        const { items } = await readEvidenceIndex({fresh:refreshWorkspace});
         if (!stillVisible()) return;
         summaries = items;
         status('Firemní evidence načtena');
@@ -767,7 +769,7 @@
   }
   async function loadCalendar(current) {
     const { monthly, monthStart, monthEnd, first, last } = calendarDates();
-    const { items } = await (fieldId ? evidenceJson('') : readEvidenceIndex());
+    const { items } = await (fieldId ? evidenceJson('') : readEvidenceIndex({fresh:false}));
     if (!current()) return;
     if (fieldId) {
       const allowed = new Set(items.map(item => item.id));
@@ -871,10 +873,13 @@
     return response;
   }
   const evidenceJson = async (path, options) => (await evidenceRequest(path, options)).json();
-  let evidenceIndexRequest;
-  function readEvidenceIndex() {
-    // Moving between lists and the calendar can share an unfinished office read.
-    return (evidenceIndexRequest ??= evidenceJson('').finally(() => { evidenceIndexRequest = undefined; }));
+  let evidenceIndexRequest, evidenceIndexCache, evidenceIndexAt=0;
+  function invalidateEvidenceIndex(){ evidenceIndexCache=undefined; evidenceIndexRequest=undefined; evidenceIndexAt=0; }
+  function readEvidenceIndex({fresh=true}={}) {
+    if(!fresh && evidenceIndexCache && performance.now()-evidenceIndexAt<15000) return Promise.resolve(evidenceIndexCache);
+    if(evidenceIndexRequest) return evidenceIndexRequest;
+    const pending=evidenceJson('').then(result=>{if(evidenceIndexRequest===pending){evidenceIndexCache=result;evidenceIndexAt=performance.now();}return result;}).finally(()=>{if(evidenceIndexRequest===pending)evidenceIndexRequest=undefined;});
+    return evidenceIndexRequest=pending;
   }
   async function ensureUnconverted(id) {
     if (!evidenceEnabled) return;
@@ -1030,6 +1035,7 @@
       if (by('retryJob')) by('retryJob').hidden = true;
     }
     const local = data.cases.find(job => job.id === id);
+    invalidateEvidenceIndex();
     if (local) local.evidence = archived;
     if (by('entries') && !host.hidden) {
       if (summaries) summaries = [...summaries.filter(c => c.id !== id), { id, version: archived.version }];
@@ -2639,6 +2645,7 @@ function purLifecycle(record, payment, readiness, flags={}) {
     }
     if (evidenceEnabled) {
       if (a === 'refresh-register' && by('entries')) {
+        invalidateEvidenceIndex();
         await retryLocalJobs();
         await refresh();
         return loadRegister({ refreshWorkspace: true });
@@ -2749,6 +2756,7 @@ function purLifecycle(record, payment, readiness, flags={}) {
     try {
       await fn();
     } catch (err) {
+      document.documentElement.classList.remove('purRouteLoading');
       report(err);
     } finally {
       working = false;

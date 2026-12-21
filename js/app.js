@@ -2407,7 +2407,7 @@ if (!clientMode && document.documentElement.hasAttribute('data-protected')) {
     if(raw){sessionStorage.removeItem('pur-mail-intake');const m=JSON.parse(raw);
       if(confirm('Založit nový koncept z e-mailové poptávky? Původní koncept zůstane uložen.')){
         if(startNewOffer()){
-          const next=copy(state);const from=String(m.from||'');const address=from.match(/<([^<>]+)>/)?.[1]||from;
+          const next=copy(state);if(m.customer)next.job.customer=String(m.customer).slice(0,300);if(m.phone)next.job.customerPhone=String(m.phone).slice(0,300);if(m.place)next.job.address=String(m.place).slice(0,300);const from=String(m.from||'');const address=from.match(/<([^<>]+)>/)?.[1]||from;
           if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))next.job.customerEmail=address.slice(0,254);
           next.job.customerContactNote=('Poptávka: '+String(m.subject||'')+'\n'+String(m.text||'')+'\nZdroj: '+String(m.key||'')).slice(0,2000);
           replaceState(next);showWorkspaceTab('customer');

@@ -1,3 +1,4 @@
+import {customers} from './mail/customers.mjs';
 import {businessMail,directory} from './mail/business.mjs';
 import {businessPage,businessScript} from './mail/business-ui.mjs';
 import {composeAction} from './mail/compose.mjs';
@@ -352,7 +353,7 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         if(!session||session.workerId||!gmailOAuth||!archive)return send(403);
         const headers={'Cache-Control':'no-store'};
         if(url.pathname==='/mail-business'||url.pathname==='/mail-business.js'){if(req.method!=='GET')return send(405);return send(200,url.pathname.endsWith('.js')?businessScript:businessPage,{...headers,'Content-Type':url.pathname.endsWith('.js')?'text/javascript; charset=utf-8':'text/html; charset=utf-8'});}
-        try{const service=businessMail({archive,oauth:gmailOAuth}),action=url.pathname.split('/').pop();let data;if(req.method==='GET'&&action==='directory')data=await directory(archive);else if(req.method==='GET'&&action==='list')data=await service.list(Number(url.searchParams.get('offset')||0));else if(post&&['capture','complete'].includes(action)){const body=await bodyOf(req,4096);if(!body)return send(413);data=await service[action](JSON.parse(body.toString()));}else return send(405);return send(200,JSON.stringify(data),{...headers,'Content-Type':'application/json'});}catch(e){return send(e.code==='CONFLICT'?409:400,'',headers);}
+        try{const service=businessMail({archive,oauth:gmailOAuth}),action=url.pathname.split('/').pop();let data;if(req.method==='GET'&&action==='customers')data=await customers(archive);else if(req.method==='GET'&&action==='directory')data=await directory(archive);else if(req.method==='GET'&&action==='list')data=await service.list(Number(url.searchParams.get('offset')||0));else if(post&&['capture','complete'].includes(action)){const body=await bodyOf(req,4096);if(!body)return send(413);data=await service[action](JSON.parse(body.toString()));}else return send(405);return send(200,JSON.stringify(data),{...headers,'Content-Type':'application/json'});}catch(e){return send(e.code==='CONFLICT'?409:400,'',headers);}
       }
       if (['/mail-compose','/mail-compose.js'].includes(url.pathname)||url.pathname.startsWith('/api/mail/compose/')) {
         if(!session||session.workerId||!gmailOAuth)return send(403);

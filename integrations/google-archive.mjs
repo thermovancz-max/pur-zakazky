@@ -92,7 +92,16 @@ export function googleArchive({ endpoint, secret, fetchImpl = globalThis.fetch }
   )
     throw failure('CONFIG');
   // Google ContentService replies with a one-use redirect. No POST body or credentials on the second hop.
-  async function call(action, payload = {}) {
+  const reads = new Map();
+  function call(action, payload = {}) {
+    const read = ['list','workspace','get'].includes(action);
+    if(!read){reads.clear();return transport(action,payload);}
+    const key=JSON.stringify([action,payload]);
+    if(reads.has(key))return reads.get(key).then(structuredClone);
+    const pending=transport(action,payload).finally(()=>{if(reads.get(key)===pending)reads.delete(key);});
+    reads.set(key,pending);return pending.then(structuredClone);
+  }
+  async function transport(action, payload = {}) {
     const body = JSON.stringify({ ...payload, action, secret });
     if (Buffer.byteLength(body) > 24 * MiB) throw failure('TOO_LARGE');
     let result;
