@@ -72,7 +72,8 @@
       const read = async () => {
         // A shared server key must never be sent to a browser. Keep addresses out of Site URLs.
         const response = server ? await fetchImpl('./api/mapy' + url.pathname, {
-          method: 'POST', mode: 'same-origin', credentials: 'omit', cache: 'no-store', redirect: 'error',
+          method: 'POST', mode: 'same-origin', credentials: options.serverSession ? 'same-origin' : 'omit',
+          cache: 'no-store', redirect: 'error',
           referrerPolicy: 'strict-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
           body: JSON.stringify(payload), signal: controller.signal,
         }) : await fetchImpl(url.href, {

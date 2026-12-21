@@ -54,6 +54,7 @@ const { once } = require('node:events');
   const app = preview(worker, {
     origin,
     password,
+    mapKey: 'fixture-mapy-key',
     archive: { list: async () => [] },
     applicators: [{
       id: 'preview-applicator',
@@ -61,6 +62,24 @@ const { once } = require('node:events');
       digest: createHash('sha256').update(fieldPassword).digest('hex'),
     }],
   });
+  const originalFetch = globalThis.fetch;
+  const mapyCalls = [];
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(input);
+    if (url.origin !== 'https://api.mapy.com') return originalFetch(input, init);
+    const headers = new Headers(init.headers);
+    assert.equal(headers.get('X-MAPY-API-KEY'), 'fixture-mapy-key');
+    assert.equal(headers.has('Cookie'), false);
+    mapyCalls.push(url.pathname);
+    if (url.pathname === '/v1/routing/route') {
+      return Response.json({ length: 47938, duration: 3170, routePoints: [] });
+    }
+    assert.equal(url.pathname, '/v1/geocode');
+    const name = url.searchParams.get('query');
+    assert.ok(['Jeseník', 'Šumperk'].includes(name));
+    const position = name === 'Jeseník' ? { lon: 17.2, lat: 50.2 } : { lon: 16.97, lat: 49.97 };
+    return Response.json({ items: [{ name, label: 'obec', type: 'regional.municipality', position }] });
+  };
   const postOrigins = [];
   server.on('request', (req, res) => {
     if (req.method === 'POST') postOrigins.push(req.headers.origin);
@@ -96,6 +115,11 @@ const { once } = require('node:events');
     await p.getByText('Heslo nesouhlasí.').waitFor();
     await submit(password, 303);
     await p.waitForSelector('#orderList');
+    await p.locator('#routeAddressControl input').fill('Šumperk');
+    await p.click('#calculateRoute');
+    await p.waitForSelector('#routeStatus[data-source="mapy"][data-state="ready"]');
+    assert.match(await p.locator('#routeStatus').textContent(), /Mapy\.com.*Šumperk/);
+    assert.deepEqual(mapyCalls, ['/v1/geocode', '/v1/geocode', '/v1/routing/route']);
     await p.click('#orderList');
     await p.waitForSelector('#stage h1');
     await p.locator('[data-act="list"]:visible').click();
@@ -128,8 +152,9 @@ const { once } = require('node:events');
     assert.equal(await p.getByText(/Zkušební provoz|Používejte smyšlené údaje/).count(), 0);
     assert.equal((await p.request.get(origin + '/api/workspace')).status(), 403);
     assert.equal(postOrigins.at(-1), origin);
-    console.log('HTTPS login, role switch, mobile layout, calendar and protected assets OK');
+    console.log('HTTPS login, authenticated Mapy routing, role switch, calendar and protected assets OK');
   } finally {
+    globalThis.fetch = originalFetch;
     await browser?.close();
     server.close();
     server.closeAllConnections();
