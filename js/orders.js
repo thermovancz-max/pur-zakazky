@@ -602,8 +602,8 @@
         <button type="button" class="entry registerEntry" data-act="${open}${e(r.id)}">
           <span><b>${e(r.customer || r.place || 'Bez jména')}</b><small>${e(r.place)}</small></span>
           <span><b>${e(r.reference)}</b><small>${e(r.contract)}</small></span>
-          <span class="casePrice">${e(cash(r.total))}<small>včetně DPH</small></span>
-          <span class="caseState"><span class="state ${PUROrders.stateStyle(r)}">${e(name)}</span>${when?'<small>'+e(when)+'</small>':''}
+          <span class="casePrice">${e(cash(r.total))}<small>včetně DPH</small>${r.balance!=null?'<small>Zbývá: '+e(cash(r.balance/100))+'</small>':''}</span>
+          <span class="caseState"><span class="state ${PUROrders.stateStyle(r)}">${e(name)}</span>${r.commercial?'<small class="commercialBadge '+r.commercial.style+'">'+e(r.commercial.text)+'</small>':''}${when?'<small>'+e(when)+'</small>':''}
           ${evidenceEnabled?'<small class="'+(sync.pending?'notSent':'')+'">'+e(sync.text)+'</small>':''}</span>
           ${icon('next',16)}
         </button>${secondary}</div>`;
@@ -1338,6 +1338,14 @@
       '<div class="orderActions">' + (protocol ? btn('latest-protocol', f.outcome === 'refused' ? 'Stáhnout záznam o nepřevzetí' : 'Stáhnout předávací protokol', 'forest', 'file') : '') +
       btn('revision', 'Nové předání', 'link', 'edit') + '</div></div></section>';
   }
+  function paymentReadinessView() {
+    const p=PUROrders.paymentSummary(rec), r=PUROrders.readinessStatus(rec), state=PUROrders.commercialStatus(rec);
+    const moneyC=v=>v===null?'Neznámá':cash(v/100);
+    const rows=(rec.payments||[]).map(x=>'<tr><td>'+e(x.date)+'</td><td>'+e(moneyC(x.cents))+'</td><td>'+e(PUROrders.paymentMethods[x.method]||x.method)+'</td><td>'+e(x.note||'')+'</td><td>'+(x.voided?'Stornováno':btn('payment-void-'+e(x.id),'Stornovat','secondary small'))+'</td></tr>').join('');
+    const checks=Object.entries(PUROrders.readinessKeys).map(([k,label])=>'<label class="readinessCheck"><input type="checkbox" id="ready-'+k+'" '+(rec.readiness?.checks?.[k]?'checked':'')+'> '+e(label)+'</label>').join('');
+    return '<section id="commercialPanel" class="card"><div class="pad"><h2>Platby a připravenost stavby</h2><p class="commercialBadge '+state.style+'">'+e(state.text)+'</p><h3>Platby včetně DPH</h3><div class="commercialTotals">'+row('Sjednaná cena',moneyC(p.total))+row('Požadovaná záloha',moneyC(p.advance))+row('Přijato',moneyC(p.paid))+row('Zbývá k úhradě',moneyC(p.balance))+row('Zbývá ze zálohy',moneyC(p.advanceDue))+(p.overpaid?row('Přeplatek',moneyC(p.overpaid)):'')+'</div><div class="paymentTable"><table><thead><tr><th>Datum</th><th>Částka</th><th>Způsob</th><th>Poznámka</th><th>Stav</th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="commercialInputs"><label>Částka Kč<input id="paymentAmount" type="number" min="0.01" step="0.01"></label><label>Datum<input id="paymentDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></label><label>Způsob<select id="paymentMethod"><option value="bank">Převod</option><option value="cash">Hotovost</option><option value="other">Jiný způsob</option></select></label><label>Poznámka<input id="paymentNote" maxlength="500"></label></div>'+btn('payment-add','Zapsat přijatou platbu','secondary')+'<h3>Kontrola připravenosti</h3><p>Splněno '+(Object.keys(PUROrders.readinessKeys).length-r.missing.length)+' z '+Object.keys(PUROrders.readinessKeys).length+'</p><div class="readinessGrid">'+checks+'</div><label>Poznámka ke kontrole<textarea id="readinessNote" maxlength="2000">'+e(r.note)+'</textarea></label><p>Poslední potvrzení: '+e(r.checkedAt?new Date(r.checkedAt).toLocaleString('cs-CZ'):'Dosud nepotvrzeno')+'</p><p>Fotografie jsou v sekci dokumentů zakázky.</p>'+btn('readiness-save','Uložit kontrolu připravenosti','secondary')+'<p class="sub">Evidence je ruční; stav nezakládá bankovní potvrzení ani automaticky neposouvá fázi zakázky.</p></div></section>';
+  }
+
   function render(reset = true) {
     releasePhotoUrls();
     by('stage').removeAttribute('data-offers');
@@ -1349,7 +1357,7 @@
       ? `<div id="work">${workView()}</div>${signedOff() ? '' : '<div id="handover">' + deliveryView() + '</div>'}`
       : '';
     const officeDetails = office
-      ? contractView()
+      ? contractView() + paymentReadinessView()
       : '';
     let layout = office
       ? scope + officeDetails + (realization ? '<div class="stack officeRealization">' + realization + '</div>' : '')
@@ -2396,6 +2404,20 @@
       return;
     }
     await flushed();
+    if (a==='payment-add'||a==='readiness-save'||a.startsWith('payment-void-')) {
+      if(!office||fieldId||!rec||rec.cancelled)return;
+      const next=structuredClone(rec);const at=new Date().toISOString();let label;
+      if(a==='payment-add'){
+        const entry=PUROrders.paymentEntry({amount:by('paymentAmount').value,date:by('paymentDate').value,method:by('paymentMethod').value,note:by('paymentNote').value},crypto.randomUUID(),at);
+        next.payments=next.payments||[];if(next.payments.length>=200)throw Error('Dosažen limit evidence plateb.');next.payments.push(entry);label='Zapsána přijatá platba';
+      }else if(a.startsWith('payment-void-')){
+        const entry=next.payments?.find(x=>x.id===a.slice('payment-void-'.length));if(!entry||entry.voided)return;
+        if(!confirm('Stornovat záznam platby? Původní záznam zůstane v historii.'))return;entry.voided=at;label='Stornován záznam platby';
+      }else{
+        next.readiness={checks:Object.fromEntries(Object.keys(PUROrders.readinessKeys).map(k=>[k,by('ready-'+k).checked])),note:by('readinessNote').value.slice(0,2000),checkedAt:at};label='Uložena kontrola připravenosti';
+      }
+      await commit(next,label);render(false);return;
+    }
     if (fieldId && ['quote', 'offer-editor', 'all-jobs', 'jobs-home', 'worker-calendar'].includes(a)) return;
     if (['quote', 'offer-editor', 'ux-exit', 'jobs-home', 'back-overview', 'list', 'all-jobs', 'worker-calendar', 'reschedule'].includes(a)
         && !confirmAttachmentDiscard()) return;

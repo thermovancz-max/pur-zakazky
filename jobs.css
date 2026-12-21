@@ -1802,3 +1802,5 @@ button.offerFacts{cursor:pointer}
  .contractTotals>div {font-size:13px}
  .contractPdfPreview {height:60vh;min-height:260px}
 }
+
+.commercialBadge{display:inline-block;padding:5px 9px;border-radius:6px;background:#e9ece9;color:#34443c;font-weight:600}.commercialBadge.good{background:#d8f4d7;color:#175b28}.commercialBadge.warn{background:#ffebc4;color:#854600}.commercialBadge.bad{background:#fde0df;color:#8e2525}.commercialInputs,.readinessGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:12px 0}.commercialInputs label,.readinessCheck{display:flex;gap:7px;flex-direction:column}.readinessCheck{flex-direction:row;align-items:center}.paymentTable{overflow:auto;margin:12px 0}.paymentTable table{width:100%;border-collapse:collapse}.paymentTable th,.paymentTable td{padding:8px;text-align:left;border-bottom:1px solid #ddd}#commercialPanel textarea{display:block;width:100%;min-height:80px}#commercialPanel input,#commercialPanel select{max-width:100%}

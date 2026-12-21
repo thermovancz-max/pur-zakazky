@@ -404,6 +404,8 @@
         offer: c ? c.s.no : remote.offer || local?.s.no,
         contract: c ? form.no : remote.contract || local?.form.no,
         total: c ? c.s.totals.total : remote.total,
+        commercial: c ? commercialStatus(c) : null,
+        balance: c ? paymentSummary(c).balance : null,
         updated: c ? c.updated : remote.updatedAt,
       });
     }
@@ -422,6 +424,37 @@
     }
     return rows.sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));
   }
-  return { snapshot, create, conflict, scheduleOverlaps, stateStyle, scopeConfirmation, confirmedScope, contactLinks, evaluation, repository, registerRows, syncInfo,
+  const readinessKeys = {term:'Potvrzený termín',access:'Přístup na stavbu',power:'Dostupná elektřina',structure:'Připravená konstrukce',protection:'Zakrytí a ochrana prostor',customer:'Potvrzení zákazníka'};
+  const paymentMethods = {bank:'Převod',cash:'Hotovost',other:'Jiný způsob'};
+  function cents(value) { if(value==null||value==="")return null; const n=Number(value); return Number.isFinite(n) && n>=0 && n<=1e10 ? Math.round(n*100) : null; }
+  function paymentSummary(record) {
+    const total=cents(record.s?.totals?.total), advance=cents(record.s?.totals?.advance ?? 0);
+    const rows=Array.isArray(record.payments)?record.payments:[];
+    const paid=rows.filter(x=>!x.voided).reduce((sum,x)=>sum+(Number.isSafeInteger(x.cents)&&x.cents>0?x.cents:0),0);
+    return {total,advance,paid,balance:total===null?null:Math.max(0,total-paid),overpaid:total===null?0:Math.max(0,paid-total),advanceDue:advance===null?null:Math.max(0,advance-paid)};
+  }
+  function paymentEntry(input,id,at) {
+    const amount=String(input.amount??'').trim().replace(',','.');
+    const value=cents(amount), date=String(input.date||'');
+    if(!/^\d+(?:\.\d{1,2})?$/.test(amount)||!value||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date||!Object.hasOwn(paymentMethods,input.method))throw Error('Zadejte kladnou částku, platné datum a způsob platby.');
+    return {id,cents:value,date,method:input.method,note:String(input.note||'').slice(0,500),at};
+  }
+  function readinessStatus(record) {
+    const r=record.readiness||{}, checks=r.checks||{};
+    const missing=Object.keys(readinessKeys).filter(k=>checks[k]!==true);
+    return {missing,ready:missing.length===0,checkedAt:r.checkedAt||'',note:r.note||''};
+  }
+  function commercialStatus(record) {
+    const p=paymentSummary(record), r=readinessStatus(record);
+    if(record.cancelled)return {text:'Zrušeno',style:'neutral'};
+    if(record.phase===4)return p.balance===null?{text:'Předáno · cenu ověřit',style:'warn'}:p.balance>0?{text:'Čeká na doplatek',style:'warn'}:{text:'Dokončeno a uhrazeno',style:'good'};
+    if(record.phase===3)return {text:'Čeká na předání',style:'neutral'};
+    if(record.phase===2&&(record.form?.workDate||record.form?.done||record.form?.cycles||record.form?.packs))return {text:'Probíhá realizace',style:'neutral'};
+    if(!record.accepted)return {text:'Čeká na potvrzení zákazníka',style:'neutral'};
+    if(p.advanceDue>0)return {text:'Čeká na zálohu',style:'warn'};
+    if(!r.ready)return {text:'Stavba není připravena',style:'bad'};
+    return {text:'Připraveno k realizaci',style:'good'};
+  }
+  return { readinessKeys, paymentMethods, paymentSummary, paymentEntry, readinessStatus, commercialStatus, snapshot, create, conflict, scheduleOverlaps, stateStyle, scopeConfirmation, confirmedScope, contactLinks, evaluation, repository, registerRows, syncInfo,
     acceptedOfferVersion, contractSnapshot, signedContractReview };
 });
