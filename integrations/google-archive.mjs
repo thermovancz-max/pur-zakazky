@@ -36,8 +36,10 @@ export const isOfferNumber = value => typeof value === 'string' && !!value.trim(
 function validVersion(value) {
   return Number.isSafeInteger(value) && value >= 0;
 }
+export const isMailKey = (key) => typeof key === 'string' &&
+  /^mail:(?:connection|settings|sync|message:[a-f0-9]{64}|draft:[a-f0-9-]{36}|send:[a-f0-9-]{36})$/.test(key);
 export const isWorkspaceKey = (key) =>
-  key === 'settings' ||
+  isMailKey(key) || key === 'settings' ||
   key === 'draft' ||
     (typeof key === 'string' && /^draft:[A-Za-z0-9_-]{1,100}$/.test(key)) ||
   (typeof key === 'string' && /^quote:[A-Za-z0-9_-]{1,100}$/.test(key));
