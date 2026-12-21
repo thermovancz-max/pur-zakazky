@@ -48,7 +48,7 @@ test('Chráněný test vyžaduje heslo také pro soubory, odmítá cizí původ 
   assert.equal(loginPage.headers.location, '/');
   assert.equal(loginPage.headers['set-cookie'], undefined);
   assert.equal((await call('/login', 'password=invalid', '', 'null')).code, 403);
-  assert.match(entry.text, /<h1>Obchoďák<\/h1>/);
+  assert.match(entry.text, /<h1>Obchodník<\/h1>/);
   assert.match(entry.text, /<label for="password">Heslo<\/label>/);
   assert.doesNotMatch(entry.text, /TESTOVACÍ VERZE|smyšlené údaje|href="\/aplikator"/);
   assert.doesNotMatch(entry.text, /orderList/);

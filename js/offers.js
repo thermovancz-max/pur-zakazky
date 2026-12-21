@@ -1,10 +1,10 @@
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory(require('./calculator.js'));
+    module.exports = factory(require('./calculator.js'), require('./storage.js'));
   } else {
-    root.PUROffers = factory(root.PURCalculator);
+    root.PUROffers = factory(root.PURCalculator, root.PURStorage);
   }
-})(globalThis, function (calculator) {
+})(globalThis, function (calculator, storage) {
   'use strict';
   const { toCents } = calculator;
 
@@ -265,13 +265,14 @@
 
   const supplierFor = (job, rates) => job.supplierProfile === 'CHPB' ? rates.chpb : rates;
 
-  function createOffer(job, rates, calculation, variants = []) {
+  function createOffer(job, rates, calculation, variants = [], options = {}) {
     if (calculation.ursa) {
       if (calculation.errors.length || !Number.isFinite(calculation.price)) throw new RangeError('Neúplná kalkulace URSA.');
       job = { ...job, quantityMode: 'area', area: calculation.area, construction: calculation.construction,
         condition: '', cover: '', finish: '' };
     }
     const profile = supplierFor(job, rates);
+    const customerContact = storage.customerContact(job);
     const logo = logoDataUrl(profile.logo);
     const payment = calculator.advancePayment(job, calculation.total);
     if (payment?.error) throw new RangeError(payment.error);
@@ -312,6 +313,10 @@
       subtitle: calculation.ursa ? 'Foukaná izolace URSA PUREFLOC Universal'
         : job.construction === calculator.CAVITY ? 'Výplň dutin PUR pěnou' : 'Stříkaná tepelná izolace PUR',
       number: formText(job.number),
+      ...(options.revision ? { revision: {
+        number: Number(options.revision.revision), label: formText(options.revision.label),
+        versionId: formText(options.revision.versionId), createdAt: formText(options.revision.createdAt),
+      } } : options.draft ? { draft: true } : {}),
       ...offerDates(job.date, profile.valid),
       logo,
       logoWarning: profile.logo && !logo ? invalidLogo : '',
@@ -327,7 +332,10 @@
         address: formText(job.customerAddress),
         ico: formText(job.customerIco),
         dic: formText(job.customerDic),
-        contact: formText(job.contact),
+        phone: customerContact.phone,
+        email: customerContact.email,
+        contactNote: customerContact.note,
+        contact: customerContact.contact,
         worksite: formText(job.address),
       },
       scope,
@@ -490,9 +498,18 @@
     return model.subtitle + (model.scope.thickness ? '  ·  ' + approximate(model.scope.thickness, 'mm') : '');
   }
 
+  function revisionTime(value) {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return '';
+    return new Intl.DateTimeFormat('cs-CZ', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Prague' }).format(date);
+  }
+
   function metadata(model) {
     return [
       model.number && 'Číslo: ' + model.number,
+      model.draft && 'PRACOVNÍ NÁHLED · neuložená verze',
+      model.revision && 'Verze: ' + [model.revision.label || ('V' + String(model.revision.number).padStart(2, '0')), model.revision.versionId].filter(Boolean).join(' · '),
+      model.revision?.createdAt && 'Uloženo: ' + revisionTime(model.revision.createdAt),
       'Vystaveno: ' + (model.issued || unavailable),
       'Platnost do: ' + (model.validThrough || unavailable),
     ].filter(Boolean);
@@ -703,7 +720,7 @@
     if (ending.length) content.push({ stack: ending, unbreakable: model.terms.length < 380 && !model.terms.includes('\n') && model.bank.length < 100 });
 
     return {
-      info: { title: model.title },
+      info: { title: [model.title, model.number, model.revision?.label, model.revision?.versionId].filter(Boolean).join(' · ') },
       pageSize: 'A4',
       pageMargins: [32, 27, 32, 34],
       defaultStyle: { font: 'Roboto', fontSize: 9, color: color.ink, lineHeight: 1.06 },
@@ -715,7 +732,7 @@
       footer: (page, count) => ({
         margin: [32, 8, 32, 0], fontSize: 8, color: color.muted,
         columns: [
-          { text: [model.supplier.name, model.title, model.number].filter(Boolean).join('  ·  ') },
+          { text: [model.supplier.name, model.title, model.number, model.revision?.label, model.revision?.versionId].filter(Boolean).join('  ·  ') },
           { text: 'Strana ' + page + ' / ' + count, width: 'auto', alignment: 'right' },
         ],
       }),

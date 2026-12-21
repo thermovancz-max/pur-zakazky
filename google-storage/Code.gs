@@ -32,6 +32,8 @@ const WORKSPACE_ = {
   maxBatchBytes: 8 * 1024 * 1024,
 };
 
+const OFFER_NUMBERS_ = { name: 'Nabídky — čísla', columns: ['Série nabídky', 'Číslo nabídky', 'Původní skupina'] };
+
 function check_(test, code, version) {
   if (!test) {
     const err = new Error(code || 'INVALID');
@@ -129,15 +131,15 @@ function doPost(e) {
     const secret = props.getProperty('PUR_STORAGE_SECRET');
     check_(secret && secret.trim().length >= 32 && req && req.secret === secret, 'UNAUTHORIZED');
     check_(
-      ['save', 'stage', 'list', 'get', 'file', 'workspace', 'saveWorkspace', 'workspaceQuotePdf'].includes(
+      ['save', 'stage', 'list', 'get', 'file', 'workspace', 'saveWorkspace', 'workspaceQuotePdf', 'reserveOfferNumber'].includes(
         req.action
       )
     );
     delete req.secret;
     result = locked_(() => {
       const db = open_(props, false);
-      if (req.action === 'workspace' || req.action === 'saveWorkspace' || req.action === 'workspaceQuotePdf')
-        return executeWorkspace_(openWorkspace_(props, db.book), req, db);
+      if (['workspace', 'saveWorkspace', 'workspaceQuotePdf', 'reserveOfferNumber'].includes(req.action))
+        return executeWorkspace_(openWorkspace_(props, db.book), req, db, props);
       return execute_(db, req);
     });
   } catch (err) {
@@ -177,11 +179,20 @@ function workspaceKey_(key) {
   return (
     key === 'settings' ||
     key === 'draft' ||
+    (typeof key === 'string' && /^draft:[A-Za-z0-9_-]{1,100}$/.test(key)) ||
     (typeof key === 'string' && /^quote:[A-Za-z0-9_-]{1,100}$/.test(key))
   );
 }
 function workspaceValue_(key, value) {
   const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  if (typeof key === 'string' && key.startsWith('draft:')) return value === null ||
+    (isObject(value) && value.version === 1 && value.id === key.slice(6) && isObject(value.job) &&
+      isObject(value.rates) && isObject(value.meta) && value.meta.id === value.id &&
+      typeof value.meta.seriesId === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value.meta.seriesId) &&
+      (value.meta.baseQuoteId == null || typeof value.meta.baseQuoteId === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value.meta.baseQuoteId)) &&
+      ['createdAt', 'updatedAt'].every(key => !Object.prototype.hasOwnProperty.call(value.meta, key) || typeof value.meta[key] === 'string') &&
+      (!Object.prototype.hasOwnProperty.call(value.meta, 'archived') || typeof value.meta.archived === 'boolean') &&
+      (value.customerAres === undefined || isObject(value.customerAres)));
   if (key === 'settings') return isObject(value) && value.version === 1 && isObject(value.rates);
   if (key === 'draft')
     return (
@@ -254,7 +265,7 @@ function openWorkspace_(props, book) {
 function workspaceIndex_(db) {
   const current = new Map(),
     receipts = new Map();
-  const lastPart = db.parts.getLastRow();
+  const lastPart = db.parts.getLastRow(), history = [];
   for (const [request, fingerprint, metadata] of rows_(db.journal, WORKSPACE_.journal.length)) {
     check_(typeof request === 'string' && request.startsWith('req:') && !receipts.has(request), 'INTEGRITY');
     check_(typeof fingerprint === 'string' && fingerprint.startsWith('sha:'), 'INTEGRITY');
@@ -278,7 +289,7 @@ function workspaceIndex_(db) {
       check_(Number.isSafeInteger(version) && version === (previous ? previous.version : 0) + 1, 'INTEGRITY');
       check_(
         count === 0
-          ? key.startsWith('quote:') && start === 0 && hash === ''
+          ? (key.startsWith('quote:') || key.startsWith('draft:')) && start === 0 && hash === ''
           : Number.isSafeInteger(count) &&
               count > 0 &&
               count <= Math.ceil((WORKSPACE_.maxValueBytes * 4) / 3 / PUR_.chunk) + 1 &&
@@ -289,12 +300,14 @@ function workspaceIndex_(db) {
               hash.startsWith('sha:'),
         'INTEGRITY'
       );
-      current.set(key, { key, version, start, count, hash, request });
+      const entry = { key, version, start, count, hash, request };
+      current.set(key, entry);
+      if (count > 0) history.push(entry);
       versions[key] = version;
     }
     receipts.set(request, { fingerprint, versions });
   }
-  return { current, receipts };
+  return { current, receipts, history };
 }
 
 function decodeWorkspaceValue_(entry, rows) {
@@ -358,8 +371,226 @@ function listWorkspace_(db, current) {
   return { ok: true, items };
 }
 
-function executeWorkspace_(db, req, archive) {
-  const { current, receipts } = workspaceIndex_(db);
+function offerSeries_(value) {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value);
+}
+function validOfferNumber_(value) {
+  return typeof value === 'string' && !!value.trim() && value.length <= 120 && !/[\u0000-\u001f\u007f]/.test(value);
+}
+function offerNumberKey_(value) {
+  return String(value).trim().toUpperCase().replace(/^N0+(?=\d+$)/, 'N');
+}
+function explicitOfferSeries_(record) {
+  return offerSeries_(record?.seriesId) ? record.seriesId : null;
+}
+function workspaceHistoryItems_(db, history) {
+  return listWorkspace_(db, new Map(history.map((entry, index) => [index, entry]))).items;
+}
+function workspaceOfferClaims_(items, selected) {
+  const quotes = items.filter(item => item.key.startsWith('quote:') && item.value);
+  const seriesByQuote = new Map(), legacyGroups = new Map(), groupByQuote = new Map(), groupBySeries = new Map();
+  // Match the client's legacy series grouping without modifying any stored quote.
+  for (const { value } of quotes) if (explicitOfferSeries_(value)) seriesByQuote.set(value.id, value.seriesId);
+  for (const { value } of [...quotes].sort((a, b) => String(a.value.savedAt || '').localeCompare(String(b.value.savedAt || '')) || a.value.id.localeCompare(b.value.id))) {
+    if (seriesByQuote.has(value.id)) continue;
+    const job = value.state.job;
+    const group = job.number ? JSON.stringify([value.quote.supplier, job.supplierProfile, String(job.number).trim().toLowerCase()]) : value.id;
+    if (!legacyGroups.has(group)) legacyGroups.set(group, 'legacy-' + value.id);
+    seriesByQuote.set(value.id, legacyGroups.get(group));
+    if (job.number) {
+      groupByQuote.set(value.id, group);
+      groupBySeries.set(legacyGroups.get(group), group);
+      groupBySeries.set('legacy-' + value.id, group);
+    }
+  }
+  const claims = [];
+  for (const { key, value } of selected || items) {
+    if (!value || key === 'settings') continue;
+    const job = key.startsWith('quote:') ? value.state.job : value.job;
+    if (!job || !['string', 'number'].includes(typeof job.number) || !String(job.number).trim()) continue;
+    const number = String(job.number);
+    let seriesId;
+    if (key.startsWith('quote:')) seriesId = seriesByQuote.get(value.id);
+    else if (key.startsWith('draft:')) seriesId = value.meta.seriesId;
+    else if (key === 'draft') seriesId = seriesByQuote.get(value.draftMeta?.baseQuoteId) ||
+      (offerSeries_(value.draftMeta?.seriesId) ? value.draftMeta.seriesId : 'legacy-shared');
+    const legacyGroup = (key.startsWith('quote:') ? groupByQuote.get(value.id) : '') || groupBySeries.get(seriesId) || '';
+    if (seriesId) claims.push({ seriesId, number, legacyGroup });
+    // An old raw first version may already have been deleted. Clients then infer
+    // the surviving legacy ID; keep those proven equivalent IDs as aliases only.
+    if (key.startsWith('quote:') && groupByQuote.has(value.id) && seriesId !== 'legacy-' + value.id)
+      claims.push({ seriesId: 'legacy-' + value.id, number, legacyGroup });
+  }
+  return claims;
+}
+function openOfferNumbers_(props, book) {
+  const ready = props.getProperty('PUR_OFFER_NUMBERS_READY') === '1';
+  let sheet = book.getSheetByName(OFFER_NUMBERS_.name);
+  if (!sheet && !ready) sheet = book.insertSheet(OFFER_NUMBERS_.name);
+  check_(sheet, 'INTEGRITY');
+  if (!ready && sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, OFFER_NUMBERS_.columns.length).setValues([OFFER_NUMBERS_.columns]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  check_(sheet.getRange(1, 1, 1, OFFER_NUMBERS_.columns.length).getValues()[0].join('|') === OFFER_NUMBERS_.columns.join('|'), 'INTEGRITY');
+  if (!ready) { SpreadsheetApp.flush(); props.setProperty('PUR_OFFER_NUMBERS_READY', '1'); }
+  return sheet;
+}
+function observeNumberClaim_(index, seriesId, number, legacyGroup = '') {
+  const key = offerNumberKey_(number);
+  let numbers = index.bySeries.get(seriesId);
+  if (!numbers) { numbers = new Map(); index.bySeries.set(seriesId, numbers); }
+  const added = !numbers.has(key);
+  if (added) numbers.set(key, number);
+  let groups = index.groups.get(seriesId);
+  if (!groups) { groups = new Set(); index.groups.set(seriesId, groups); }
+  const groupAdded = !!legacyGroup && !groups.has(legacyGroup);
+  if (groupAdded) groups.add(legacyGroup);
+  let owners = index.byNumber.get(key);
+  if (!owners) { owners = new Set(); index.byNumber.set(key, owners); }
+  owners.add(seriesId);
+  if (/^N\d+$/i.test(key)) {
+    const n = Number(key.slice(1));
+    if (Number.isSafeInteger(n)) index.last = Math.max(index.last, n);
+    else index.exhausted = true;
+  }
+  return added || groupAdded;
+}
+function appendOfferNumbers_(sheet, claims) {
+  if (!claims.length) return;
+  // Prefix every cell: even a manually entered number can never be a Sheet formula.
+  put_(sheet, sheet.getLastRow() + 1, claims.map(({ seriesId, number, legacyGroup = '' }) => ['s:' + seriesId, 'n:' + number, 'g:' + legacyGroup]));
+  SpreadsheetApp.flush();
+}
+function emptyOfferNumberIndex_(sheet) {
+  return { sheet, bySeries: new Map(), byNumber: new Map(), groups: new Map(), last: 0, exhausted: false };
+}
+function readOfferNumberIndex_(sheet) {
+  const raw = emptyOfferNumberIndex_(sheet), index = emptyOfferNumberIndex_(sheet);
+  const claims = [], migrations = new Map();
+  for (const [series, number, group] of rows_(sheet, OFFER_NUMBERS_.columns.length)) {
+    check_(typeof series === 'string' && /^(s:[A-Za-z0-9_-]{1,120}|m:legacy-singleton-v[1-9]\d*)$/.test(series) &&
+      typeof number === 'string' && number.startsWith('n:') && !!number.slice(2).trim() &&
+      typeof group === 'string' && group.startsWith('g:'), 'INTEGRITY');
+    const claim = { seriesId: series.slice(2), number: number.slice(2), legacyGroup: group.slice(2) };
+    if (series.startsWith('m:')) {
+      const key = offerNumberKey_(claim.number);
+      check_(claim.legacyGroup && !migrations.has(key), 'INTEGRITY');
+      migrations.set(key, claim);
+    } else {
+      check_(observeNumberClaim_(raw, claim.seriesId, claim.number, claim.legacyGroup), 'INTEGRITY');
+      claims.push(claim);
+    }
+  }
+  for (const claim of claims) {
+    const replacement = claim.seriesId === 'legacy-shared' && !claim.legacyGroup && migrations.get(offerNumberKey_(claim.number));
+    const effective = replacement || claim;
+    observeNumberClaim_(index, effective.seriesId, effective.number, effective.legacyGroup);
+  }
+  for (const claim of migrations.values())
+    observeNumberClaim_(index, claim.seriesId, claim.number, claim.legacyGroup);
+  return Object.assign(index, { claims, migrations });
+}
+function migrateSingletonNumbers_(sheet, props, items, index) {
+  const singletons = items.filter(item => item.key === 'draft' && item.value);
+  const quotes = items.filter(item => item.key.startsWith('quote:') && item.value);
+  const quotedIds = new Set(quotes.map(item => item.value.id));
+  const explicitIds = new Set(quotes.filter(item => explicitOfferSeries_(item.value)).map(item => item.value.id));
+  const groupsByJob = new Map();
+  for (const { value } of quotes) {
+    if (explicitIds.has(value.id) || !value.state.job.number) continue;
+    const job = stable_(value.state.job);
+    if (!groupsByJob.has(job)) groupsByJob.set(job, new Set());
+    groupsByJob.get(job).add(JSON.stringify([value.quote.supplier, value.state.job.supplierProfile,
+      String(value.state.job.number).trim().toLowerCase()]));
+  }
+  const historical = new Map();
+  const fallback = value => !quotedIds.has(value.draftMeta?.baseQuoteId) &&
+    (!offerSeries_(value.draftMeta?.seriesId) || value.draftMeta.seriesId === 'legacy-shared');
+  for (const { value, version } of singletons) {
+    if (!fallback(value) || !['string', 'number'].includes(typeof value.job.number) || !String(value.job.number).trim()) continue;
+    const number = String(value.job.number), key = offerNumberKey_(number);
+    if (!historical.has(key)) historical.set(key, { seriesId: 'legacy-singleton-v' + version, number, groups: new Set() });
+    for (const group of groupsByJob.get(stable_(value.job)) || []) historical.get(key).groups.add(group);
+  }
+  for (const claim of historical.values()) claim.legacyGroup = claim.groups.size === 1
+    ? [...claim.groups][0] : 'singleton:' + claim.seriesId;
+  // Once a migrated concept has been saved or issued, the old singleton cannot
+  // renumber it. A completed reservation also survives an interrupted repair.
+  const assigned = new Map();
+  const remember = number => {
+    if (['string', 'number'].includes(typeof number) && String(number).trim()) assigned.set(offerNumberKey_(number), String(number));
+  };
+  for (const { key, value } of items) {
+    if (key === 'draft:legacy-shared' && value?.meta?.seriesId === 'legacy-shared') remember(value.job.number);
+    if (key.startsWith('quote:') && explicitOfferSeries_(value) === 'legacy-shared') remember(value.state.job.number);
+  }
+  for (const claim of index.claims) if (claim.seriesId === 'legacy-shared' &&
+    (claim.legacyGroup || !historical.has(offerNumberKey_(claim.number)))) remember(claim.number);
+  check_(assigned.size <= 1, 'OFFER_NUMBER_MISMATCH');
+  const latest = singletons.reduce((last, item) => !last || item.version > last.version ? item : last, null);
+  const number = assigned.size ? [...assigned.values()][0] : latest && fallback(latest.value) ? String(latest.value.job.number ?? '') : '';
+  const current = number.trim() && historical.get(offerNumberKey_(number));
+  const repairs = [...historical.entries()].filter(([key]) => !index.migrations.has(key)).map(([, claim]) =>
+    ['m:' + claim.seriesId, 'n:' + claim.number, 'g:' + claim.legacyGroup]);
+  if (repairs.length) {
+    // Append corrections before publishing their completion. Original claims
+    // remain present and every old number remains consumed after any failure.
+    put_(sheet, sheet.getLastRow() + 1, repairs);
+    SpreadsheetApp.flush();
+    index = readOfferNumberIndex_(sheet);
+  }
+  if (current && observeNumberClaim_(index, 'legacy-shared', number, current.legacyGroup))
+    appendOfferNumbers_(sheet, [{ seriesId: 'legacy-shared', number, legacyGroup: current.legacyGroup }]);
+  props.setProperty('PUR_OFFER_NUMBERS_SINGLETON_READY', '1');
+  return index;
+}
+function offerNumberIndex_(db, book, props, history) {
+  const sheet = openOfferNumbers_(props, book);
+  let index = readOfferNumberIndex_(sheet), items;
+  if (props.getProperty('PUR_OFFER_NUMBERS_SEEDED') !== '1') {
+    const additions = [];
+    // Include obsolete versions and tombstoned offers on the first upgrade.
+    // Their original number stays consumed even when no live record remains.
+    items = workspaceHistoryItems_(db, history);
+    for (const claim of workspaceOfferClaims_(items))
+      if (observeNumberClaim_(index, claim.seriesId, claim.number, claim.legacyGroup)) additions.push(claim);
+    appendOfferNumbers_(sheet, additions);
+    props.setProperty('PUR_OFFER_NUMBERS_SEEDED', '1');
+    index = readOfferNumberIndex_(sheet);
+  }
+  if (props.getProperty('PUR_OFFER_NUMBERS_SINGLETON_READY') !== '1')
+    index = migrateSingletonNumbers_(sheet, props, items || (history.some(entry => entry.key === 'draft') ? workspaceHistoryItems_(db, history) : []), index);
+  return index;
+}
+function reserveNumberClaim_(index, seriesId, number, additions, legacyGroup = '') {
+  const key = offerNumberKey_(number), own = index.bySeries.get(seriesId), owners = index.byNumber.get(key);
+  const uniqueGroup = owner => index.groups.get(owner)?.size === 1 ? [...index.groups.get(owner)][0] : '';
+  const group = legacyGroup || uniqueGroup(seriesId);
+  check_(!own || (own.size === 1 && own.has(key)), 'OFFER_NUMBER_MISMATCH');
+  check_(!owners || [...owners].every(owner => owner === seriesId || (group && uniqueGroup(owner) === group)), 'OFFER_NUMBER_CONFLICT');
+  if (observeNumberClaim_(index, seriesId, number, legacyGroup)) additions.push({ seriesId, number, legacyGroup });
+  return index.bySeries.get(seriesId).get(key);
+}
+function reserveWorkspaceOfferNumber_(db, book, props, history, req) {
+  check_(offerSeries_(req.seriesId) && (req.preferredNumber === undefined || validOfferNumber_(req.preferredNumber)));
+  const index = offerNumberIndex_(db, book, props, history), own = index.bySeries.get(req.seriesId);
+  check_(!own || own.size === 1, 'OFFER_NUMBER_MISMATCH');
+  let number = req.preferredNumber;
+  if (number === undefined && own) number = [...own.values()][0];
+  if (number === undefined) {
+    check_(!index.exhausted && index.last < Number.MAX_SAFE_INTEGER, 'OFFER_NUMBER_EXHAUSTED');
+    number = 'N' + String(index.last + 1).padStart(4, '0');
+  }
+  const additions = [];
+  number = reserveNumberClaim_(index, req.seriesId, number, additions);
+  appendOfferNumbers_(index.sheet, additions);
+  return { ok: true, seriesId: req.seriesId, number };
+}
+
+function executeWorkspace_(db, req, archive, props) {
+  const { current, receipts, history } = workspaceIndex_(db);
+  if (req.action === 'reserveOfferNumber') return reserveWorkspaceOfferNumber_(db, archive.book, props, history, req);
   if (req.action === 'workspace') return listWorkspace_(db, current);
   if (req.action === 'workspaceQuotePdf') {
     check_(workspaceKey_(req.key) && req.key.startsWith('quote:'));
@@ -430,6 +661,16 @@ function executeWorkspace_(db, req, archive) {
     for (const pdf of pdfs) workspacePdfEntry_(files, pdf);
   }
 
+  const numbering = offerNumberIndex_(db, archive.book, props, history);
+  const currentItems = listWorkspace_(db, current).items;
+  const needsHistory = changes.some(({ key, value }) => key === 'draft' ||
+    (key.startsWith('quote:') && value && !explicitOfferSeries_(value)));
+  const known = needsHistory ? workspaceHistoryItems_(db, history) : currentItems;
+  const claims = workspaceOfferClaims_(known.concat(changes), changes);
+  const additions = [];
+  for (const claim of claims) reserveNumberClaim_(numbering, claim.seriesId, claim.number, additions, claim.legacyGroup);
+  appendOfferNumbers_(numbering.sheet, additions);
+
   const parts = [];
   const records = changes.map(({ key, expectedVersion, encoded }) => {
     if (encoded === null) return [key, expectedVersion + 1, 0, 0, ''];
@@ -470,6 +711,11 @@ function executeWorkspace_(db, req, archive) {
   for (const [key, version] of records) versions[key] = version;
   return { ok: true, versions };
 }
+function validateContractSnapshot_(snapshot, source) {
+  check_(snapshot && snapshot.version === 1 && stable_(snapshot.source) === stable_(source));
+  for (const key of ['accepted', 'no', 'billing', 'contractTerm', 'extra', 'template', 'bank'])
+    check_(typeof snapshot[key] === 'string');
+}
 function validate_(r) {
   check_(r && r.s && r.s.client && r.s.supplier && r.form && r.input && r.model);
   uuid_(r.id);
@@ -489,10 +735,19 @@ function validate_(r) {
       d && !byId.has(uuid_(d.id)) && ['offer', 'draft', 'contract', 'protocol', 'photo'].includes(d.kind)
     );
     check_(typeof d.name === 'string' && d.name.length <= 512 && !('blob' in d));
+    if (d.contractSnapshot !== undefined) {
+      check_(d.kind === 'contract');
+      validateContractSnapshot_(d.contractSnapshot, r.s);
+    }
     byId.set(d.id, d);
   });
   check_(Array.isArray(r.reports || []));
   (r.reports || []).forEach((p) => check_(byId.has(p.document) && byId.get(p.document).kind === 'protocol'));
+  check_(r.contractReconciliations === undefined || (Array.isArray(r.contractReconciliations) && r.contractReconciliations.length <= 20000));
+  for (const entry of r.contractReconciliations || []) {
+    check_(entry && byId.get(entry.documentId)?.kind === 'contract' && typeof entry.at === 'string' && Number.isFinite(Date.parse(entry.at)));
+    validateContractSnapshot_(entry.snapshot, r.s);
+  }
   if (r.phase === 4) check_(r.reports && r.reports.length > 0);
   return byId;
 }
@@ -616,8 +871,9 @@ function writeRecord_(db, req, history, current) {
   check_(!history.some((h) => h[4] === source && h[0] !== r.id), 'DUPLICATE');
   if (row) {
     const old = readRecord_(db, row);
-    check_(row[4] === source && stable_(old.s) === stable_(r.s) && old.accepted === r.accepted, 'INTEGRITY');
-    for (const k of ['documents', 'reports']) {
+    check_(row[4] === source && stable_(old.s) === stable_(r.s) && (old.phase === 1 || old.accepted === r.accepted), 'INTEGRITY');
+    check_(old.phase === 1 || r.phase !== 1, 'INTEGRITY');
+    for (const k of ['documents', 'reports', 'contractReconciliations']) {
       const prior = old[k] || [];
       check_(stable_(prior) === stable_((r[k] || []).slice(0, prior.length)), 'INTEGRITY');
     }

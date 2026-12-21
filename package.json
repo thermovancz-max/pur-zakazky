@@ -1,12 +1,13 @@
 {
   "name": "pur-kalkulacka",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "PUR kalkulačka a evidence zakázek s volitelným chráněným testem.",
   "scripts": {
     "build": "node sites/build.mjs . dist/worker.mjs",
     "start": "node server.mjs",
-    "test": "node --test tests/*.test.cjs"
+    "test": "node --test tests/*.test.cjs google-storage/storage.test.cjs",
+    "test:release": "python -m unittest discover -s tests -p test_mapy_release.py"
   },
   "engines": {
     "node": ">=20"

@@ -76,7 +76,7 @@ const { once } = require('node:events');
     );
     await p.goto(origin + '/login');
     assert.equal(p.url(), origin + '/');
-    await p.getByRole('heading', { name: 'Obchoďák', exact: true }).waitFor();
+    await p.getByRole('heading', { name: 'Obchodník', exact: true }).waitFor();
     async function submit(value, code) {
       await p.fill('#password', value);
       const [resp] = await Promise.all([
@@ -119,7 +119,7 @@ const { once } = require('node:events');
     assert.equal(await p.getByLabel('Heslo', { exact: true }).count(), 1);
     assert.equal(await p.getByText('THERMOVAN · TESTOVACÍ VERZE').count(), 0);
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    await p.getByRole('link', { name: 'Obchoďák', exact: true }).click();
+    await p.getByRole('link', { name: 'Obchodník', exact: true }).click();
     assert.equal(p.url(), origin + '/');
     await p.getByRole('link', { name: 'Aplikátor', exact: true }).click();
     await p.getByLabel('Heslo', { exact: true }).fill(fieldPassword);

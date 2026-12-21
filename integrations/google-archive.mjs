@@ -19,6 +19,9 @@ const reasons = new Set([
   'IDEMPOTENCY_CONFLICT',
   'MISSING_FILE',
   'INTEGRITY',
+  'OFFER_NUMBER_CONFLICT',
+  'OFFER_NUMBER_MISMATCH',
+  'OFFER_NUMBER_EXHAUSTED',
 ]);
 function failure(code, version, key) {
   const err = Object.assign(new Error('Google storage: ' + code), { code });
@@ -28,12 +31,15 @@ function failure(code, version, key) {
 }
 export const isArchiveId = (id) =>
   typeof id === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
+export const isOfferSeriesId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value);
+export const isOfferNumber = value => typeof value === 'string' && !!value.trim() && value.length <= 120 && !/[\u0000-\u001f\u007f]/.test(value);
 function validVersion(value) {
   return Number.isSafeInteger(value) && value >= 0;
 }
 export const isWorkspaceKey = (key) =>
   key === 'settings' ||
   key === 'draft' ||
+    (typeof key === 'string' && /^draft:[A-Za-z0-9_-]{1,100}$/.test(key)) ||
   (typeof key === 'string' && /^quote:[A-Za-z0-9_-]{1,100}$/.test(key));
 function validQuotePdf(pdf) {
   return (
@@ -49,6 +55,14 @@ function validQuotePdf(pdf) {
 }
 function validWorkspaceValue(key, value) {
   const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  if (typeof key === 'string' && key.startsWith('draft:')) return value === null ||
+    (isObject(value) && value.version === 1 && value.id === key.slice(6) && isObject(value.job) &&
+      isObject(value.rates) && isObject(value.meta) && value.meta.id === value.id &&
+      typeof value.meta.seriesId === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value.meta.seriesId) &&
+      (value.meta.baseQuoteId == null || typeof value.meta.baseQuoteId === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value.meta.baseQuoteId)) &&
+      ['createdAt', 'updatedAt'].every(field => !Object.prototype.hasOwnProperty.call(value.meta, field) || typeof value.meta[field] === 'string') &&
+      (!Object.prototype.hasOwnProperty.call(value.meta, 'archived') || typeof value.meta.archived === 'boolean') &&
+      (value.customerAres === undefined || isObject(value.customerAres)));
   if (key === 'settings') return isObject(value) && value.version === 1 && isObject(value.rates);
   if (key === 'draft')
     return (
@@ -224,6 +238,12 @@ export function googleArchive({ endpoint, secret, fetchImpl = globalThis.fetch }
     }
     return { items };
   }
+  async function reserveOfferNumber({ seriesId, preferredNumber } = {}) {
+    if (!isOfferSeriesId(seriesId) || (preferredNumber !== undefined && !isOfferNumber(preferredNumber))) throw failure('INVALID');
+    const result = await call('reserveOfferNumber', { seriesId, ...(preferredNumber !== undefined ? { preferredNumber } : {}) });
+    if (result.seriesId !== seriesId || !isOfferNumber(result.number)) throw failure('INTEGRITY');
+    return { seriesId, number: result.number };
+  }
   async function saveWorkspace({ changes, requestId } = {}) {
     if (
       !isArchiveId(requestId) ||
@@ -258,5 +278,5 @@ export function googleArchive({ endpoint, secret, fetchImpl = globalThis.fetch }
       throw failure('INTEGRITY');
     return { versions };
   }
-  return { get, save, list, file, stage, workspace, saveWorkspace, quotePdf, requestId: randomUUID };
+  return { get, save, list, file, stage, workspace, saveWorkspace, reserveOfferNumber, quotePdf, requestId: randomUUID };
 }

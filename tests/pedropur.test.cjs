@@ -8,6 +8,11 @@ const offers = require('../js/offers');
 
 const compact = text => text.replace(/\s/g, '');
 const job = { ...DEFAULT.job, quantityMode: 'cycles', cycleCount: 2500 };
+function offerIdentity(app, customer = 'Testovací zákazník') {
+  for (const [key, value] of Object.entries({ number: 'N-2026-041', customer, address: 'Jeseník', distance: 90 }))
+    app.input('job_' + key, value);
+}
+const saveVersion = app => app.read('$("saveJob").onclick()');
 
 test('time-based labor preserves calibration and the unit rounding rules for area and cycles', () => {
   const result = calculate({ ...DEFAULT.job, condition: 'Standard', cover: 'Standardní zakrytí', distance: 40 }, DEFAULT.rates);
@@ -90,7 +95,7 @@ test('the two supplier profiles isolate edits, bank, terms, logo and contact wit
   assert.equal(restored.rates.chpb.bank, 'CH-only');
 });
 
-test('the customer panel shows no idle archive or offer option explanations', () => {
+test('the customer panel shows no idle archive or offer option explanations', async () => {
   const app = appHarness();
   const doc = app.document;
   assert.equal(doc.querySelector('.archiveBody').textContent.trim(), '');
@@ -98,7 +103,8 @@ test('the customer panel shows no idle archive or offer option explanations', ()
   const csv = doc.getElementById('exportJobs');
   assert.equal(csv.disabled, true);
   assert.match(csv.title, /nákladů a zisku/);
-  doc.getElementById('saveJob').click();
+  offerIdentity(app);
+  await saveVersion(app);
   assert.match(doc.getElementById('archiveStatus').textContent, /uložena/);
   assert.equal(csv.disabled, false);
   assert.equal(doc.querySelectorAll('.savedJob').length, 1);
@@ -137,19 +143,22 @@ test('IČO fills empty company fields, preserves manual input and restores the r
 test('archive keeps immutable snapshots, escapes HTML, neutralizes CSV formulas and quotes separators', async () => {
   const app = appHarness();
   const doc = app.document;
-  app.input('job_customer', '=SUM(1;2) "A" <img src=x>');
+  offerIdentity(app, '=SUM(1;2) "A" <img src=x>');
   app.input('job_quantityMode', 'cycles');
   app.input('job_cycleCount', 2500);
-  doc.getElementById('saveJob').click();
+  await saveVersion(app);
+  const original = storage.readArchive(app.localStorage)[0];
   app.input('job_cycleCount', 3500);
   app.input('job_customer', 'Další zákazník');
   app.input('job_quantityMode', 'area');
-  doc.getElementById('saveJob').click();
+  await saveVersion(app);
+  assert.deepEqual(storage.readArchive(app.localStorage).find(record => record.id === original.id), original);
   assert.equal(doc.querySelectorAll('.savedJob').length, 2);
   assert.equal(doc.querySelector('#savedJobs img'), null);
   doc.getElementById('exportJobs').click();
   const csv = await app.downloads[0].text();
   assert.match(csv, /"Náklady";"Zisk zakázky"/);
+  assert.match(csv, /"Série nabídky";"Verze";"ID verze";"Vychází z verze";"Datum uložení"/);
   assert.match(csv, /"'=SUM\(1;2\) ""A"" <img src=x>"/);
   assert.match(csv, /2500;"cyklus";27,19/);
   assert.match(csv, /120;"m²";710/);
@@ -160,17 +169,27 @@ test('archive keeps immutable snapshots, escapes HTML, neutralizes CSV formulas 
   assert.equal(app.read('j.cycleCount'), 2500);
 });
 
-test('corrupt archive or storage quota cannot erase the draft or falsely report success', () => {
+test('corrupt archive or storage quota cannot erase the draft or falsely report success', async () => {
   const app = appHarness({ [storage.KEYS.archive]: 'bad' });
-  app.input('job_customer', 'Zachovat');
+  offerIdentity(app, 'Zachovat');
   const draft = app.stored.get(storage.KEYS.draft);
-  app.document.getElementById('saveJob').click();
+  const drafts = app.stored.get(storage.KEYS.drafts);
+  await saveVersion(app);
   assert.equal(app.stored.get(storage.KEYS.archive), 'bad');
+  assert.match(app.document.getElementById('archiveStatus').textContent, /Seznam zakázek nelze načíst/);
+  assert.equal(app.document.getElementById('saveJob').disabled, true);
   app.stored.delete(storage.KEYS.archive);
   app.localStorage.setItem = () => { throw Error('quota'); };
-  app.document.getElementById('saveJob').click();
-  assert.match(app.document.getElementById('archiveStatus').textContent, /nepodařilo/);
+  app.input('job_customer', 'Neuložená změna k záloze');
+  await saveVersion(app);
+  assert.match(app.document.getElementById('storageMessage').textContent, /nepodařilo uložit/);
+  assert.equal(app.document.getElementById('editorSaveState').dataset.state, 'error');
   assert.equal(app.stored.get(storage.KEYS.draft), draft);
+  assert.equal(app.stored.get(storage.KEYS.drafts), drafts);
+  assert.equal(storage.readArchive(app.localStorage).length, 0);
+  assert.equal(app.read('j.customer'), 'Neuložená změna k záloze');
+  const backup = storage.importBackup(app.read('PURStorage.exportBackup(state, { settingsRates })'), DEFAULT);
+  assert.equal(backup.job.customer, 'Neuložená změna k záloze');
 });
 
 test('heat comparison uses actual area estimate, measured resistance and manual support only', () => {
@@ -207,19 +226,25 @@ test('copy uses the displayed quote, supports a blocked clipboard and never send
   assert.equal(field.value, copied);
 });
 
-test('opening an archive record cannot partially replace a protected or concurrently edited draft', () => {
+test('opening an archive record cannot partially replace a protected or concurrently edited draft', async () => {
   const first = appHarness();
-  first.input('job_customer', 'Archiv');
-  first.document.getElementById('saveJob').click();
+  offerIdentity(first, 'Archiv');
+  await saveVersion(first);
+  const record = storage.readArchive(first.localStorage)[0];
   const stale = appHarness({}, { stored: first.stored });
   first.input('job_customer', 'Novější změna');
-  stale.document.querySelector('[data-load-job]').click();
+  const drafts = first.stored.get(storage.KEYS.drafts);
+  const archive = first.stored.get(storage.KEYS.archive);
+  assert.equal(await stale.window.purDrafts.newRevision(record), false);
   assert.equal(JSON.parse(first.stored.get(storage.KEYS.draft)).job.customer, 'Novější změna');
+  assert.equal(first.stored.get(storage.KEYS.drafts), drafts);
   first.stored.set(storage.KEYS.settings, 'corrupt');
   const protectedTab = appHarness({}, { stored: first.stored });
-  protectedTab.document.querySelector('[data-load-job]').click();
+  assert.equal(await protectedTab.window.purDrafts.newRevision(record), false);
   assert.equal(first.stored.get(storage.KEYS.settings), 'corrupt');
   assert.equal(JSON.parse(first.stored.get(storage.KEYS.draft)).job.customer, 'Novější změna');
+  assert.equal(first.stored.get(storage.KEYS.drafts), drafts);
+  assert.equal(first.stored.get(storage.KEYS.archive), archive);
 });
 
 test('every cycle alternative keeps its own rate and estimate in both representations', () => {

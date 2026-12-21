@@ -70,8 +70,10 @@ test('invalid active advances block the offer and archive, unchecked ones are om
   assert.doesNotMatch(offers.offerMessage(reopened.read('currentOffer()')), /záloha|doplatek/i);
 });
 
-test('a custom advance survives draft, supplier switch, preview, PDF, message and archive', () => {
+test('a custom advance survives draft, supplier switch, preview, PDF, message and archive', async () => {
   const first = appHarness();
+  for (const [key, value] of Object.entries({ number: 'N-2026-042', customer: 'Zkouška zálohy', address: 'Jeseník', distance: 90 }))
+    first.input('job_' + key, value);
   first.input('job_advance', true);
   first.input('job_advancePercent', 37.5);
   const app = appHarness({}, { stored: first.stored });
@@ -89,9 +91,15 @@ test('a custom advance survives draft, supplier switch, preview, PDF, message an
     for (const fragment of ['Záloha37,5%', '35784,00Kč', '59640,00Kč']) assert.ok(compact.includes(fragment), fragment);
   }
   app.document.getElementById('closePreview').click();
-  app.document.getElementById('saveJob').click();
+  await app.read('$("saveJob").onclick()');
   const records = storage.readArchive(app.localStorage);
-  assert.match(storage.archiveCsv(records), /;37,5;59640\r\n$/);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].quote.advancePercent, 37.5);
+  assert.equal(records[0].quote.balance, 59640);
+  const csv = storage.archiveCsv(records);
+  assert.match(csv, /"Záloha \(\%\)";"Doplatek";"Série nabídky";"Verze";"ID verze";"Vychází z verze";"Datum uložení"/);
+  assert.ok(csv.endsWith(';37,5;59640;"' + records[0].seriesId + '";"V01";"'
+    + records[0].versionId + '";"";"' + records[0].savedAt + '"\r\n'));
   app.document.getElementById('newOfferBtn').click();
   assert.equal(app.read('j.advancePercent'), 30);
   assert.equal(app.read('j.advance'), false);

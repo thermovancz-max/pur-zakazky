@@ -1609,25 +1609,38 @@ dialog.receipt .modalhead button {
 }
 
 
-#stage[data-offers] .registerTools.cardhead{grid-template-columns:minmax(0,460px) auto;justify-content:space-between;padding:11px 16px}
-#stage[data-offers] #find{grid-column:auto}
+/* One compact register for working concepts and issued offers. */
+#stage[data-offers] .registerTools.cardhead{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;padding:8px 12px}
 #stage[data-offers] .registerTools.cardhead:before{display:none}
-#stage[data-offers] .register{--actions:284px;--cols:minmax(0,1.3fr) minmax(0,.9fr) minmax(0,.85fr) minmax(0,.95fr)}
-.offerCols,.offerFacts{display:grid;grid-template-columns:var(--cols);align-items:center;gap:12px;padding:13px 17px;text-align:left;width:100%;border:0;background:transparent;color:inherit;font:inherit;min-width:0}
-.offerCols{padding-block:8px;font-size:12px;font-weight:650;color:#4e685a;width:calc(100% - var(--actions));pointer-events:none}
-.offerCols span:last-child{text-align:right}
-.offerRow{display:grid;grid-template-columns:minmax(0,1fr) var(--actions);border-top:1px solid #d5e2d9;align-items:center;min-height:77px;position:relative}
-.offerRow:hover,.offerRow:focus-within{background:#f6faf3}
+#stage[data-offers] .registerTools #find{flex:1 1 200px;min-width:120px;width:auto;min-height:44px}
+#stage[data-offers] .registerTools #offerFilter{flex:0 1 232px;min-width:0;width:auto;min-height:44px;font-size:13px}
+#stage[data-offers] .registerTools #entryCount{flex:none;font-size:12px}
+#stage[data-offers] .registerTools>.button{flex:none;min-height:44px}
+#stage[data-offers] .register{--offer-actions:176px;--offer-cols:minmax(130px,1.3fr) minmax(100px,.8fr) minmax(100px,1fr) minmax(135px,1fr) minmax(90px,.8fr) 112px}
+.offerRow,.draftRow{display:grid;grid-template-columns:minmax(0,1fr) var(--offer-actions);border-bottom:1px solid #d5e2d9;align-items:center;min-height:56px;position:relative}
+.offerRow:last-child,.draftRow:last-child{border-bottom:0}
+.offerRow:hover,.offerRow:focus-within,.draftRow:hover,.draftRow:focus-within{background:#f6faf3}
 .offerRow.justSaved{background:#f1f8e9;box-shadow:inset 4px 0 #669c39}
-.offerFacts{cursor:pointer;min-height:76px;font-size:15px}
-.offerFacts span{min-width:0;overflow-wrap:anywhere;line-height:1.35}
-.offerFacts b,.offerFacts small,.casePrice small{display:block}
-.offerFacts small,.casePrice small{color:#516a5b;font-weight:400;font-size:13px;margin-top:3px}
-.offerFacts .offerPrice{text-align:right;font-size:16px;line-height:1.3}
-.offerFacts .offerPrice small{display:none}
+.draftRow{background:#fffdf6}
+.offerFacts{display:grid;grid-template-columns:var(--offer-cols);grid-template-areas:"who reference place amount price date";align-items:center;gap:8px;padding:4px 12px;text-align:left;width:100%;border:0;background:transparent;color:inherit;font:inherit;font-size:13px;min-width:0;min-height:56px}
+button.offerFacts{cursor:pointer}
+.offerFacts>span{min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.offerFacts .who{grid-area:who}
+.offerFacts .who>b{font-weight:700}
+.offerFacts .who>small{display:block;font-size:11px;margin-top:2px;color:#516a5b}
+.offerFacts .reference{grid-area:reference;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.offerFacts .reference>b{font-weight:500}
+.offerFacts .reference .revisionTag{margin:0;white-space:nowrap}
+.offerFacts .reference .state{font-size:11px;line-height:1.2;padding:4px 7px;white-space:nowrap}
+.offerFacts .offerPlace{grid-area:place;color:#516a5b}
+.offerFacts .amount{grid-area:amount;display:flex;align-items:baseline;gap:4px;flex-wrap:wrap}
+.offerFacts .amount>small{color:#516a5b;font-size:11px;white-space:nowrap}
+.offerFacts .offerPrice{grid-area:price;text-align:right;font-size:14px;white-space:nowrap}
+.offerFacts .offerDate{grid-area:date;text-align:right;font-size:12px;color:#516a5b;white-space:nowrap}
 .offerFacts:focus-visible{outline:2px solid #417543;outline-offset:-3px}
-.offerTools{display:flex;gap:7px;align-items:center;justify-content:flex-end;padding:0 16px 0 0}
-.offerTools .button.small{font-size:14px;min-height:41px;padding:0 12px;gap:6px;white-space:nowrap}
+.offerTools{display:flex;gap:6px;align-items:center;justify-content:flex-end;padding:4px 12px 4px 0;min-width:0}
+.offerTools .button.small{font-size:13px;min-height:44px;padding:0 9px;gap:5px;line-height:1.2;white-space:nowrap}
+.casePrice small{display:block;color:#516a5b;font-weight:400;font-size:13px;margin-top:3px}
 .offerDetailTools{display:flex;gap:9px;justify-content:flex-end;align-items:center;flex-wrap:wrap;margin-top:16px}
 .offerDetailTools .danger{color:#90362c;margin-right:auto}
 #offerExport{text-align:right;margin-top:6px}
@@ -1637,36 +1650,27 @@ dialog.receipt .modalhead button {
 .draftHint{color:#4b6556;font-size:14px;margin:12px 0}
 #stage .registerEntry{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(120px,.8fr) minmax(165px,1fr) 22px}
 #stage .registerEntry .caseState{justify-self:center}
-@media(max-width:1110px){
- #stage[data-offers] .register{--actions:246px}
- .offerTools .button.small{padding:0 9px;font-size:13px}
- .offerFacts,.offerCols{padding-inline:13px;gap:9px}
- .offerFacts{font-size:14px}
- .offerFacts .offerPrice{font-size:15px}
+@media(max-width:1050px){
+ .offerFacts{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;grid-template-areas:"who reference price" "place amount date";gap:4px 10px;padding-block:7px;min-height:64px}
+ .offerFacts .who>small{display:inline;margin-left:5px}
 }
 @media(max-width:930px){
- .offerCols,.offerFacts .reference small{display:none}
- .offerRow{grid-template-columns:minmax(0,1fr) auto}
- .offerFacts{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding-block:12px}
- .offerFacts .reference{grid-row:1;grid-column:1;font-size:12px;color:#516a5b}
- .offerFacts .who{grid-column:1;grid-row:2}
- .offerFacts .who b{font-size:16px}
- .offerFacts .amount{grid-column:1/-1;display:flex;align-items:baseline;gap:7px;font-size:13px}
- .offerFacts .amount small{margin:0}
- .offerFacts .offerPrice{grid-column:2;grid-row:1/3;align-self:start;padding-top:1px}
- .offerFacts .offerPrice small{display:block;font-size:12px}
  #stage .registerEntry{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(104px,auto)}
  #stage .registerEntry .caseState{justify-self:start}
 }
 @media(max-width:700px){
- .offerRow{display:block}
- .offerTools{padding:0 13px 12px;gap:8px;display:grid;grid-template-columns:minmax(76px,.45fr) minmax(0,1fr)}
- .offerTools .button.small{min-height:42px}
- .offerFacts{gap:4px 8px;padding:11px 13px 10px}
- .offerFacts .reference{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
- .offerFacts .reference small{display:inline;font-size:12px;margin:0}
- .offerFacts .offerPrice{max-width:130px}
- #stage[data-offers] .registerTools.cardhead{padding:9px 12px;gap:10px}
+ #stage[data-offers] .register{--offer-actions:99px}
+ #stage[data-offers] .registerTools.cardhead{flex-wrap:wrap;gap:7px;padding:8px 10px}
+ #stage[data-offers] .registerTools #find{flex-basis:100%;width:100%}
+ #stage[data-offers] .registerTools #offerFilter{flex:1 1 120px;width:0}
+ .offerFacts{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who price" "place reference" "amount date";gap:4px 7px;padding:8px 10px;min-height:76px;font-size:12px}
+ .offerFacts .reference{justify-content:flex-end;font-size:11px}
+ .offerFacts .offerPrice{font-size:13px}
+ .offerFacts .offerDate{font-size:11px;white-space:normal}
+ .offerFacts .amount>small{font-size:10px}
+ .offerTools{display:grid;grid-template-columns:1fr;gap:4px;padding:4px 8px 4px 0}
+ .offerTools .button.small{min-height:44px;font-size:12px;padding:0 6px;gap:4px}
+ .offerTools .button svg{width:15px;height:15px}
  .offerDetailTools{display:grid;grid-template-columns:1fr}
  .offerDetailTools .danger{grid-row:4;width:100%}
  .offerDetailTools .forest{grid-row:1}
@@ -1686,7 +1690,7 @@ dialog.receipt .modalhead button {
 #officeContract .contractActions .uploadBtn{position:relative;cursor:pointer;overflow:hidden}
 #officeContract .uploadBtn input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 #officeContract .uploadBtn:focus-within{outline:2px solid #327544}
-#officeContract .contractActions .forest{margin-left:auto}
+#officeContract .contractActions .forest{margin-left:0}
 #officeContract .jobFacts{margin-bottom:10px}
 @media(max-width:850px){#officeContract .contractActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  #officeContract .contractActions .button{width:100%;white-space:normal;height:auto;padding:9px;min-height:44px}}
@@ -1695,6 +1699,106 @@ dialog.receipt .modalhead button {
 
 .uxBack{padding:10px 20px;background:#eff5ef;border-bottom:1px solid #aebfac;display:flex;align-items:center;justify-content:space-between}
 #stage[data-offers] .offerFacts .notSent{color:#874800}
-#stage[data-offers] .registerTools.cardhead:has([data-act=refresh-register]) {grid-template-columns:minmax(0,460px) auto auto}
-#stage[data-offers] .registerTools.cardhead:has([data-act=refresh-register]) #entryCount{justify-self:end}
-@media(max-width:600px){#stage[data-offers] .registerTools.cardhead:has([data-act=refresh-register]) #find{grid-column:1/-1}}
+
+/* The current record owns its save state on every screen size. */
+.jobIdentity {min-width:0}
+.jobMeta {display:flex;flex-wrap:wrap;align-items:center;gap:5px 16px;margin-top:5px}
+.jobMeta>.sub {margin:0}
+.recordSaveLine {display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:100%;margin:0;padding:0;color:#526557;font-size:12px;line-height:1.45}
+.recordSaveLine [role=status] {min-width:0;overflow-wrap:anywhere}
+.recordSaveLine[data-state=pending] {color:#765d24}
+.recordSaveLine[data-state=error],.recordSaveLine[data-state=conflict] {color:#8b3527}
+.state.active {background:#edf3f7;border-color:#c3d2db;color:#26475e}
+.state.waiting,.state.defect {background:#fff2d6;border-color:#dec481;color:#725012}
+.state.refused {background:#ffede8;border-color:#e0aaa0;color:#85372b}
+.state.cancelled {background:#eeefed;border-color:#c9cdc8;color:#4d554e}
+.state.done {background:#e5f2d9;border-color:#bad1a8;color:#2e5625}
+.calendarJob.defect {background:#fff5df;border-color:#d6bb79;color:#654712}
+.calendarJob.refused {background:#fff0eb;border-color:#d9a89a;color:#7b3022}
+.contactActions {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.contactActions a {text-decoration:none}
+.actualScope {display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:12px;margin:0 0 16px;background:#f0f5eb;border:1px solid #cbd9bf;border-radius:9px}
+.actualScope>div {flex:1;min-width:180px}
+.actualScope p {margin:4px 0 0;font-size:14px;line-height:1.5}
+.scopeCheck {display:flex;align-items:flex-start;gap:9px;flex-basis:100%;font-size:14px;line-height:1.45;padding:5px 0;cursor:pointer}
+.scopeCheck input {appearance:auto;flex:none;width:20px;height:20px;min-height:20px;margin:0;accent-color:#1c523a}
+.completionSummary {margin-bottom:14px;border-color:#abc69b}
+.completionSummary h2 {display:flex;align-items:center;gap:8px;margin:0 0 12px}
+.completionSummary .completionScope {font-size:18px;font-weight:700}
+.completionSummary p {margin:8px 0;line-height:1.55;white-space:pre-line}
+.completionSummary .orderActions {margin-top:16px}
+.completionSummary.defect {border-color:#d5b561;background:#fffcf3}
+.completionSummary.refused {border-color:#d9a89a;background:#fff9f7}
+.completedEconomy {margin:0 0 14px;max-width:680px}
+.completedDetails {margin:14px 0}
+.completedDetails>summary {padding:14px 16px;background:#eef2ec;border:1px solid #bbcdbc;border-radius:9px;cursor:pointer;font-weight:650}
+.completedDetails[open]>summary {margin-bottom:14px}
+.completedDetails .jobScope {margin-bottom:12px}
+#work,#officeContract,#workNotes {scroll-margin-top:74px}
+.photoUpload {position:relative;overflow:hidden;justify-content:center;cursor:pointer;min-height:44px}
+.photoUpload input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.photoUpload:focus-within {outline:3px solid #447b3f;outline-offset:3px}
+.upload small {font-size:12px;color:#516658;line-height:1.5}
+.photoGrid {display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:10px;margin:12px 0}
+.photoPreview {display:flex;align-items:center;flex-direction:column;justify-content:center;gap:7px;min-width:0;min-height:88px;padding:7px;border:1px solid #becfbe;border-radius:8px;background:white;color:#214b35;text-align:left;cursor:pointer}
+.photoPreview img {display:block;width:100%;height:105px;object-fit:cover;border-radius:4px}
+.photoPreview span {width:100%;font-size:12px;overflow-wrap:anywhere;line-height:1.4}
+.photoPreview:focus-visible {outline:3px solid #447b3f;outline-offset:2px}
+@media(max-width:640px) {
+ .jobMeta {align-items:flex-start;gap:5px 12px}
+ .recordSaveLine {font-size:12px}
+ .recordSaveLine .button {min-height:36px}
+ .orderHeading>.orderActions {gap:8px;width:100%;justify-content:flex-start}
+ .orderHeading>.orderActions>.forest {margin-left:auto}
+ .actualScope {padding:11px}
+ .scopeCheck {min-height:44px;align-items:center}
+ .completionSummary .orderActions>.button {width:100%}
+ .contactActions .button {min-height:44px;flex:1;white-space:normal}
+ .photoGrid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce) {#stage {scroll-behavior:auto}}
+
+/* Version labels and the detailed version history. */
+.revisionTag {font-size:11px;display:inline-block;background:#e8efe2;color:#385734;border-radius:4px;padding:3px 5px;margin-left:4px;vertical-align:middle}
+.convertedNote {color:#315d3b}
+.offerFacts .who>.revisionConflict {color:#7e4c15}
+.offerRevisionHistory {margin-top:16px;border:1px solid #bfceb9;border-radius:8px;overflow:hidden}
+.offerRevisionHistory>summary {padding:13px 15px;cursor:pointer;background:#f2f6ed;font-weight:650}
+.revisionEntry {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-top:1px solid #d6dfd0}
+.revisionEntry.current {background:#f0f7ea}
+.revisionEntry small {display:block;font-size:12px;margin-top:5px;color:#4f6655}
+.offerDanger {margin-top:18px;padding-top:12px;border-top:1px solid #d5dfd1}
+@media(max-width:700px) {
+ .revisionEntry {flex-wrap:wrap}
+ .revisionEntry>.orderActions {width:100%;justify-content:flex-end}
+ .offerDetailTools>.button {width:100%;min-height:44px}
+}
+#nextJobAction:empty {display:none}
+@media(max-width:640px) {#nextJobAction {margin-left:auto}}
+
+/* Contract parties and accepted financial facts stay compact ahead of document actions. */
+.contractSummary {margin:0 0 16px}
+.contractParties {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px;margin-bottom:12px}
+.contractParty {min-width:0;overflow-wrap:anywhere}
+.contractParty h3 {margin:0 0 5px;color:var(--sub);font-size:12px;font-weight:600}
+.contractParty strong {font-size:15px}
+.contractParty p {margin:3px 0;font-size:13px;line-height:1.5}
+.contractContact {white-space:pre-line}
+.contractSource {margin:8px 0 12px;color:var(--sub);font-size:12px;line-height:1.5}
+.contractSource .button {min-height:32px;padding:3px 5px;vertical-align:middle}
+.contractTotals {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;margin:0;padding:0;border-top:1px solid #d5dfd1}
+.contractTotals>div {display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #e4e9e0;font-size:13px;line-height:1.5}
+.contractTotals dt {color:var(--sub)}
+.contractTotals dd {margin:0;text-align:right;font-weight:650;overflow-wrap:anywhere}
+.contractTotals .contractGrandTotal {font-size:15px;color:#183d2b}
+.contractTotals .contractGrandTotal dt {color:inherit;font-weight:650}
+.contractTerm {font-size:13px;line-height:1.5;margin:10px 0 0}
+.contractActionHint {font-size:12px;margin:8px 0 12px}
+.contractPdfPreview {display:block;width:100%;height:min(68vh,780px);min-height:320px;border:1px solid #c8d4c3;border-radius:6px;background:#fff}
+@media(max-width:640px) {
+ .contractParties {grid-template-columns:1fr;gap:14px}
+ .contractTotals {grid-template-columns:1fr;gap:0}
+ .contractSource>span {display:block}
+ .contractTotals>div {font-size:13px}
+ .contractPdfPreview {height:60vh;min-height:260px}
+}

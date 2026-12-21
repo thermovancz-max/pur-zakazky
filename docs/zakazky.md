@@ -4,13 +4,13 @@
 
 V hlavní složce spusťte `python -m http.server 8797 --bind 127.0.0.1` a otevřete [kalkulačku](http://127.0.0.1:8797/). Adresu neměňte, každý port má samostatná data. Prohlížeč k výpočtu ceny nepotřebuje Node.js. V místní kopii bez klíče pro Mapy.com zadejte kilometry ručně.
 
-1. V kalkulačce doplňte číslo nabídky, zákazníka a místo realizace. V listu **Zákazník a nabídka** zvolte **Založit zakázku z otevřené nabídky** nebo **Založit zakázku** přímo u uložené nabídky. **Export pro Excel (CSV)** stáhne seznam uložených nabídek včetně interních nákladů.
-2. Ověřte cenu a datum přijetí. Potvrzením se otevře karta v části **Zakázky**. Přijatou nabídku stáhnete nebo připravíte k odeslání přímo ze **Zadání zakázky**.
-3. V bloku **Smlouva** doplňte podklady a stáhněte návrh PDF nebo použijte **Smlouva e-mailem**. Poštovní aplikace otevře rozepsaný e-mail. Při ručním odeslání přiložte smlouvu i přijatou nabídku. Sjednaná lhůta je volitelná a může být zadaná slovně. Uzavření potvrďte po podpisu oběma stranami.
+1. V kalkulačce doplňte zákazníka a místo realizace. Číslo nabídky se přidělí automaticky. Uložte pevnou verzi a v části **Nabídky** použijte **Smlouva** u vybrané přijaté verze. **Export nabídek pro Excel** stáhne seznam včetně interních nákladů.
+2. Otevře se přímo návrh smlouvy na kartě zakázky. Zkontrolujte přijatou verzi nabídky, cenu, DPH, zálohu, číslo smlouvy a datum přijetí. Adresu objednatele a případnou sjednanou lhůtu doplňte na stejné kartě. Přijatou nabídku stáhnete nebo připravíte k odeslání přímo ze **Zadání zakázky**.
+3. V bloku **Smlouva** otevřete **Náhled smlouvy** a z něj stáhněte PDF; akce **Připravit e-mail se smlouvou** nejprve zobrazí stejný náhled. Při ručním odeslání přiložte smlouvu i přijatou nabídku. Uzavření potvrďte po podpisu oběma stranami. Pokud po přiložení podepsaného PDF změníte údaje, závěrečné potvrzení vyžádá porovnání s původním dokumentem.
 4. V části **Zakázky** přepněte na **Kalendář**. Klikněte na den s **+**, vyberte zakázku s potvrzenou smlouvou a uložte výjezd. Panel plánování zůstává u viditelného kalendáře. Případně doplňte poslední den, čas a posádku. Tlačítko **Změnit termín v kalendáři** na kartě zakázky otevře stejný panel s předvybranou zakázkou.
 5. Kliknutím na termín v pohledu aplikátora otevřete zakázkový list. Pod zadáním doplňte záznam realizace. U PUR zadejte skutečné cykly, u URSA načaté pytle a zbytek. Připojit můžete fotografie. Rozsah a tloušťka se předvyplní podle zadání a datum dokončení podle aktuálního dne. Změny a čas doplňte po rozbalení. Pod záznamem je převzetí, nepovinné vyjádření zákazníka a tlačítko **Předat k podpisu**. Vyjádření lze doplnit i na obrazovce podpisu a ukládá se do podepsaného PDF.
 
-**Seznam** propojuje uložené nabídky, místní zakázky a firemní zakázky. Hledejte podle jména, adresy či čísla i bez diakritiky a vyberte stav. Přijatou verzi nabídky zastupuje zakázka. Odlišné verze zůstávají dostupné. Z detailu se vrátíte ke stejnému filtru nebo měsíci. Na jedné kartě zakázky je zadání, smlouva, záznam realizace a převzetí. Po předání tam stáhnete poslední protokol a doplníte skutečné náklady.
+**Seznam** propojuje uložené nabídky, místní zakázky a firemní zakázky. Hledejte podle jména, adresy či čísla i bez diakritiky a vyberte stav. Přijatá verze zůstává dohledatelná v Nabídkách a odkazuje na svou zakázku. U novější verze je vidět, z které starší přijaté verze smlouva vychází. Z detailu se vrátíte ke stejnému filtru nebo měsíci. Na jedné kartě zakázky je zadání, smlouva, záznam realizace a převzetí. Po předání tam stáhnete poslední protokol a doplníte skutečné náklady.
 
 V části **Zakázky** se přepíná mezi **Kalendářem** a **Seznamem**. Při místním spuštění lze u kalendáře otevřít **Náhled aplikátora**. Na chráněném serveru má aplikátor vlastní vstup `/aplikator`. Kliknutím na termín otevře zakázkový list. Tlačítko **Kalendář** ho vrátí k termínům.
 Na širší obrazovce se kalendář otevře po měsících, na užší po týdnech. Zobrazení lze přepnout. Karta v kalendáři uvádí místo realizace, plochu a typ izolace. Značka **≈** označuje orientační plochu u nabídek v cyklech a m³.
@@ -25,7 +25,7 @@ Na širší obrazovce se kalendář otevře po měsících, na užší po týdne
 
 ## Uložení a omezení
 
-Rozpracovaná kalkulace a seznam nabídek používají localStorage. Zakázky, fotografie a dokumenty jsou v IndexedDB v profilu prohlížeče. Záloha JSON kalkulačky tyto zakázky a přílohy nezahrnuje. Vymazáním dat webu o ně můžete přijít. Ukládejte si PDF také mimo prohlížeč.
+Rozpracovaná kalkulace a seznam nabídek používají localStorage. Zakázky, fotografie a dokumenty jsou v IndexedDB v profilu prohlížeče. Úplná záloha v Nastavení zahrnuje také zakázky a dochované přílohy; starší záloha samotného konceptu je nezahrnuje. Obnova úplné zálohy vytváří samostatnou místní kopii a zachová původní data. Vymazáním dat webu o ně můžete přijít. Ukládejte si PDF také mimo prohlížeč.
 
 Zobrazení pro zákazníka slouží k předvedení a podpisu na obsluhovaném zařízení.
 

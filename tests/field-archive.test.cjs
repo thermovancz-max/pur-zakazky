@@ -107,7 +107,7 @@ test('Aplikátor vidí jen přidělenou realizaci a její povolené přílohy', 
   assert.equal(loaded.record.form.remarks, undefined);
   assert.equal(loaded.record.form.customerStatement, '');
   assert.deepEqual(loaded.record.documents.map(({ kind }) => kind), ['photo']);
-  assert.doesNotMatch(JSON.stringify(loaded), /999|private|nabidka.pdf|smlouva.pdf|test-worker/i);
+  assert.doesNotMatch(JSON.stringify(loaded), /\b999\b|private|nabidka\.pdf|smlouva\.pdf|test-worker/i);
 
   const photo = mine.documents[2];
   const image = new Blob(['Testovací foto'], { type: 'image/jpeg' });
@@ -145,6 +145,7 @@ test('Uložení sloučí skutečnost a podepsaný protokol. Podvržené kancelá
     no: 'Podvrh', actualCost: '0', billing: 'Nová adresa', extra: 'Přepsat',
     workDate: '2026-02-11', delivery: '2026-02-11', by: 'Test A', person: 'Test B',
     done: '100', depth: '80', cycles: '1300', outcome: 'clean', customerStatement: 'Zkušební předání',
+    scopeConfirmation: JSON.stringify(['100', '80', '2026-02-11']),
   });
   record.documents[0].name = 'nepřepisovat.jpg';
   record.documents.push(upload, { ...protocol, signedAt: time, signatory: 'Podvrh', worker: 'Podvrh' });
@@ -159,6 +160,8 @@ test('Uložení sloučí skutečnost a podepsaný protokol. Podvržené kancelá
     assert.deepEqual(merged[key], mine[key], key);
   for (const key of ['actualCost', 'billing', 'no', 'extra']) assert.equal(merged.form[key], mine.form[key], key);
   assert.equal(merged.form.cycles, '1300');
+  assert.equal(merged.form.scopeConfirmation, record.form.scopeConfirmation);
+  assert.equal((await api.get(mine.id)).record.form.scopeConfirmation, record.form.scopeConfirmation);
   assert.equal(merged.phase, 4);
   assert.deepEqual(merged.documents.slice(0, mine.documents.length), mine.documents);
   assert.equal(merged.reports[0].fields.no, mine.form.no);

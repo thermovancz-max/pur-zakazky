@@ -90,6 +90,9 @@
       customer: null,
       address: null,
       contact: null,
+      customerPhone: null,
+      customerEmail: null,
+      customerContactNote: null,
       date: '',
       detail: null,
       trips: 1,
@@ -264,6 +267,17 @@
   const isNonnegative = value => Number.isFinite(value) && value >= 0;
   const isNonnegativeInteger = value => Number.isInteger(value) && value >= 0;
   const isBlank = value => value == null || value === '';
+
+  function inputError(output, key, message) {
+    output.errors.push(message);
+    (output.inputErrors ??= []).push({ key, message });
+  }
+
+  function validateDistance(job, output) {
+    if (!isNonnegative(job.distance)) inputError(output, 'distance', isBlank(job.distance)
+      ? 'Doplňte jednosměrnou vzdálenost v poli „Km tam“.'
+      : 'V poli „Km tam“ zadejte nezápornou vzdálenost v km.');
+  }
   const ceil = value => Math.ceil(value - 1e-10);
   const asArray = value => Array.isArray(value) ? value : [];
   const findRow = (table, key) => typeof key === 'string' && key.length
@@ -443,12 +457,15 @@
     if (![1, 2].includes(job.crew)) fail('Pro URSA zvolte jednoho nebo dva pracovníky.');
     const manual = job.logisticsMode === 'manual';
     if (!['manual','auto'].includes(job.logisticsMode) || !['manual','mapy'].includes(job.distanceSource)
-        || (job.distanceSource === 'mapy' && !hasValidSavedRoute(job, rates)) || !isNonnegative(job.distance)
-        || (manual && (!isNonnegativeInteger(job.trips) || !isNonnegativeInteger(job.nights)))
+        || (job.distanceSource === 'mapy' && !hasValidSavedRoute(job, rates))
         || (!manual && !isNonnegative(rates.overnightThresholdKm))) {
       fail('Zkontrolujte vzdálenost, výjezdy a režim dopravy.');
     }
-    if (!isBlank(job.ursaPaidDays) && (!isNonnegativeInteger(job.ursaPaidDays) || job.ursaPaidDays < 1)) fail('Dny v ceně musí být celé kladné číslo.');
+    validateDistance(job, o);
+    if (manual && !isNonnegativeInteger(job.trips)) inputError(o, 'trips', 'Zpáteční výjezdy musí být celé nezáporné číslo.');
+    if (manual && !isNonnegativeInteger(job.nights)) inputError(o, 'nights', 'Počet nocí musí být celé nezáporné číslo.');
+    if (!isBlank(job.ursaPaidDays) && (!isNonnegativeInteger(job.ursaPaidDays) || job.ursaPaidDays < 1))
+      inputError(o, 'ursaPaidDays', 'Dny v ceně musí být celé kladné číslo.');
     if (!isNonnegativeInteger(job.mealDays) || ![job.other, job.fixed, job.commission, rates.km, rates.meal, rates.hotel].every(isNonnegative)
         || job.commission >= 100 || !['Osoba', 'Posádka'].includes(rates.hotelUnit)
         || !['Ano', 'Ne'].includes(job.surcharge) || (job.surcharge === 'Ano' && !isNonnegative(rates.surchargeCost)) || !isPositive(rates.hours)) {
@@ -575,18 +592,29 @@
     } else if (distanceSource === 'mapy' && !hasValidSavedRoute(job, rates)) {
       fail('Uložená trasa Mapy.com je neplatná nebo neodpovídá zadaným místům. Načtěte dojezd znovu.');
     }
-    if (!isNonnegative(job.distance) ||
-        (logisticsMode === 'manual' && (!isNonnegativeInteger(job.trips) || !isNonnegativeInteger(job.nights))) ||
-        !isNonnegativeInteger(job.crew) || job.crew < 1 ||
-        !isNonnegativeInteger(job.mealDays) || !isNonnegative(job.other) || !isNonnegative(job.fixed) ||
-        !isNonnegative(job.commission) || job.commission >= 100 ||
-        (!isBlank(job.paidDays) && (!isNonnegativeInteger(job.paidDays) || job.paidDays < 1)) ||
-        (!isBlank(job.foil) && !isNonnegative(job.foil)) ||
-        (!isBlank(job.tape) && !isNonnegative(job.tape)) ||
-        (!isBlank(job.bags) && !isNonnegativeInteger(job.bags)) ||
-        !['Ano', 'Ne'].includes(job.surcharge)) {
-      fail('Neplatné množství nebo provozní vstup.');
-    }
+    validateDistance(job, output);
+    if (logisticsMode === 'manual' && !isNonnegativeInteger(job.trips))
+      inputError(output, 'trips', 'Zpáteční výjezdy musí být celé nezáporné číslo.');
+    if (logisticsMode === 'manual' && !isNonnegativeInteger(job.nights))
+      inputError(output, 'nights', 'Počet nocí musí být celé nezáporné číslo.');
+    if (!isNonnegativeInteger(job.crew) || job.crew < 1)
+      inputError(output, 'crew', 'Počet pracovníků posádky musí být celé kladné číslo.');
+    if (!isNonnegativeInteger(job.mealDays))
+      inputError(output, 'mealDays', 'Dny se stravným musí být celé nezáporné číslo.');
+    if (!isNonnegative(job.other)) inputError(output, 'other', 'Další náklady musí být nezáporné číslo v Kč.');
+    if (!isNonnegative(job.fixed)) inputError(output, 'fixed', 'Pevná provize / režie musí být nezáporné číslo v Kč.');
+    if (!isNonnegative(job.commission) || job.commission >= 100)
+      inputError(output, 'commission', 'Provize z ceny musí být od 0 do méně než 100 %.');
+    if (!isBlank(job.paidDays) && (!isNonnegativeInteger(job.paidDays) || job.paidDays < 1))
+      inputError(output, 'paidDays', 'Dny v ceně musí být celé kladné číslo; prázdné pole znamená automatický výpočet.');
+    if (!isBlank(job.foil) && !isNonnegative(job.foil))
+      inputError(output, 'foil', 'Množství fólie musí být nezáporné číslo; prázdné pole znamená automatický výpočet.');
+    if (!isBlank(job.tape) && !isNonnegative(job.tape))
+      inputError(output, 'tape', 'Délka pásky musí být nezáporné číslo; prázdné pole znamená automatický výpočet.');
+    if (!isBlank(job.bags) && !isNonnegativeInteger(job.bags))
+      inputError(output, 'bags', 'Počet pytlů musí být celé nezáporné číslo; prázdné pole znamená automatický výpočet.');
+    if (!['Ano', 'Ne'].includes(job.surcharge))
+      inputError(output, 'surcharge', 'U příplatku za nepřipravenost vyberte Ano nebo Ne.');
     if (job.laborMode !== undefined && !['time', 'days'].includes(job.laborMode)) fail('Neplatný způsob výpočtu práce.');
     const wage = job.crew === 1 ? rates.soloWage : rates.crewCost;
     const ppe = job.crew === 1 ? rates.soloPpe : rates.ppe;

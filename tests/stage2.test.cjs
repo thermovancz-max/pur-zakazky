@@ -36,7 +36,7 @@ test('volume requires its own reference area and keeps the billed volume across 
 
 for (const offerFormat of ['summary', 'detailed']) {
   test(offerFormat + ' volume rate survives reopening, PDF, SMS, archive and mode changes', async () => {
-    const app = withJob({ ...volume, strategy: 5, manualVolumePrice: 2400, offerFormat, customer: 'Objem' });
+    const app = withJob({ ...volume, strategy: 5, manualVolumePrice: 2400, offerFormat, customer: 'Objem', number: 'N-VOLUME-001', address: 'Jeseník', distance: 90 });
     const fresh = appHarness({}, { stored: app.stored });
     const doc = fresh.document;
     doc.getElementById('printBtn').click();
@@ -50,8 +50,15 @@ for (const offerFormat of ['summary', 'detailed']) {
       assert.doesNotMatch(text, /cykl|Kč\/m²|NaN|undefined/);
     }
     doc.getElementById('closePreview').click();
-    doc.getElementById('saveJob').click();
+    assert.equal(doc.getElementById('saveJob').disabled, false);
+    await fresh.read('$("saveJob").onclick()');
+    const issued = fresh.read('PURStorage.readArchive(storage)[0]');
+    assert.equal(issued.revision, 1);
+    assert.equal(issued.quote.price, 72000);
+    assert.equal(issued.state.job.quantityMode, 'volume');
+    assert.equal(issued.state.job.netVolume, 30);
     doc.getElementById('exportJobs').click();
+    assert.equal(fresh.downloads.length, 1);
     assert.match(await fresh.downloads[0].text(), /30;"m³";2400;120;30;250;72000/);
     fresh.input('job_quantityMode', 'area');
     assert.equal(fresh.read('calculate(j,r).baseUnitPrice'), 620);

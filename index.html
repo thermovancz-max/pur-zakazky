@@ -23,7 +23,7 @@
   <div class="uxRow">
    <div class="uxLogo"><svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M2 10 16 3 30 10 16 17Z" fill="currentColor"/><path d="m2 16 14 7 14-7M2 22l14 7 14-7"/></svg>PUR</div>
    <nav aria-label="Hlavní navigace"><button type="button" id="uxOffer" aria-current="page">Kalkulačka</button><button type="button" id="uxOffers">Nabídky</button><button type="button" id="orderList">Zakázky</button></nav>
-   <div class="uxEnd"><span id="cloudStatus" role="status" hidden></span><button type="button" aria-controls="uxAccountMenu" aria-expanded="false" id="uxPerson" aria-label="Účet obchodníka a nastavení" title="Účet obchodníka a nastavení"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg><span>Obchodník</span><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg></button>
+   <div class="uxEnd"><span id="cloudStatus" role="status" data-context="editor" hidden></span><button type="button" aria-controls="uxAccountMenu" aria-expanded="false" id="uxPerson" aria-label="Účet obchodníka a nastavení" title="Účet obchodníka a nastavení"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg><span>Obchodník</span><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg></button>
    <div id="uxAccountMenu" hidden><div class="uxAcctTitle"><strong>Obchodník</strong><small id="accountStatus"></small></div><button id="settingsBtn" type="button">Nastavení firmy</button><!-- office-logout --></div></div>
   </div>
 </div>
@@ -46,11 +46,15 @@
 <div class="mobilePriceValue"><span id="mobilePriceLabel">Cena bez DPH</span><strong id="mobilePrice" aria-live="polite" aria-atomic="true">—</strong></div>
 <div class="uxMobile">
 <button type="button" id="uxMobileClient" class="btn">Ukázat zákazníkovi</button>
-<button type="button" id="uxSaveMobile" class="btn" aria-label="Uložit nabídku">Uložit<span> nabídku</span></button>
+<button type="button" id="uxSaveMobile" class="btn" aria-label="Uložit verzi nabídky">Uložit<span> verzi</span></button>
 </div><a id="mobileSummaryLink" class="mobileSummaryLink" href="#resultSummary">Cena a čas</a>
 </div>
 </header>
 <main id="workspace">
+<section id="editorContext" class="editorContext" aria-label="Právě upravovaná nabídka">
+  <div class="editorIdentity"><p id="editorStage">Rozpracovaný koncept</p><h1 id="editorCustomer">Nová nabídka</h1><p id="editorReference">Bez čísla nabídky</p></div>
+  <div class="editorContextActions"><span id="editorSaveState" role="status" aria-live="polite" data-state="saved" data-full-message="Koncept uložen v zařízení" title="Koncept uložen v zařízení" aria-label="Koncept uložen v zařízení">✓ Uloženo</span><button type="button" id="openDraftsBtn" class="btn">Rozpracované nabídky</button></div>
+</section>
 <div id="cloudWarning" class="alert error" role="status" hidden>
 <span id="cloudMessage"></span>
 <button id="cloudRetry" class="btn" type="button">Zopakovat uložení</button>
@@ -75,8 +79,8 @@
 <div class="workspaceLayout">
 <div class="workspaceInputs">
 <div id="workspaceTabs" class="workspaceTabs" role="tablist" aria-label="Část nabídky">
-<button id="tab_customer" type="button" role="tab" aria-selected="false" aria-controls="customerPanel" data-workspace-tab="customer" tabindex="-1">Zákazník a nabídka</button>
 <button id="tab_calculation" type="button" role="tab" aria-selected="true" aria-controls="calculationPanel" data-workspace-tab="calculation">Kalkulace</button>
+<button id="tab_customer" type="button" role="tab" aria-selected="false" aria-controls="customerPanel" data-workspace-tab="customer" tabindex="-1">Zákazník a nabídka</button>
 <button id="tab_comparison" type="button" role="tab" aria-selected="false" aria-controls="comparisonPanel" data-workspace-tab="comparison" tabindex="-1">Varianty a úspora</button>
 </div>
 <section id="calculationPanel" class="workspaceTabPanel" role="tabpanel" aria-labelledby="tab_calculation">
@@ -158,8 +162,9 @@ Rozměry a typ izolace</h2></div>
 <button id="newOfferBtn" type="button">+ Nová nabídka</button>
 <div id="pricingControls">
 <div class="pricingHeader"><span id="strategyTitle">Cenová strategie</span><div id="vatControl"></div></div>
-<div id="job_strategy" role="group" aria-labelledby="strategyTitle"></div>
-<div id="priceInputs"></div>
+<div id="job_strategy" role="group" aria-labelledby="strategyTitle"><div id="presetStrategies"></div>
+<details id="adjustPrice" class="adjustPrice"><summary>Upravit cenu</summary><div id="advancedStrategies" role="group" aria-label="Vlastní cena nabídky"></div><div id="priceInputs"></div></details></div>
+<div class="repriceAction"><button id="repriceCurrent" type="button" class="btn">Přepočítat aktuálními sazbami</button><small id="rateSnapshotNote">Sazby tohoto konceptu</small></div>
 </div>
 <section id="economySection" class="section" aria-labelledby="economyTitle">
 <div class="sectionTitle"><h2 id="economyTitle">Ekonomika zakázky</h2><span class="comparisonMeta">Bez DPH</span></div>
@@ -175,7 +180,8 @@ Rozměry a typ izolace</h2></div>
 </div>
 <div class="quoteFooter">
 <div class="quoteActions">
-<button id="saveJob" type="button" class="btn primary"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3h12l5 5v13H3V3zm3 0v7h9V3m-9 18v-7h10v7"/></svg>Uložit nabídku</button>
+<button id="saveJob" type="button" class="btn primary"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3h12l5 5v13H3V3zm3 0v7h9V3m-9 18v-7h10v7"/></svg><span id="saveJobLabel">Uložit verzi nabídky</span></button>
+<div id="saveRequirements" class="saveRequirements" aria-live="polite"></div>
 <button class="btn" type="button" id="uxClient">Ukázat zákazníkovi</button>
 <button class="btn primary" id="printBtn" type="button">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
@@ -230,6 +236,16 @@ Rozměry a typ izolace</h2></div>
 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="m3 6 9 7 9-7"/></svg>Připravit poptávku</a>
 </section>
 </main>
+<dialog id="draftDialog" class="editorDialog" aria-labelledby="draftDialogTitle">
+<div class="dialogHead"><h2 id="draftDialogTitle">Rozpracované nabídky</h2><button class="btn" id="closeDrafts" type="button">Zavřít</button></div>
+<p>Koncepty se ukládají průběžně. Otevřením jiného konceptu nepřijdete o ten současný.</p><div id="draftList" class="draftList"></div>
+</dialog>
+<dialog id="repriceDialog" class="editorDialog" aria-labelledby="repriceTitle">
+<h2 id="repriceTitle">Přepočítat podle aktuálních sazeb?</h2>
+<p>Porovnání platí pro nynější zadání. Uložené verze nabídek a jejich PDF zůstanou beze změny.</p>
+<dl id="repriceComparison" class="repriceComparison"></dl><p id="repriceWarning" role="status"></p>
+<div class="dialogActions"><button type="button" id="cancelReprice" class="btn">Ponechat původní sazby</button><button type="button" id="applyReprice" class="btn primary">Použít nové sazby</button></div>
+</dialog>
 <div id="settingsOverlay" hidden>
 <section id="settings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
 <div class="dialogHead">
@@ -237,6 +253,7 @@ Rozměry a typ izolace</h2></div>
 <button class="btn" id="closeSettings" type="button">Hotovo</button>
 </div>
 <div class="dialogBody">
+<p id="settingsScopeNotice" class="settingsScopeNotice">Nastavení pro nové nabídky.</p>
 <details class="section" id="mapySettings">
 <summary>Doprava a Mapy.com</summary>
 <div id="mapyRateFields" class="fields"></div>
@@ -296,10 +313,11 @@ Rozměry a typ izolace</h2></div>
 <details class="section">
 <summary>Záloha a obnova</summary>
 <div class="backupTools">
-<p>Záloha obsahuje nastavení obou dodavatelů a aktuální nabídku včetně zákazníka a loga. Seznam uložených zakázek je oddělený.</p>
-<button class="btn" type="button" id="exportBackup">Stáhnout zálohu JSON</button>
+<p>Úplná záloha obsahuje nastavení, všechny koncepty, verze nabídek, zakázky a původní PDF i přílohy. Obnova otevře samostatnou místní kopii a zachová současná data.</p>
+<button class="btn" type="button" id="exportBackup">Stáhnout úplnou zálohu</button>
 <label for="importBackup">Obnovit ze zálohy JSON</label>
 <input id="importBackup" type="file" accept="application/json,.json">
+<div id="backupCopies"></div>
 <small id="backupStatus" role="status">
 </small>
 </div>
@@ -348,8 +366,11 @@ Rozměry a typ izolace</h2></div>
 </article>
 <script src="./js/calculator.js">
 </script>
+<script src="./js/customer-contact.js"></script>
 <script src="./js/storage.js">
 </script>
+<script src="./js/backup.js"></script>
+<script src="./js/offer-numbers.js"></script>
 <script src="./js/workspace-sync.js"></script>
 <script src="./js/offers.js">
 </script>

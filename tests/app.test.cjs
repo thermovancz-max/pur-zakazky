@@ -269,7 +269,7 @@ test('workspace tabs move focus with arrows and Home/End while maintaining acces
   let focused;
   assert.equal(doc.getElementById('workspaceTabs').getAttribute('role'), 'tablist');
   assert.deepEqual(Array.from(doc.querySelectorAll('#workspaceTabs button'), tab => tab.textContent),
-    ['Zákazník a nabídka', 'Kalkulace', 'Varianty a úspora']);
+    ['Kalkulace', 'Zákazník a nabídka', 'Varianty a úspora']);
   for (const [name, tab] of Object.entries(tabs)) {
     tab.addEventListener('focus', () => { focused = name; });
     assert.equal(tab.getAttribute('role'), 'tab');
@@ -281,15 +281,14 @@ test('workspace tabs move focus with arrows and Home/End while maintaining acces
   assert.equal(focused, 'calculation');
   assertWorkspaceTab(app, 'calculation');
   for (const [from, key, destination] of [
-    ['calculation', 'ArrowRight', 'comparison'],
-    ['comparison', 'ArrowRight', 'customer'],
-    ['customer', 'ArrowRight', 'calculation'],
-    ['calculation', 'ArrowLeft', 'customer'],
-    ['customer', 'ArrowLeft', 'comparison'],
-    ['comparison', 'Home', 'customer'],
-    ['customer', 'End', 'comparison'],
-    ['comparison', 'ArrowLeft', 'calculation'],
-    ['calculation', 'ArrowLeft', 'customer'],
+    ['calculation', 'ArrowRight', 'customer'],
+    ['customer', 'ArrowRight', 'comparison'],
+    ['comparison', 'ArrowRight', 'calculation'],
+    ['calculation', 'ArrowLeft', 'comparison'],
+    ['comparison', 'ArrowLeft', 'customer'],
+    ['customer', 'Home', 'calculation'],
+    ['calculation', 'End', 'comparison'],
+    ['comparison', 'ArrowLeft', 'customer'],
   ]) {
     const event = Object.assign(new app.dom.Event('keydown', { bubbles: true, cancelable: true }), { key });
     tabs[from].dispatchEvent(event);
@@ -465,7 +464,7 @@ test('new offer returns to calculation, retains company settings and forgets the
   assert.equal(app.read('r.crewCost'), 7312);
   assert.equal(app.read('r.offerTerms'), 'Vlastní podmínky.');
   assert.ok(!app.read('j.customer'));
-  assert.equal(app.read('j.number'), '');
+  assert.equal(app.read('j.number'), 'N0002');
   assert.equal(app.read('j.date'), app.read('today()'));
 });
 
@@ -560,7 +559,7 @@ test('fractional thickness agrees across the selection controls, headline and of
   const minus = app.document.querySelector('button[data-variant]');
   assert.match(minus.textContent, /210,5 mm/);
   minus.click();
-  for (const selector of ['.variantCard.selected h3', '#jobSpec', '#priceSummary h1']) {
+  for (const selector of ['.variantCard.selected h3', '#jobSpec', '#priceSummary h2']) {
     assert.match(app.document.querySelector(selector).textContent, /210,5 mm/);
   }
   app.document.getElementById('printBtn').click();
@@ -611,7 +610,7 @@ function updatePlatform() {
   return { calls, workerEvents, options: { secure: true, navigator: { serviceWorker }, reload: () => { calls.reloads += 1; } } };
 }
 
-for (const [bad, raw] of [['draft', '{"broken'], ['settings', '{"version":2,"rates":{"crewCost":12345}}']]) {
+for (const [bad, raw] of [['drafts', '{"broken'], ['settings', '{"version":2,"rates":{"crewCost":12345}}']]) {
   test('preserves the healthy sibling and protects unreadable ' + bad + ' through autosaves and updates', async () => {
     const seed = appHarness();
     seed.input('rates_supplier', 'Uložený dodavatel');
@@ -622,15 +621,15 @@ for (const [bad, raw] of [['draft', '{"broken'], ['settings', '{"version":2,"rat
     let confirmed = false;
     const app = appHarness({}, { stored: seed.stored, ...platform.options, confirm: () => confirmed });
     const doc = app.document;
-    assert.equal(app.read(bad === 'draft' ? 'r.supplier' : 'j.customer'), bad === 'draft' ? 'Uložený dodavatel' : 'Uložený zákazník');
+    assert.equal(app.read(bad === 'drafts' ? 'r.supplier' : 'j.customer'), bad === 'drafts' ? 'Uložený dodavatel' : 'Uložený zákazník');
     doc.getElementById('settingsBtn').click();
     doc.getElementById('closeSettings').click();
     assert.equal(app.read('save()'), true, 'untouched fallback can safely reload');
-    const healthyInput = bad === 'draft' ? 'rates_supplier' : 'job_customer';
-    const healthy = bad === 'draft' ? 'settings' : 'draft';
+    const healthyInput = bad === 'drafts' ? 'rates_supplier' : 'job_customer';
+    const healthy = bad === 'drafts' ? 'settings' : 'draft';
     app.input(healthyInput, 'Uložená změna');
     assert.ok(app.stored.get(KEYS[healthy]).includes('Uložená změna'));
-    const unsavedInput = bad === 'draft' ? 'job_customer' : 'rates_supplier';
+    const unsavedInput = bad === 'drafts' ? 'job_customer' : 'rates_supplier';
     app.input(unsavedInput, 'Úprava jen v této kartě');
     assert.equal(app.stored.get(KEYS[bad]), raw);
     for (const handler of app.handlers.load) await handler();
@@ -642,12 +641,12 @@ for (const [bad, raw] of [['draft', '{"broken'], ['settings', '{"version":2,"rat
     assert.equal(app.stored.get(KEYS[bad]), raw);
     assert.equal(doc.getElementById('storageWarning').hidden, false);
     assert.match(doc.getElementById('storageMessage').textContent, /zálohu/);
-    doc.getElementById('exportBackup').click();
+    app.read('exportBackup()');
     assert.match(await app.downloads.at(-1).text(), /Úprava jen v této kartě/);
     doc.getElementById('printBtn').click();
     assert.match(doc.getElementById('previewContent').textContent, /Úprava jen v této kartě/);
     doc.getElementById('closePreview').click();
-    if (bad === 'draft') {
+    if (bad === 'drafts') {
       const input = doc.getElementById('importBackup');
       input.files = [app.downloads.at(-1)];
       await app.read('restoreBackup({ target: $("importBackup") })');
@@ -688,8 +687,22 @@ test('two app contexts preserve newer rates and customer when the stale tab clos
 test('a stale edited tab retains exportable local changes, blocks update and offers an explicit reload', async () => {
   const newer = appHarness();
   const platform = updatePlatform();
-  let discard = false;
-  const stale = appHarness({}, { stored: newer.stored, ...platform.options, confirm: () => discard });
+  let discard = false, appConfirmations = 0, browserConfirmations = 0;
+  const stale = appHarness({}, { stored: newer.stored, ...platform.options,
+    confirm: () => { appConfirmations++; return discard; },
+    // Model the browser boundary: reload runs beforeunload and the user may cancel.
+    reload() {
+      const event = { defaultPrevented: false, returnValue: undefined,
+        preventDefault() { this.defaultPrevented = true; } };
+      for (const handler of stale.handlers.beforeunload || []) handler(event);
+      if (event.defaultPrevented) {
+        browserConfirmations++;
+        assert.equal(event.returnValue, '');
+        if (!discard) return;
+      }
+      platform.options.reload();
+    },
+  });
   const doc = stale.document;
   for (const handler of stale.handlers.load) await handler();
   newer.input('job_customer', 'Novější zákazník');
@@ -704,7 +717,7 @@ test('a stale edited tab retains exportable local changes, blocks update and off
   assert.equal(platform.calls.reloads, 0);
   assert.deepEqual(newer.stored, persisted);
   assert.match(doc.getElementById('storageMessage').textContent, /jiná karta.*zálohu/);
-  doc.getElementById('exportBackup').click();
+  stale.read('exportBackup()');
   const backup = JSON.parse(await stale.downloads.at(-1).text());
   assert.equal(backup.state.job.customer, 'Místní zákazník');
   assert.equal(backup.state.rates.crewCost, 7812);
@@ -715,5 +728,7 @@ test('a stale edited tab retains exportable local changes, blocks update and off
   discard = true;
   reload.click();
   assert.equal(platform.calls.reloads, 1);
+  assert.equal(browserConfirmations, 2, 'one browser confirmation for each explicit attempt');
+  assert.equal(appConfirmations, 0, 'there is no duplicate application confirmation');
   assert.deepEqual(newer.stored, persisted);
 });

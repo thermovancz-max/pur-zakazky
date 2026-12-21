@@ -49,9 +49,14 @@ async function exercise(cycles) {
     console.log(mode, offline ? 'offline restart' : 'online start', 'ready');
   }
   const input = (key, value) => page.fill('#job_' + key, String(value));
-  const select = (key, value) => key === 'strategy'
-    ? page.click('#job_strategy [data-preset="' + value + '"]')
-    : page.selectOption('#job_' + key, value);
+  const select = async (key, value) => {
+    if (key !== 'strategy') return page.selectOption('#job_' + key, value);
+    const advanced = page.locator('#adjustPrice');
+    if (Number(value) >= 5 && !(await advanced.evaluate(element => element.open))) {
+      await advanced.locator('summary').click();
+    }
+    return page.click('#job_strategy [data-preset="' + value + '"]');
+  };
   const screenshot = name => page.screenshot({ path: path.join(out, mode + '-' + name + '.png') });
   const enterClient = () => page.locator('#uxMobileClient:visible, #uxClient:visible').click();
   async function leaveClient() {
@@ -128,7 +133,7 @@ async function exercise(cycles) {
   try {
     await launch();
     assert.deepEqual(await page.locator('#workspaceTabs button').allTextContents(),
-      ['Zákazník a nabídka', 'Kalkulace', 'Varianty a úspora']);
+      ['Kalkulace', 'Zákazník a nabídka', 'Varianty a úspora']);
     assert.equal(await page.locator('#workspaceTabs [aria-selected=true]').innerText(), 'Kalkulace');
     assert.equal(await page.locator('#job_strategy button').count(), 7);
     for (const id of ['clientContact', 'energyPeriod', 'clientPdf']) assert.ok(await page.isHidden('#' + id));
@@ -403,7 +408,7 @@ async function exercise(cycles) {
     await page.click('#newOfferBtn');
     await page.click('#uxOffers');
     await page.locator('.offerRow .offerFacts').click();
-    await page.locator('.offerDetailTools [data-act^=quote-open-]').click();
+    await page.locator('.offerDetailTools [data-act^=quote-revise-]').click();
     assert.equal(await page.inputValue('#job_advancePercent'), '30');
     assert.equal(await page.inputValue('#job_customer'), customer);
     assert.equal(await page.inputValue('#job_detail'), '');

@@ -112,12 +112,24 @@ async function download(page, action) {
   return fs.readFile(await file.path());
 }
 
-async function waitForSavedQuote(page, number) {
+async function waitForSavedQuote(page, number, excludeId = '') {
   const result = await page.waitForFunction(
-    (value) => PURStorage.readArchive(localStorage).find((row) => row.state.job.number === value)?.id,
-    number
+    ({ value, exclude }) => PURStorage.readArchive(localStorage).find((row) => row.state.job.number === value && row.id !== exclude)?.id,
+    { value: number, exclude: excludeId }
   );
   return result.jsonValue();
+}
+
+async function openSharedDraft(page, draftId) {
+  const ownDraftId = await page.evaluate(() => state.draftMeta.id);
+  assert.notEqual(ownDraftId, draftId, 'A remote concept must not silently replace this device’s active concept');
+  await page.click('#uxOffers');
+  await page.selectOption('#offerFilter', 'drafts');
+  await control(page, 'draft-open-' + draftId).click();
+  await page.click('#tab_customer');
+  assert.equal(await page.inputValue('#job_customer'), 'Adam Zkušební');
+  assert.equal(await page.evaluate(() => state.draftMeta.id), draftId);
+  assert.equal(await page.evaluate(id => PURStorage.listDrafts(localStorage, { includeArchived: true }).some(draft => draft.id === id), ownDraftId), true);
 }
 
 async function scheduleJob(page) {
@@ -140,28 +152,41 @@ async function scheduleJob(page) {
   await page.fill('#job_address', 'Ukázková 1, Jeseník');
   await page.fill('#job_distance', '50');
   await page.click('#tab_customer');
-  await page.fill('#job_number', 'N-2026-098');
   await page.fill('#job_customer', 'Jiří Nabídkový');
   await page.click('#saveJob');
-  const first = await waitForSavedQuote(page, 'N-2026-098');
-  await page.click('#uxOffer');
+  const first = await waitForSavedQuote(page, 'N0001');
+  const firstPdf = await download(page, 'ux-saved-pdf-' + first);
+  assert.equal(await page.evaluate(id => PURStorage.readArchive(localStorage).find(row => row.id === id).revision, first), 1);
+  await control(page, 'ux-info-' + first).click();
+  await control(page, 'quote-revise-' + first).click();
+  await page.click('#tab_calculation');
+  await page.fill('#job_area', '125');
+  await page.click('#saveJob');
+  const firstRevision = await waitForSavedQuote(page, 'N0001', first);
+  assert.notEqual(firstRevision, first);
+  assert.equal(await page.evaluate(id => PURStorage.readArchive(localStorage).find(row => row.id === id).revision, firstRevision), 2);
+  assert.match(await page.locator('.offerRow .revisionTag').first().innerText(), /^V02/);
+  const firstRevisionPdf = await download(page, 'ux-saved-pdf-' + firstRevision);
+  await control(page, 'new-offer').click();
+  await page.fill('#job_address', 'Ukázková 1, Jeseník');
+  await page.fill('#job_distance', '50');
   await page.click('#tab_customer');
-  await page.fill('#job_number', 'N-2026-099');
   await page.fill('#job_customer', 'Adam Zkušební');
   await page.fill('#job_customerAddress', 'Ukázková 2, Jeseník');
   await page.check('#job_advance');
   await page.click('#saveJob');
-  const second = await waitForSavedQuote(page, 'N-2026-099');
+  const second = await waitForSavedQuote(page, 'N0002');
   await page.evaluate(() => window.purCloud.flush());
   await page.click('#uxOffers');
-  const firstPdf = await download(page, 'ux-saved-pdf-' + first);
+  await page.selectOption('#offerFilter', 'all');
+  assert.deepEqual(await download(page, 'ux-saved-pdf-' + first), firstPdf, 'R01 PDF is unchanged after R02');
   const original = await download(page, 'ux-saved-pdf-' + second);
   assert.equal(firstPdf.subarray(0, 5).toString(), '%PDF-');
   assert.equal(original.subarray(0, 5).toString(), '%PDF-');
   await control(page, 'quote-accept-' + second).click();
-  await page.waitForSelector('#acceptedOn');
-  await page.fill('#draftTerm', 'Do 10 dnů od potvrzení');
-  await control(page, 'accept').click();
+  await page.waitForSelector('#officeContract');
+  await page.locator('#editContract > summary').click();
+  await page.fill('#f-contractTerm', 'Do 10 dnů od potvrzení');
   const offer = await download(page, 'download-offer');
   assert.deepEqual(offer, original);
   // Use only generated test bytes as a stand-in for a signed contract scanned by the office.
@@ -171,7 +196,7 @@ async function scheduleJob(page) {
     mimeType: 'application/pdf',
     buffer: firstPdf,
   });
-  await page.locator('#officeContract [data-act^="doc-"]').waitFor().catch(async (error) => {
+  await page.getByRole('button', { name: 'Náhled podepsané smlouvy' }).waitFor().catch(async (error) => {
     const snapshot = await page.evaluate(async () => {
       const host = document.getElementById('ordersRoot');
       const root = host.shadowRoot;
@@ -197,7 +222,15 @@ async function scheduleJob(page) {
   await page.selectOption('#workerId', employee);
   await control(page, 'move').click();
   await page.waitForSelector('#ordersRoot:not([aria-busy])');
-  return { offer, first, second, firstPdf };
+  // Reopen the accepted offer's working concept with a harmless contact update.
+  // Another device must choose this concept explicitly; it must not replace its own active draft.
+  await page.click('#uxOffer');
+  await page.click('#tab_customer');
+  await page.fill('#job_customerPhone', '+420 777 123 456');
+  await page.fill('#job_customerEmail', 'zakaznik@example.invalid');
+  await page.evaluate(() => window.purCloud.flush());
+  const draftId = await page.evaluate(() => state.draftMeta.id);
+  return { offer, first, firstRevision, second, firstPdf, firstRevisionPdf, draftId };
 }
 
 async function signJob(page) {
@@ -205,7 +238,9 @@ async function signJob(page) {
   await page.fill('#f-cycles', '3250');
   await page.locator('#workNotes > summary').click();
   await page.setInputFiles('#photos', logoFile);
-  await page.waitForSelector('#work .docs button:has-text("icon-192.png")');
+  await page.waitForSelector('#work .photoGrid .photoPreview:has-text("icon-192.png")');
+  await page.waitForSelector('#work .photoPreview img');
+  await page.check('#f-scopeConfirmed');
   await page.check('[name=result][value=clean]');
   await control(page, 'sign').click();
   await page.fill('#statementAtSigning', 'Pilot: zkušební vyjádření zákazníka.');
@@ -223,7 +258,8 @@ async function signJob(page) {
   assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
   await page.waitForSelector('dialog.receipt');
   await control(page, 'close').click();
-  await control(page, 'again').waitFor();
+  await control(page, 'latest-protocol').waitFor();
+  assert.equal(await page.locator('#completedDetails').getAttribute('open'), null);
   return bytes;
 }
 
@@ -292,7 +328,7 @@ async function run() {
       return page;
     }
     const creator = await signIn();
-    const { offer, first, second, firstPdf } = await scheduleJob(creator);
+    const { offer, first, firstRevision, second, firstPdf, firstRevisionPdf, draftId } = await scheduleJob(creator);
     const [planned] = await localJobs(creator);
     assert.equal(planned.phase, 2);
     const storedPlan = await archive.get(planned.id);
@@ -310,34 +346,38 @@ async function run() {
     assert.equal(items.find((i) => i.key === 'settings').value.rates.contractTemplate, contractTemplate);
     const logo = 'data:image/png;base64,' + (await fs.readFile(logoFile)).toString('base64');
     assert.equal(items.find((i) => i.key === 'settings').value.rates.logo, logo);
-    assert.equal(items.find((i) => i.key === 'draft').value.job.customer, 'Adam Zkušební');
-    assert.equal(items.filter((i) => i.key.startsWith('quote:')).length, 2);
-    const offerKeys = [first, second];
+    assert.equal(items.find((i) => i.key === 'draft:' + draftId).value.job.customer, 'Adam Zkušební');
+    assert.equal(items.filter((i) => i.key.startsWith('quote:')).length, 3);
+    const offerKeys = [first, firstRevision, second];
     for (const id of offerKeys) {
       const { pdf } = items.find((item) => item.key === 'quote:' + id).value;
       assert.equal(uploadCalls.get(pdf.id), 1);
       assert.deepEqual(
         Buffer.from(await (await archive.quotePdf(id)).arrayBuffer()),
-        id === first ? firstPdf : offer
+        id === first ? firstPdf : id === firstRevision ? firstRevisionPdf : offer
       );
     }
     archive = connect();
     app = preview(worker, { origin, password, archive, applicators });
     assert.equal((await creator.request.get(origin + '/api/evidence')).status(), 401);
     const a = await signIn();
-    assert.equal(await a.evaluate(() => r.crewCost), 7031);
-    assert.equal(await a.evaluate(() => r.logo), logo);
-    assert.equal(await a.evaluate(() => r.contractTemplate), contractTemplate);
-    await a.click('#tab_customer');
-    assert.equal(await a.inputValue('#job_customer'), 'Adam Zkušební');
-    assert.equal(await a.evaluate(() => PURStorage.readArchive(localStorage).length), 2);
+    assert.equal(await a.evaluate(() => PURStorage.readSettings(localStorage, PURCalculator.DEFAULT).crewCost), 7031);
+    assert.equal(await a.evaluate(() => PURStorage.readSettings(localStorage, PURCalculator.DEFAULT).logo), logo);
+    assert.equal(await a.evaluate(() => PURStorage.readSettings(localStorage, PURCalculator.DEFAULT).contractTemplate), contractTemplate);
+    await openSharedDraft(a, draftId);
+    assert.equal(await a.evaluate(() => PURStorage.readArchive(localStorage).length), 3);
     await verifyNavigationWhileLoading(a);
     await a.click('#uxOffers');
+    await a.selectOption('#offerFilter', 'all');
     assert.deepEqual(await download(a, 'ux-saved-pdf-' + first), firstPdf);
-    // The accepted quote has moved to Zakázky. Its original remains separately available in evidence.
+    assert.deepEqual(await download(a, 'ux-saved-pdf-' + firstRevision), firstRevisionPdf);
+    assert.deepEqual(await download(a, 'ux-saved-pdf-' + second), offer);
+    // An accepted offer remains searchable with its exact PDF and a link to its job.
     const restoredOffer = await a.request.get(origin + '/api/workspace/quotes/' + second + '/pdf');
     assert.equal(restoredOffer.status(), 200);
     assert.deepEqual(await restoredOffer.body(), offer);
+    await a.selectOption('#offerFilter', 'latest');
+    assert.equal(await a.locator('[data-act="offer-job-' + planned.id + '"]').count(), 1);
     await a.fill('#find', 'jiri');
     assert.match(await a.locator('.offerRow').innerText(), /Nabídkový/);
     await a.fill('#find', '');
@@ -357,7 +397,7 @@ async function run() {
     await control(a, 'previous-period').click();
     const month = await a.innerText('#periodLabel');
     await a.locator('.calendarJob').first().click();
-    await a.waitForSelector('#officeContract');
+    await a.waitForSelector('#officeContract', { state: 'attached' });
     await control(a, 'back-overview').click();
     await a.waitForSelector('#calendarDays.calendarMonth');
     assert.equal(await a.innerText('#periodLabel'), month);
@@ -375,6 +415,7 @@ async function run() {
     assert.equal(await field.locator('#orderList, #registerBtn, .calendarBooking').count(), 0);
     await field.locator('.calendarJob').first().click();
     await field.waitForSelector('#f-cycles');
+    assert.equal(await field.getByRole('link', { name: 'Navigovat v Mapy.com' }).count(), 1);
     assert.equal(await field.locator('#officeContract, #f-actualCost').count(), 0);
     assert.equal(await field.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     const signed = await signJob(field);
@@ -393,7 +434,7 @@ async function run() {
     await a.click('#orderList');
     if (!(await a.locator('#calendarDays').isVisible())) await control(a, 'list').click();
     await a.locator('.calendarJob.completed').first().click();
-    await a.waitForSelector('#officeContract');
+    await a.waitForSelector('#officeContract', { state: 'attached' });
 
     async function save(page, expectedStatus) {
       if ((await page.locator('#jobExtras').getAttribute('open')) === null)
@@ -411,9 +452,12 @@ async function run() {
 
     await a.locator('#jobExtras > summary').click();
     assert.match(await a.locator('#evidenceState').innerText(), new RegExp('Verze ' + signedVersion));
+    await a.locator('#completedDetails > summary').click();
     assert.deepEqual(await download(a, 'download-offer'), offer);
     assert.deepEqual(await download(a, 'latest-protocol'), signed);
-    assert.deepEqual(await download(a, 'doc-' + storedContract.id), firstPdf);
+    await control(a, 'contract').click();
+    assert.deepEqual(await download(a, 'pdf'), firstPdf);
+    await control(a, 'close').click();
     const photo = local.documents.find(({ kind }) => kind === 'photo');
     assert.deepEqual(await download(a, 'doc-' + photo.id), await fs.readFile(logoFile));
     assert.deepEqual(
@@ -424,8 +468,7 @@ async function run() {
     assert.ok(sheets.files().length >= local.documents.length + 2);
     const b = await signIn();
     assert.deepEqual(await localJobs(b), []);
-    await b.click('#tab_customer');
-    assert.equal(await b.inputValue('#job_customer'), 'Adam Zkušební');
+    await openSharedDraft(b, draftId);
     await b.click('#orderList');
     await control(b, 'all-jobs').click();
     await b.fill('#find', 'zkusebni');
@@ -433,14 +476,16 @@ async function run() {
     await b.locator('.registerEntry').waitFor();
     assert.equal(await b.locator('.registerEntry').count(), 1);
     await b.locator('.registerEntry').click();
-    await b.waitForSelector('#officeContract');
+    await b.waitForSelector('#officeContract', { state: 'attached' });
     assert.ok(await b.isVisible('#f-actualCost'));
     assert.equal(await b.locator('.jobScope').count(), 1);
     assert.equal(await b.locator('[data-act=work-view]').count(), 0);
     assert.equal(await b.getByLabel('Skutečná spotřeba (cykly)', { exact: true }).count(), 1);
     assert.equal(await b.locator('#f-cycles').inputValue(), '3250');
-    assert.equal(await b.locator('#handover .customerStatement p').textContent(), local.form.customerStatement);
-    assert.equal(await b.locator('#handover [data-act="latest-protocol"]').count(), 1);
+    assert((await b.locator('.completionSummary').textContent()).includes(local.form.customerStatement));
+    assert.equal(await b.locator('.completionSummary [data-act="latest-protocol"]').count(), 1);
+    assert.equal(await b.locator('#f-person').count(), 0);
+    assert.equal(await b.locator('#completedDetails').getAttribute('open'), null);
     assert.equal(await b.locator('[data-act="doc-' + photo.id + '"]').count(), 1);
     assert.equal(await b.locator('[data-act="doc-' + protocol.id + '"]').count(), 0);
     await b.setViewportSize({ width: 390, height: 844 });
@@ -453,7 +498,7 @@ async function run() {
     assert.equal(await b.inputValue('#find'), 'zkusebni');
     assert.equal(await b.inputValue('#filterPhase'), 'done');
     await b.locator('.registerEntry').click();
-    await b.waitForSelector('#officeContract');
+    await b.waitForSelector('#officeContract', { state: 'attached' });
     await b.locator('#jobExtras > summary').click();
     assert.match(await b.locator('#evidenceState').innerText(), new RegExp('Verze ' + signedVersion));
     assert.deepEqual(await download(b, 'latest-protocol'), signed);
@@ -482,7 +527,7 @@ async function run() {
     assert.equal((await localJobs(b))[0].form.actualCost, '42000');
     assert.deepEqual(errors, []);
     console.log(
-      'Server restart, settings, logo, contract template, draft, original offer PDFs, contract, dates, usage, photo, signed PDF and permissions OK'
+      'Server restart, settings, logo, contract template, explicit shared draft selection, immutable R01/R02 PDFs, contract, dates, scope confirmation, photo, signed PDF and permissions OK'
     );
   } finally {
     await browser?.close();

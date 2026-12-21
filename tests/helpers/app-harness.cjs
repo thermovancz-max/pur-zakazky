@@ -44,7 +44,8 @@ function appHarness(initialStorage = {}, options = {}) {
     confirm: options.confirm ?? (() => true),
   });
   const read = expression => vm.runInContext(expression, context);
-  for (const file of ['calculator', 'storage', 'offers', 'maps', 'routing', 'contract-template', 'app']) {
+  options.beforeScripts?.({ context, document, window, handlers, localStorage, dom });
+  for (const file of ['calculator', 'customer-contact', 'storage', 'offers', 'maps', 'routing', 'contract-template', ...(options.modulesBeforeApp || []), 'app']) {
     vm.runInContext(fs.readFileSync(path.join(repository, 'js', file + '.js'), 'utf8'), context, { filename: file + '.js' });
   }
   read('pdfScripts = Promise.resolve()');

@@ -37,7 +37,7 @@ body:not(.clientMode) #workspace .quoteActions{display:grid;grid-template-column
 body:not(.clientMode) #workspace .quoteActions .btn{padding:7px 5px;font-size:14px;min-height:44px;white-space:normal;line-height:1.2}
 #workspace .quoteControls #newOfferBtn{position:absolute;right:13px;top:12px;min-height:36px;border:1px solid #afdb8b73;border-radius:6px;padding:6px 10px;color:#d8f3ae;background:#ffffff08;cursor:pointer;font-weight:600}
 #workspace .quoteControls #newOfferBtn:hover{background:#ffffff21}
-body:not(.clientMode) #workspace .quoteHeading h1{padding-right:122px}
+body:not(.clientMode) #workspace .quoteHeading :is(h1,h2){padding-right:122px}
 body.clientMode #workspace :is(#uxClient,#newOfferBtn),body.clientMode #workspaceHeader .uxMobile,body.clientMode #settingsOverlay{display:none!important}
 #uxClient{border-color:#73967c;color:#174529}
 body:not(.clientMode) #workspace .quoteActions #printBtn{display:flex;gap:6px}
@@ -57,7 +57,7 @@ body.inOrders #uxTop{position:relative}
   #workspaceHeader .uxMobile button{min-height:42px;padding-inline:11px;background:#ffffff0b;color:#fff;border:1px solid #ffffff55}
   #workspaceHeader .uxMobile #uxMobileClient{background:#d6efad;color:#123820}
   body:not(.clientMode) #workspace .quoteControls #newOfferBtn,body:not(.clientMode) #workspace .quoteActions #uxClient{display:none}
-  body:not(.clientMode) #workspace .quoteHeading h1{padding-right:0}
+  body:not(.clientMode) #workspace .quoteHeading :is(h1,h2){padding-right:0}
   body:not(.clientMode) #workspace .quoteActions{grid-template-columns:1fr}
   #workspace #resultSummary,#workspace #alert{scroll-margin-top:135px}
 }
@@ -122,7 +122,7 @@ body.clientMode #workspace .quoteActions #saveJob{display:none!important}
 @media(max-width:1040px){
  body:not(.clientMode) #workspace .quoteActions #saveJob{display:none!important}
  body:not(.clientMode) #workspace .quoteControls #newOfferBtn{display:flex}
- body:not(.clientMode) #workspace .quoteHeading h1{padding-right:122px}
+ body:not(.clientMode) #workspace .quoteHeading :is(h1,h2){padding-right:122px}
  body:not(.clientMode) #workspace .quoteActions #printBtn{min-height:42px}
  #uxTop .uxRow{gap:14px}
 }
@@ -142,6 +142,7 @@ body.clientMode #workspace .quoteActions #saveJob{display:none!important}
 @media(max-width:340px){#uxTop .uxLogo{display:none}}
 
 #uxTop #cloudStatus:not([hidden]){order:initial;flex-basis:auto;max-width:175px}
+#uxTop #cloudStatus[data-context=editor],#uxTop #cloudStatus[data-context=job]{display:none}
 #uxTop #uxAccountMenu form{margin:0}
 #uxTop #uxAccountMenu button[type=submit]{color:#8e382c}
 #uxTop #settingsBtn{display:flex}
@@ -154,3 +155,87 @@ body.clientMode #uxTop{display:none!important}
 #uxTop [hidden],#workspace .offerActions[hidden],#workspace [aria-labelledby=archiveHeading][hidden]{display:none!important}
 #workspace #saveJob svg{width:17px;height:17px}
 @media print{body #uxTop,body.inOrders>#uxTop{display:none!important}}
+
+/* Offer workspace: one draft, one clear action, and a visible save state. */
+#workspace .editorContext {display:flex;align-items:flex-start;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;margin:0 0 18px;padding:2px 0 15px;border-bottom:1px solid #cbd9ce}
+#workspace .editorIdentity {min-width:0;flex:1 1 270px}
+#workspace .editorIdentity p {margin:0;color:#465c50;font-size:13px}
+#workspace .editorIdentity h1 {margin:4px 0;font-size:24px;line-height:1.2;color:#123426;overflow-wrap:anywhere}
+#workspace #editorStage {color:#356241;font-weight:650;font-size:12px;letter-spacing:.025em}
+#workspace .editorContextActions {display:flex;align-items:flex-end;flex-direction:column;gap:7px}
+#workspace #editorSaveState {font-size:12px;line-height:1.4;color:#345a42;max-width:310px;overflow-wrap:anywhere}
+#workspace #editorSaveState[data-state=saved] {color:#526658;white-space:nowrap}
+#workspace #editorSaveState[data-state=error],#workspace #editorSaveState[data-state=conflict] {color:#982d25;font-weight:700}
+#workspace #editorSaveState[data-state=pending] {color:#74520f}
+#workspace .saveRequirements {grid-column:1/-1;color:#e1ecd9;font-size:12px;line-height:1.4;margin:0}
+#workspace .saveRequirements p {margin:0 0 3px}
+#workspace .saveRequirements .requirementLinks {display:flex;flex-wrap:wrap;gap:3px 8px}
+#workspace .saveRequirements .requirementLink {text-align:left;background:none;border:0;color:#e4f6b8;text-decoration:underline;text-underline-offset:3px;font:inherit;min-height:28px;padding:3px 0;cursor:pointer}
+#workspace #job_strategy {display:block;margin:10px 0}
+#workspace #presetStrategies {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#workspace #advancedStrategies {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#workspace #job_strategy button {min-height:44px;font-size:13px;padding:6px 4px;line-height:1.25;grid-column:auto}
+#workspace #job_strategy button span {display:block;font-size:12px}
+#workspace .adjustPrice {margin:10px 0 0;border-top:1px solid #d5ded6}
+#workspace .adjustPrice>summary {min-height:44px;padding:12px 0;color:#234d34;cursor:pointer;font-weight:600;list-style-position:inside}
+#workspace .adjustPrice[open]>summary {padding-bottom:10px}
+#workspace #priceInputs {margin:8px 0 0}
+#workspace .repriceAction {display:flex;flex-direction:column;gap:6px;border-top:1px solid #e0e7e1;padding-top:10px}
+#workspace .repriceAction .btn {min-height:44px;color:#284f37;border-color:#c5d5c9;background:#f8faf6;font-size:13px}
+#workspace .repriceAction small {color:#506456;font-size:12px;line-height:1.4}
+#workspace #customerForm .customerSection>.fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+#workspace #customerForm .customerSection .span2 {grid-column:1/-1}
+#workspace #customerForm :is(#wrap_job_customerPhone,#wrap_job_customerEmail,#wrap_job_customerIco,#wrap_job_customerDic) {grid-column:span 1}
+#workspace #customerForm .customerBusiness .fields,#workspace #customerForm .offerIdentity .fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+#workspace #customerForm .customerBusiness {margin-bottom:14px}
+#workspace #customerForm .customerBusiness>summary {padding:12px 14px;min-height:44px;font-weight:600;cursor:pointer}
+#workspace #customerForm .customerBusiness>h3,#workspace #customerForm .offerIdentity>h3 {margin:0;padding:12px 14px;font-size:15px;background:#f2f6f1;border-bottom:1px solid #d5ded6}
+#workspace #customerForm .customerBusiness .span2,#workspace #customerForm .offerIdentity .span2 {grid-column:1/-1}
+#workspace .section {border-color:#b9ccbd;box-shadow:0 1px 3px #163c2012}
+#workspace .sectionTitle,#workspace .technicalSection>h3,#workspace .customerSection>h3,#workspace #offerOptions .section>h3 {background:#f1f5f0}
+#workspace .btn,#workspace .workspaceTabs button,#workspace .quoteControls #newOfferBtn {min-height:44px}
+#workspace :is(button,input,select,textarea,summary):focus-visible,.editorDialog :is(button,input,select,textarea,summary):focus-visible {outline:3px solid #387a4c;outline-offset:3px}
+#workspace .quoteActions :is(button):focus-visible {outline-color:#d6f39c;outline-offset:2px}
+#workspace .quoteActions #saveJob[disabled] {opacity:.65;cursor:not-allowed}
+.editorDialog {border:1px solid #a9bfaf;border-radius:12px;color:#1b3828;padding:22px;width:min(620px,calc(100vw - 28px));max-height:calc(100dvh - 40px);overflow:auto;box-shadow:0 15px 70px #102f2033}
+.editorDialog::backdrop {background:#102f2099}
+.editorDialog h2 {margin:0;font-size:22px}
+.editorDialog p {line-height:1.6;color:#415c4b}
+.editorDialog .dialogHead {display:flex;justify-content:space-between;align-items:center;gap:12px}
+.editorDialog .btn {min-height:44px}
+.draftList {display:grid;gap:9px}
+.draftEntry {display:grid;gap:4px;padding:13px 15px;text-align:left;background:#f4f8f1;border:1px solid #c8d8ca;border-radius:8px;color:#163c28;cursor:pointer;font:inherit;min-height:68px}
+.draftEntry strong {font-size:15px}.draftEntry small {font-size:12px;color:#506657}.draftEntry span {overflow-wrap:anywhere}
+.repriceComparison {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:20px 0}
+.repriceComparison>div {padding:14px 12px;border-radius:8px;background:#eef5e9}
+.repriceComparison dt {font-size:12px;color:#455f4c;line-height:1.5}
+.repriceComparison dd {font-size:20px;font-weight:700;margin:5px 0 0;color:#173b26;overflow-wrap:anywhere}
+.dialogActions {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:20px}
+.settingsScopeNotice {padding:12px 14px;margin:0 0 14px;background:#edf5e6;border-left:3px solid #6c9852;color:#2f4d36;line-height:1.5}
+body.clientMode #workspace :is(#editorContext,#saveRequirements),body.clientMode .editorDialog {display:none!important}
+@media (max-width:1040px) {
+ #workspace .saveRequirements {color:#365640}
+ #workspace .saveRequirements .requirementLink {color:#2c653c}
+ #workspace .editorContext {margin-bottom:14px}
+ #workspace #editorCustomer {font-size:22px}
+}
+@media (max-width:650px) {
+ #workspace .editorContext {gap:10px;margin:0 0 14px}
+ #workspace .editorIdentity {flex-basis:100%}
+ #workspace .editorContextActions {width:100%;flex-direction:row;align-items:center;justify-content:space-between;gap:10px}
+ #workspace .editorContextActions .btn {font-size:12px;padding:8px 10px;flex-shrink:0}
+ #workspace #editorSaveState {font-size:12px;max-width:48%}
+ #workspace .saveRequirements .requirementLink {min-height:44px;padding:5px 6px}
+ #workspace #customerForm .fields {grid-template-columns:1fr!important}
+ #workspace #customerForm .field {grid-column:1/-1!important}
+ #workspace :is(input:not([type=checkbox]),select),.editorDialog :is(input:not([type=checkbox]),select) {min-height:44px;font-size:16px}
+ #workspace .workspaceTabs button {font-size:12px;min-height:44px}
+ #workspace #job_strategy button {min-height:44px}
+ #workspace .quoteActions :is(#printBtn,#uxClient),#workspaceHeader .uxMobile button {min-height:44px!important}
+ .editorDialog {padding:16px;max-height:calc(100dvh - 28px)}
+ .repriceComparison {grid-template-columns:1fr;gap:8px}
+ .repriceComparison>div {display:flex;align-items:center;justify-content:space-between;gap:12px}
+ .repriceComparison dd {margin:0;font-size:18px}
+ .dialogActions {display:grid;grid-template-columns:1fr}
+}
+@media print {#editorContext,.editorDialog {display:none!important}}

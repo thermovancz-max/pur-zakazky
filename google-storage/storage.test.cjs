@@ -61,6 +61,47 @@ function workspaceChanges(id = 'ml-9q') {
   ];
 }
 
+test('Independent draft records round-trip through the real adapter and preserve optimistic concurrency per concept', async () => {
+  const db = memoryGoogle();
+  db.ctx.setup();
+  const { googleArchive } = await import('../integrations/google-archive.mjs');
+  const archive = googleArchive({ endpoint: 'https://script.google.com/macros/s/test/exec',
+    secret: db.values.get('PUR_STORAGE_SECRET'), fetchImpl: db.fetchImpl });
+  const makeDraft = (id, name) => {
+    const state = storage.defaults(calc.DEFAULT);
+    state.job.customer = name;
+    return { version: 1, id, job: state.job, rates: state.rates,
+      meta: { id, seriesId: id, baseQuoteId: null, archived: false,
+        createdAt: '2026-12-21T10:00:00.000Z', updatedAt: '2026-12-21T10:00:00.000Z' } };
+  };
+  const a = makeDraft('draft-a', 'První klient'), b = makeDraft('draft-b', 'Druhý klient');
+  await archive.saveWorkspace({ requestId: randomUUID(), changes: [
+    { key: 'draft:draft-a', expectedVersion: 0, value: a },
+    { key: 'draft:draft-b', expectedVersion: 0, value: b },
+  ] });
+  const rows = new Map((await archive.workspace()).items.map(item => [item.key, item]));
+  assert.deepEqual(rows.get('draft:draft-a').value, a);
+  assert.deepEqual(rows.get('draft:draft-b').value, b);
+  a.job.contact = 'Upraveno obchodníkem';
+  await archive.saveWorkspace({ requestId: randomUUID(), changes: [
+    { key: 'draft:draft-a', expectedVersion: 1, value: a },
+  ] });
+  await assert.rejects(archive.saveWorkspace({ requestId: randomUUID(), changes: [
+    { key: 'draft:draft-a', expectedVersion: 1, value: a },
+  ] }), { code: 'CONFLICT' });
+  b.meta.archived = true;
+  await archive.saveWorkspace({ requestId: randomUUID(), changes: [
+    { key: 'draft:draft-b', expectedVersion: 1, value: b },
+  ] });
+  const finalRows = new Map((await archive.workspace()).items.map(item => [item.key, item]));
+  assert.equal(finalRows.get('draft:draft-a').version, 2);
+  assert.equal(finalRows.get('draft:draft-b').value.meta.archived, true);
+  assert.equal(finalRows.has('draft'), false);
+  await assert.rejects(archive.saveWorkspace({ requestId: randomUUID(), changes: [
+    { key: 'draft:draft-c', expectedVersion: 0, value: a },
+  ] }), { code: 'INVALID' });
+});
+
 test('Workspace initializes alongside a live job archive and restores full values and tombstones', async () => {
   const db = memoryGoogle();
   db.ctx.setup();

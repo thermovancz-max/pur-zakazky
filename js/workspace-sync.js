@@ -1,4 +1,4 @@
-// Synchronization for the calculator's three existing storage records.
+// Shared settings, independent draft records and immutable offer snapshots. The active draft stays on this device.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports)
     module.exports = factory(root, require('./storage.js'), require('node:crypto').webcrypto);
@@ -9,12 +9,14 @@
   const metaKey = 'pur-kalkulacka-workspace-sync-v1';
   const lockKey = 'pur-kalkulacka-workspace-sync';
   const path = '/api/workspace';
-  const names = ['settings', 'draft', 'archive'];
-  const singleton = new Set(['settings', 'draft']);
+  // The number counter joins local concurrency checks, but never the shared payload.
+  const names = ['settings', 'draft', 'drafts', 'archive', 'offerNumber'];
+  const singleton = new Set(['settings']);
+  const isDraft = (key) => /^draft:[A-Za-z0-9_-]{1,100}$/.test(key);
   const quoteKey = (id) => 'quote:' + id;
   const isQuote = (key) => /^quote:[A-Za-z0-9_-]{1,100}$/.test(key);
   const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-  const isKey = (key) => typeof key === 'string' && (singleton.has(key) || isQuote(key));
+  const isKey = (key) => typeof key === 'string' && (singleton.has(key) || isDraft(key) || isQuote(key));
   const isVersion = (version) => Number.isSafeInteger(version) && version > 0;
   const isHash = (hash) => typeof hash === 'string' && /^(?:-|[a-f0-9]{64})$/.test(hash);
   const empty = { version: 0, hash: '-', value: null };
@@ -42,36 +44,77 @@
     );
   }
 
-  let quoteFiles;
-  function openQuoteFiles() {
-    return (quoteFiles ||= new Promise((resolve, reject) => {
-      if (!root.indexedDB) return reject(Error('Úložiště PDF v prohlížeči není dostupné.'));
-      const request = root.indexedDB.open(quoteFilesDb, 1);
-      request.onupgradeneeded = () => request.result.createObjectStore('files');
-      request.onsuccess = () => {
-        request.result.onversionchange = () => {
-          request.result.close();
-          quoteFiles = undefined;
+  function quoteRepository(options = {}) {
+    const selected = options.context || root.PURBackup?.context();
+    const name = selected?.databaseName(quoteFilesDb) || quoteFilesDb;
+    const driver = options.indexedDB || root.indexedDB || root.window?.indexedDB;
+    const check = () => selected?.assertCurrent();
+    let ready;
+    function open() {
+      return (ready ||= new Promise((resolve, reject) => {
+        if (!driver) return reject(Error('Úložiště PDF v prohlížeči není dostupné.'));
+        const request = driver.open(name, 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('files');
+        request.onsuccess = () => {
+          request.result.onversionchange = () => { request.result.close(); ready = undefined; };
+          resolve(request.result);
         };
-        resolve(request.result);
-      };
-      request.onerror = () => reject(Error('Úložiště PDF v prohlížeči se nepodařilo otevřít.'));
-      request.onblocked = () => reject(Error('Úložiště PDF blokuje jiné okno kalkulačky.'));
-    }).catch((error) => {
-      quoteFiles = undefined;
-      throw error;
-    }));
+        request.onerror = () => reject(Error('Úložiště PDF v prohlížeči se nepodařilo otevřít.'));
+        request.onblocked = () => reject(Error('Úložiště PDF blokuje jiné okno kalkulačky.'));
+      }).catch(error => { ready = undefined; throw error; }));
+    }
+    async function get(id, blob) {
+      check(); const database = await open(); check();
+      return new Promise((resolve, reject) => {
+        const transaction = database.transaction('files', blob ? 'readwrite' : 'readonly');
+        const store = transaction.objectStore('files');
+        const request = blob ? store.put(blob, id) : store.get(id);
+        transaction.oncomplete = () => resolve(request.result);
+        transaction.onabort = () => reject(Error('Soubor se nepodařilo uložit nebo přečíst v prohlížeči.'));
+      });
+    }
+    async function snapshot() {
+      check(); const database = await open(); check();
+      return new Promise((resolve, reject) => {
+        const transaction = database.transaction('files', 'readonly'), store = transaction.objectStore('files');
+        const keys = store.getAllKeys(), values = store.getAll();
+        transaction.oncomplete = () => resolve({ files: keys.result.map((id, index) => ({ id, blob: values.result[index] })) });
+        transaction.onabort = () => reject(Error('Úplný seznam PDF nelze načíst.'));
+      });
+    }
+    async function importSnapshot(snapshot) {
+      if (!selected?.staging) throw Error('PDF lze hromadně obnovit pouze do nové nepoužívané kopie.');
+      if (!Array.isArray(snapshot?.files) || new Set(snapshot.files.map(file => file.id)).size !== snapshot.files.length)
+        throw Error('Obnova PDF obsahuje neplatný seznam souborů.');
+      for (const file of snapshot.files) {
+        if (!fileId.test(file.id)) throw Error('Obnova PDF obsahuje neplatné ID.');
+        await verifyPdf(file.blob, file.blob?.size);
+        if (file.blob.size > maxPdf) throw Error('Obnovované PDF překračuje 12 MiB.');
+      }
+      const database = await open();
+      return new Promise((resolve, reject) => {
+        const transaction = database.transaction('files', 'readwrite'), store = transaction.objectStore('files');
+        transaction.oncomplete = () => resolve();
+        transaction.onabort = () => reject(Error('Úplnou kopii PDF se nepodařilo uložit.'));
+        try { store.clear(); for (const file of snapshot.files) store.add(file.blob, file.id); }
+        catch { transaction.abort(); }
+      });
+    }
+    async function destroy() {
+      if (!selected?.staging) throw Error('Aktivní úložiště PDF nelze odstranit.');
+      const database = await open(); database.close(); ready = undefined;
+      return new Promise((resolve, reject) => {
+        const request = driver.deleteDatabase(name);
+        request.onsuccess = () => resolve(); request.onerror = () => reject(request.error);
+        request.onblocked = () => reject(Error('Dočasnou kopii PDF blokuje jiné okno.'));
+      });
+    }
+    return { name, baseName: quoteFilesDb, get, snapshot, importSnapshot, destroy };
   }
-
+  let quoteFiles;
   async function localQuotePdf(id, blob) {
-    const database = await openQuoteFiles();
-    return new Promise((resolve, reject) => {
-      const transaction = database.transaction('files', blob ? 'readwrite' : 'readonly');
-      const store = transaction.objectStore('files');
-      const request = blob ? store.put(blob, id) : store.get(id);
-      transaction.oncomplete = () => resolve(request.result);
-      transaction.onabort = () => reject(Error('Soubor se nepodařilo uložit nebo přečíst v prohlížeči.'));
-    });
+    quoteFiles ||= quoteRepository();
+    return quoteFiles.get(id, blob);
   }
 
   async function verifyPdf(blob, size) {
@@ -115,6 +158,7 @@
   }
 
   function validValue(key, value) {
+    if (isDraft(key)) return value === null || (local.validDraft(value) && value.id === key.slice(6));
     if (isQuote(key))
       return (
         value === null ||
@@ -162,6 +206,7 @@
     locks = root.navigator?.locks,
   }) {
     function raw() {
+      storage.assertCurrent?.();
       return Object.fromEntries(names.map((name) => [name, storage.getItem(local.KEYS[name])]));
     }
 
@@ -173,8 +218,16 @@
         if (!validValue(key, value)) throw Error('Místní nastavení nebo nabídku nelze načíst.');
         values.set(key, value);
       }
-      const quotes = local.readArchive({ getItem: () => source.archive });
-      for (const quote of quotes) {
+      const drafts = local.readDraftRecords({ getItem: () => source.drafts });
+      for (const draft of drafts) values.set('draft:' + draft.id, draft);
+      const quotes = local.readArchive({ getItem: () => source.archive }, { raw: true });
+      // Resolve old series against the entire local archive, before the upload is split into batches.
+      const lineage = new Map(local.readArchive({ getItem: () => source.archive }).map(record => [record.id, record]));
+      for (const rawQuote of quotes) {
+        const normalized = lineage.get(rawQuote.id);
+        const quote = isQuote(quoteKey(rawQuote.seriesId)) && Number.isSafeInteger(rawQuote.revision) && rawQuote.revision > 0
+          ? rawQuote : { ...rawQuote, seriesId: normalized.seriesId, revision: normalized.revision,
+            baseQuoteId: normalized.baseQuoteId, versionId: normalized.versionId };
         const key = quoteKey(quote.id);
         if (!isQuote(key) || !validValue(key, quote) || values.has(key))
           throw Error('Seznam místních nabídek obsahuje neplatný odkaz nebo soubor PDF.');
@@ -195,7 +248,7 @@
           )
         );
         const seeds = Object.fromEntries(
-          Object.entries(data.seeds).filter(([key, hash]) => singleton.has(key) && isHash(hash))
+          Object.entries(data.seeds).filter(([key, hash]) => (singleton.has(key) || isDraft(key)) && isHash(hash))
         );
         const pending = data.pending;
         const validPending =
@@ -222,6 +275,8 @@
       initial = raw();
     } catch {}
     let started = false;
+    let bootstrapReady = false;
+    let paused = 0, pendingOnResume = false;
     let active;
     let timer;
     let queued = false;
@@ -232,8 +287,8 @@
     const stagedPdfs = new Set();
 
     const exclusive = (work) => (locks?.request ? locks.request(lockKey, work) : work());
-    const status = (message, { error = false, conflict = false, pending = false } = {}) => {
-      onStatus({ message, error, conflict, pending });
+    const status = (message, { error = false, conflict = false, pending = false, code } = {}) => {
+      onStatus({ message, error, conflict, pending, bootstrapReady, ...(code ? { code } : {}) });
     };
     const conflictsMatch = (confirmation, items) =>
       confirmation?.size === items.size &&
@@ -243,6 +298,8 @@
       storage.getItem(metaKey) === metaText;
 
     async function request(options, target = path) {
+      storage.assertCurrent?.();
+      if (storage.copyId) throw Error('Obnovená kopie je místní a neodesílá data do firmy.');
       if (!fetchImpl) throw Error('Firemní evidence není dostupná.');
       let response;
       try {
@@ -256,9 +313,12 @@
         throw Error('Spojení s firemní evidencí se přerušilo. Změny jsou v prohlížeči.');
       }
       if (response.status === 401) throw Error('Přihlášení vypršelo. Změny jsou v prohlížeči.');
-      if (response.status === 409) return null;
       if (!response.ok) {
         const reply = await response.json().catch(() => ({}));
+        // Only optimistic workspace version conflicts can be retried by reading again.
+        // Number collisions and missing files require their own recovery, not another identical POST.
+        if (response.status === 409 && reply?.error === 'CONFLICT' && target === path && options?.method === 'POST')
+          return null;
         throw Object.assign(
           Error(
             typeof reply?.message === 'string' && reply.message.length <= 240
@@ -271,11 +331,19 @@
       return response.json();
     }
 
+    let legacySharedDraft = null;
     async function readRemote() {
       const reply = await request();
       if (!Array.isArray(reply?.items)) throw Error('Firemní evidence poslala neplatný seznam.');
       const result = new Map();
+      legacySharedDraft = null;
       for (const item of reply.items) {
+        if (item?.key === 'draft') {
+          if (!isVersion(item.version) || item.value?.version !== local.VERSION || !object(item.value.job))
+            throw Error('Původní firemní koncept nelze bezpečně převést. Místní práce zůstala zachována.');
+          legacySharedDraft = item.value;
+          continue;
+        }
         if (!isKey(item?.key)) continue;
         if (!isVersion(item.version) || !validValue(item.key, item.value) || result.has(item.key))
           throw Error('Firemní evidence poslala neplatnou verzi údajů.');
@@ -289,10 +357,30 @@
       return result;
     }
 
-    function writeLocal(original, plan, metaText, nextMeta) {
+    function writeLocal(original, plan, metaText, nextMeta, observedNumbers) {
+      const expected = new Map(names.map((name) => [local.KEYS[name], original[name]]));
+      expected.set(metaKey, metaText);
+      const before = { getItem: key => expected.get(key) ?? null };
+      const numbering = local.numberingSnapshot(before, undefined, { numbers: observedNumbers });
       const next = new Map();
+      // Remember both observed remote numbers and sources about to be deleted.
+      // Commit this with the guarded restore so quota failure cannot lose the only
+      // surviving record of a number, and another tab's higher counter is retained.
+      if (numbering.last > local.readOfferNumbering(before).last)
+        next.set(local.KEYS.offerNumber, JSON.stringify(numbering));
       for (const [key, value] of plan) {
         if (singleton.has(key)) next.set(local.KEYS[key], JSON.stringify(value));
+      }
+      if (Array.from(plan.keys()).some(isDraft)) {
+        const drafts = new Map(local.readDraftRecords({ getItem: () => original.drafts }).map(record => [record.id, record]));
+        for (const [key, value] of plan) if (isDraft(key)) {
+          if (value === null) drafts.delete(key.slice(6)); else drafts.set(value.id, value);
+        }
+        next.set(local.KEYS.drafts, JSON.stringify([...drafts.values()]));
+        const activeId = storage.getItem(local.KEYS.activeDraft);
+        const active = drafts.get(activeId);
+        if (active && plan.has('draft:' + activeId)) next.set(local.KEYS.draft, JSON.stringify({
+          version: local.VERSION, job: active.job, rates: active.rates, customerAres: active.customerAres, draftMeta: active.meta }));
       }
       if (Array.from(plan.keys()).some(isQuote)) {
         const archive = snapshot(original);
@@ -305,8 +393,6 @@
       }
       next.set(metaKey, JSON.stringify(nextMeta));
       if (!guard(original, metaText)) return false;
-      const expected = new Map(names.map((name) => [local.KEYS[name], original[name]]));
-      expected.set(metaKey, metaText);
       const written = [];
       try {
         for (const [key, value] of next) {
@@ -371,6 +457,17 @@
       const remote = await readRemote();
       const original = raw();
       const values = snapshot(original);
+      // Preserve the formerly shared concept as a separate, explicitly selectable record.
+      // Never restore its contents into the device's active calculator.
+      let migratedDraft;
+      if (legacySharedDraft && !remote.has('draft:legacy-shared') && !values.has('draft:legacy-shared')) {
+        const rates = remote.get('settings')?.value?.rates || values.get('settings')?.rates || {};
+        const date = ''; // The legacy singleton did not record its creation/update time.
+        migratedDraft = { version: local.VERSION, id: 'legacy-shared', job: legacySharedDraft.job, rates,
+          ...(legacySharedDraft.customerAres ? { customerAres: legacySharedDraft.customerAres } : {}),
+          meta: { id: 'legacy-shared', seriesId: 'legacy-shared', baseQuoteId: null, createdAt: date, updatedAt: date, archived: false } };
+        values.set('draft:legacy-shared', migratedDraft);
+      }
       const { text, data: state } = metadata();
       const known = state.base;
       const localHashes = new Map();
@@ -383,6 +480,7 @@
           known[item.key] = { version: saved.version, hash: saved.hash };
       }
       const restore = new Map();
+      if (migratedDraft) restore.set('draft:legacy-shared', migratedDraft);
       const changes = [];
       const nextConflicts = new Map();
       const conflictItems = new Map();
@@ -492,10 +590,16 @@
         }
       }
       state.pending = part.length ? rememberedBatch(state, part) : null;
-      if (!writeLocal(original, restore, text, state)) {
+      const observedNumbers = Array.from(remote, ([key, item]) => isDraft(key) ? item.value?.job.number
+        : isQuote(key) ? item.value?.state.job.number : undefined);
+      if (legacySharedDraft) observedNumbers.push(legacySharedDraft.job.number);
+      if (!writeLocal(original, restore, text, state, observedNumbers)) {
         queued = true;
         return;
       }
+      // writeLocal has completed onRestore, including the first company tariff.
+      // A later rejected upload must not prevent the active draft from confirming/correcting its number.
+      bootstrapReady = true;
       const applied = raw();
       const dirty = new Set(changes.map(({ key }) => key));
       quoteStates = new Map(
@@ -558,7 +662,7 @@
 
     async function drain() {
       try {
-        while (queued) {
+        while (queued && !paused) {
           queued = false;
           const confirmation = requested;
           requested = undefined;
@@ -569,6 +673,7 @@
               error: true,
               pending: true,
               conflict: conflicts.size > 0,
+              code: error.code,
             });
           }
         }
@@ -580,34 +685,36 @@
     function flush() {
       clearTimeout(timer);
       if (!started) return Promise.resolve();
+      if (paused) { pendingOnResume = true; return active || Promise.resolve(); }
       queued = true;
       return (active ||= drain());
     }
 
     function changed() {
       if (!started) return;
+      if (paused) { pendingOnResume = true; return; }
       clearTimeout(timer);
       timer = setTimeout(flush, debounceMs);
     }
 
     function start({ preserveInitial = false } = {}) {
+      if (storage.copyId) return Promise.resolve();
       if (started) return active || Promise.resolve();
       started = true;
       try {
         if (initial && !preserveInitial) {
           const current = snapshot(raw());
-          seedCandidates = new Map(
-            Array.from(singleton)
-              .filter((key) => initial[key] === null && current.has(key))
-              .map((key) => [key, current.get(key)])
-          );
+          const before = snapshot(initial);
+          seedCandidates = new Map(Array.from(current).filter(([key]) =>
+            (singleton.has(key) || isDraft(key)) && !before.has(key)));
         }
       } catch {
         // Synchronization will show any broken local record and leave it alone.
       }
       initial = null;
       root.addEventListener?.('storage', (event) => {
-        if (event.storageArea === storage && names.some((name) => event.key === local.KEYS[name])) changed();
+        const key = storage.logicalKey ? storage.logicalKey(event.key) : event.key;
+        if (event.storageArea === (storage.nativeStorage || storage) && names.some((name) => key === local.KEYS[name])) changed();
       });
       root.addEventListener?.('online', flush);
       return flush();
@@ -619,15 +726,31 @@
       return flush();
     }
 
+    async function pause() {
+      paused++;
+      if (timer || queued) pendingOnResume = true;
+      clearTimeout(timer); timer = undefined;
+      await active;
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true; paused--;
+        try { storage.assertCurrent?.(); }
+        catch { started = false; queued = pendingOnResume = false; return; }
+        if (!paused && (pendingOnResume || queued)) { pendingOnResume = false; changed(); }
+      };
+    }
     return {
+      pause,
       start,
       changed,
       flush,
       useRemote: () => resolveConflict('remote'),
       useLocal: () => resolveConflict('local'),
       quoteState: (id) => quoteStates.get(quoteKey(id)) || 'unknown',
+      draftState: (id) => quoteStates.get('draft:' + id) || 'unknown',
     };
   }
 
-  return { create, saveQuotePdf, getQuotePdf };
+  return { create, saveQuotePdf, getQuotePdf, quoteRepository };
 });

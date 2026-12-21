@@ -8,6 +8,8 @@ import {
   googleArchive,
   isArchiveFileType,
   isArchiveId,
+  isOfferSeriesId,
+  isOfferNumber,
   MAX_ARCHIVE_FILE,
 } from './integrations/google-archive.mjs';
 
@@ -48,6 +50,9 @@ const evidenceErrors = new Map([
   ['METHOD', [405, 'Tato operace není pro danou adresu dostupná.']],
   ['CONFLICT', [409, 'V evidenci je jiná verze zakázky. Otevřete ji znovu.']],
   ['DUPLICATE', [409, 'V evidenci už je zakázka se stejnou nabídkou.']],
+  ['OFFER_NUMBER_CONFLICT', [409, 'Číslo nabídky už používá jiná nabídka ve firemní evidenci. Upravte číslo nabídky.']],
+  ['OFFER_NUMBER_MISMATCH', [409, 'Tato nabídka už má ve firemní evidenci přidělené jiné číslo. Načtěte její přidělené číslo.']],
+  ['OFFER_NUMBER_EXHAUSTED', [409, 'Automatická číselná řada dosáhla svého limitu. Zadejte vlastní číslo nabídky.']],
   ['IDEMPOTENCY_CONFLICT', [409, 'Obsah opakovaného uložení se změnil. Zkontrolujte firemní evidenci.']],
   ['MISSING_FILE', [409, 'V evidenci chybí příloha. Zkuste zakázku uložit znovu.']],
   ['TOO_LARGE', [413, 'Zakázka nebo příloha překročila povolenou velikost.']],
@@ -128,6 +133,26 @@ async function evidence(req, url, send, archive) {
   }
 }
 
+async function reserveOfferNumber(req, send, archive) {
+  if (req.method !== 'POST') return evidenceError(send, 'METHOD');
+  if (!archive?.reserveOfferNumber) return evidenceError(send, 'DISABLED');
+  if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json')
+    return evidenceError(send, 'MEDIA_TYPE');
+  const body = await bodyOf(req, 2048);
+  if (!body) return evidenceError(send, 'TOO_LARGE');
+  let data;
+  try { data = JSON.parse(body); } catch { return evidenceError(send, 'INVALID'); }
+  if (!isOfferSeriesId(data?.seriesId) || (data.preferredNumber !== undefined && !isOfferNumber(data.preferredNumber)))
+    return evidenceError(send, 'INVALID');
+  try {
+    const result = await archive.reserveOfferNumber({ seriesId: data.seriesId,
+      ...(data.preferredNumber !== undefined ? { preferredNumber: data.preferredNumber } : {}) });
+    if (result?.seriesId !== data.seriesId || !isOfferNumber(result?.number)) return evidenceError(send, 'INTEGRITY');
+    return send(200, JSON.stringify({ seriesId: result.seriesId, number: result.number }),
+      { 'Content-Type': 'application/json; charset=utf-8' });
+  } catch (error) { return evidenceError(send, error?.code); }
+}
+
 async function workspace(req, send, archive) {
   if (!archive?.workspace || !archive?.saveWorkspace) return evidenceError(send, 'DISABLED');
   const json = (value) => send(200, JSON.stringify(value), { 'Content-Type': 'application/json; charset=utf-8' });
@@ -149,19 +174,21 @@ async function workspace(req, send, archive) {
 // A field login uses a separate, randomly generated personal token. Only
 // digests are configured. Never grant a role from a URL or a browser flag.
 const tokenDigest = (token) => createHash('sha256').update(token).digest('hex');
-function fieldPage(id) {
-  return `<!doctype html><html lang="cs" data-protected data-evidence data-field="${id}">
+function fieldPage(id, name) {
+  const fieldName = String(name || '').replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  return `<!doctype html><html lang="cs" data-protected data-evidence data-field="${id}" data-field-name="${fieldName}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PUR · Moje výjezdy</title><style>body{margin:0;background:#f8f6f0}</style></head>
 <body><div id="ordersRoot"></div>
-<script src="/js/order-store.js"></script><script src="/js/orders.js"></script></body></html>`;
+<script src="/js/customer-contact.js"></script><script src="/js/order-store.js"></script><script src="/js/orders.js"></script></body></html>`;
 }
 
 function loginForm(fieldEntry, fieldEnabled) {
   const field = fieldEntry ? '<h1>Aplikátor</h1>' : '<a href="/aplikator">Aplikátor</a>';
-  const office = fieldEntry ? '<a href="/">Obchoďák</a>' : '<h1>Obchoďák</h1>';
+  const office = fieldEntry ? '<a href="/">Obchodník</a>' : '<h1>Obchodník</h1>';
   return login
-    .replace('<!--role-->', fieldEntry ? 'Aplikátor' : 'Obchoďák')
+    .replace('<!--role-->', fieldEntry ? 'Aplikátor' : 'Obchodník')
     .replace('<!--role-choice-->', fieldEnabled ? '<nav aria-label="Typ přístupu">' + field + office + '</nav>' : office)
     .replace('<!--action-->', fieldEntry ? '/aplikator' : '/login');
 }
@@ -194,7 +221,8 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
       const url = new URL(req.url, origin);
       if (url.origin !== origin || req.headers.host !== url.host) return send(403);
       const quoteFile = /^\/api\/workspace\/quotes\/([A-Za-z0-9_-]{1,100})\/pdf$/.exec(url.pathname);
-      const isWorkspace = url.pathname === '/api/workspace' || !!quoteFile;
+      const isOfferNumberRoute = url.pathname === '/api/workspace/offer-number';
+      const isWorkspace = url.pathname === '/api/workspace' || !!quoteFile || isOfferNumberRoute;
       const isEvidence = isWorkspace || url.pathname === evidenceRoot || url.pathname.startsWith(evidenceRoot + '/');
       const fieldEntry = url.pathname === '/aplikator' && fieldEnabled;
       if (url.pathname === '/login' && ['GET', 'HEAD'].includes(req.method))
@@ -254,8 +282,8 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         if (isEvidence) return await evidence(req, url, send, fieldArchive(archive, session.workerId));
         if (req.method !== 'GET') return send(403);
         if (url.pathname === '/') return send(303, '', { Location: '/aplikator' });
-        if (fieldEntry) return send(200, fieldPage(session.workerId), { 'Content-Type': 'text/html; charset=utf-8' });
-        if (!['/jobs.css', '/js/orders.js', '/js/order-store.js',
+        if (fieldEntry) return send(200, fieldPage(session.workerId, applicators.find(person => person.id === session.workerId)?.name), { 'Content-Type': 'text/html; charset=utf-8' });
+        if (!['/jobs.css', '/js/orders.js', '/js/order-store.js', '/js/customer-contact.js',
           '/public/pdf/pdfmake.min.js', '/public/pdf/vfs_fonts.js'].includes(url.pathname)) return send(403);
       }
       if (quoteFile) {
@@ -272,6 +300,7 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
           return evidenceError(send, error?.code);
         }
       }
+      if (isOfferNumberRoute) return await reserveOfferNumber(req, send, archive);
       if (isWorkspace) return await workspace(req, send, archive);
       if (isEvidence) return await evidence(req, url, send, archive);
       if (fieldEntry && req.method === 'GET') return show();
