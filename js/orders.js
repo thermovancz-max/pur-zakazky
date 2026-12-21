@@ -278,6 +278,23 @@
     jobStatus(next.id, evidenceEnabled ? 'pending' : 'saved', evidenceEnabled ? 'Čeká na uložení ve firmě' : 'Uloženo v tomto zařízení');
     queueJob(next.id);
   }
+  // Keep the existing editor node and its listeners inside a native workspace dialog.
+  let detailWindow=null, detailBackdrop=null, detailScroll=0, detailFocus=null;
+  function openDetailWindow(){
+    if(detailWindow||fieldId||workerCalendar)return;
+    const stage=by('stage');detailScroll=window.scrollY;detailFocus=root.activeElement?.dataset.act||'';
+    detailBackdrop=document.createElement('main');detailBackdrop.className='purListBackdrop';detailBackdrop.inert=true;detailBackdrop.setAttribute('aria-hidden','true');
+    for(const child of stage.children)detailBackdrop.append(child.cloneNode(true));
+    for(const el of detailBackdrop.querySelectorAll('[id]'))el.removeAttribute('id');
+    if(!detailBackdrop.childElementCount)detailBackdrop.textContent='Zakázky';
+    stage.before(detailBackdrop);detailWindow=document.createElement('dialog');detailWindow.className='purDetailWindow';detailWindow.setAttribute('aria-labelledby','pageHeading');stage.before(detailWindow);detailWindow.append(stage);
+    detailWindow.addEventListener('cancel',ev=>{ev.preventDefault();if(confirmAttachmentDiscard())run(()=>listCases());});
+    detailWindow.showModal();
+  }
+  function closeDetailWindow(){
+    if(!detailWindow)return null;
+    const saved={scroll:detailScroll,focus:detailFocus};const stage=by('stage');detailWindow.close();detailWindow.before(stage);detailWindow.remove();detailBackdrop.remove();detailWindow=null;detailBackdrop=null;return saved;
+  }
   function openHost() {
     if (clientView()) throw Error('Nejdřív se vraťte do firmy.');
     document.body.classList.add('inOrders');
@@ -292,6 +309,7 @@
     return true;
   }
   function showQuote() {
+    closeDetailWindow();
     close();
     releasePhotoUrls();
     workerCalendar = false;
@@ -785,6 +803,7 @@
     await refresh();
     if (clientView()) return;
     close();
+    const returnContext=closeDetailWindow();
     releasePhotoUrls();
     openHost();
     remember();
@@ -828,8 +847,9 @@
     } else {
       await refreshCalendar();
     }
-    window.scrollTo(0, 0);
-    by('pageHeading').focus({ preventScroll: true });
+    window.scrollTo(0,returnContext?.scroll||0);
+    const previous=returnContext?.focus&&[...by('stage').querySelectorAll('[data-act]')].find(el=>el.dataset.act===returnContext.focus);
+    (previous||by('pageHeading')).focus({preventScroll:true});
   }
 
   const evidencePath = '/api/evidence';
@@ -1400,11 +1420,13 @@
     let layout = office
       ? tabPanel('Přehled',scope) + officeDetails + tabPanel('Realizace',realization)
       : '<div class="stack applicatorStack">' + scope + realization + '</div>';
-    if (signedOff()) layout = completedSummary() + (office ? '<div class="completedEconomy">' + economy() + '</div>' : '') +
+    if (signedOff() && office) layout = layout.replace(scope, () => '<div class="purCompletedGrid">'+completedSummary()+'<div class="completedEconomy">'+economy()+'</div></div>'+scope);
+    else if (signedOff()) layout = completedSummary() + (office ? '<div class="completedEconomy">' + economy() + '</div>' : '') +
       '<details id="completedDetails" class="completedDetails"><summary>Podrobnosti zadání a realizace</summary>' + layout + '</details>';
     setNavigation();
+    if(office)openDetailWindow();
     by('stage').innerHTML =
-      `${btn('back-overview', showAllJobs ? 'Zpět na seznam' : 'Zpět do kalendáře', 'link backOverview', 'back')}
+      `${btn('back-overview', detailWindow ? '× Zavřít' : showAllJobs ? 'Zpět na seznam' : 'Zpět do kalendáře', 'link backOverview', 'back')}
  <div class="titlebar orderHeading"><div class="jobIdentity"><h1 id="pageHeading" tabindex="-1">${e(s.client.name)}</h1><div class="jobMeta"><p class="sub">${office ? 'Zakázka' : 'Zakázkový list'} · ${e(rec.reference)}</p>
  <div id="recordSaveLine" class="recordSaveLine" data-state="saved"><span id="recordSaveMessage" role="status" aria-live="polite"></span><button type="button" class="button secondary small" id="recordRetry" data-act="retry-job" hidden>Zopakovat uložení</button></div></div></div>
  <div class="orderActions"><span class="state ${PUROrders.stateStyle(rec)}">${stateName(rec)}</span><span id="nextJobAction">${nextJobAction()}</span>
@@ -1433,7 +1455,7 @@
     void loadPhotoPreviews();
     if (office && signedOff()) updateResult();
     if (reset) {
-      window.scrollTo(0, 0);
+      if(detailWindow)detailWindow.scrollTop=0;else window.scrollTo(0, 0);
       by('pageHeading').focus({ preventScroll: true });
     }
   }
