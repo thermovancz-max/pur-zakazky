@@ -417,7 +417,7 @@
     workerCalendar=false; showAllJobs=offers||lastJobsList;
     filters=offers ? {query:offerSearch,phase:''} : {...jobsFilter};
   }
-  async function changeBook(offers, freshId='') {
+  async function changeBook(offers, freshId='', calendar=false) {
     await flushed();
     if(clientView() || !confirmAttachmentDiscard()) return;
     if(sheet.open) close();
@@ -433,6 +433,7 @@
     }
     if(!host.hidden && history.state?.purView && !by('entries') && !by('calendarDays')) history.pushState(null,'',location.href);
     highlighted=freshId; selectBook(offers, Boolean(freshId));
+    if(calendar&&!offers)showAllJobs=false;
     await listCases();
     if (!evidenceEnabled) status(freshId?'Nabídka uložena do seznamu.':'Uloženo v prohlížeči');
   }
@@ -799,7 +800,7 @@
       <button class="button small" type="button" data-act="list" aria-pressed="${!showAllJobs}">Kalendář</button></div>
       ${!showAllJobs && !protectedView ? btn('worker-calendar','Náhled aplikátora','link') : ''}</div>`}</div>
       <div id="problem" role="alert" class="failure" tabindex="-1" hidden></div>
-      ${!fieldId&&!workerCalendar&&!offerView?managementView():''}
+      ${!fieldId&&!workerCalendar&&!offerView&&showAllJobs?managementView():''}
       ${showAllJobs ? `<section class="card register"><div class="cardhead registerTools">
       <input id="find" aria-label="Hledat ${offerView?'nabídku':'zakázku'}" type="search" value="${e(filters.query)}" placeholder="Zákazník, číslo nebo místo">
       ${offerView ? '<select id="offerFilter" aria-label="Zobrazení nabídek"><option value="latest">Koncepty a poslední verze</option><option value="drafts">Jen koncepty</option><option value="all">Všechny vydané verze</option><option value="converted">Propojené se zakázkou</option></select>' : `<select id="filterPhase" aria-label="Stav zakázky">
@@ -1371,7 +1372,7 @@
   function managementView(){
     let offers=[];try{offers=PURStorage.readArchive(storage);}catch{}
     const t=PUROrders.managementSummary(data.cases,offers), fmt=v=>cash(v/100);
-    return '<details class="card" id="managementSummary" open><summary>Manažerský přehled · načtené zakázky</summary><div class="pad commercialInputs">'+row('Zakázky',String(t.jobs))+row('Dokončeno',String(t.completed))+row('Sjednané ceny vč. DPH',fmt(t.contracted))+row('Přijaté platby',fmt(t.paid))+row('Zbývá k úhradě',fmt(t.receivables))+row('Známý zisk dokončených zakázek',fmt(t.profit))+row('Zisk vyčíslen u',t.profitKnown+' / '+t.completed)+row('Naplánované realizace',String(t.scheduled))+row('Neúplná připravenost',String(t.unready))+row('Série nabídek převedené na zakázku',t.converted+' / '+t.offers)+'</div><p class="pad sub">Přehled je pouze z načtených záznamů tohoto zařízení, nikoli účetní obrat. Neznámé ceny: '+t.missingPrice+'. Firemní záznamy dosud neobnovené do zařízení nejsou započtené.</p></details>';
+    return '<details class="card" id="managementSummary"><summary>Manažerský přehled · '+t.jobs+' zakázek · '+t.scheduled+' plánovaných</summary><div class="pad commercialInputs">'+row('Zakázky',String(t.jobs))+row('Dokončeno',String(t.completed))+row('Sjednané ceny vč. DPH',fmt(t.contracted))+row('Přijaté platby',fmt(t.paid))+row('Zbývá k úhradě',fmt(t.receivables))+row('Známý zisk dokončených zakázek',fmt(t.profit))+row('Zisk vyčíslen u',t.profitKnown+' / '+t.completed)+row('Naplánované realizace',String(t.scheduled))+row('Neúplná připravenost',String(t.unready))+row('Série nabídek převedené na zakázku',t.converted+' / '+t.offers)+'</div><p class="pad sub">Přehled je pouze z načtených záznamů tohoto zařízení, nikoli účetní obrat. Neznámé ceny: '+t.missingPrice+'. Firemní záznamy dosud neobnovené do zařízení nejsou započtené.</p></details>';
   }
 
   function paymentReadinessView() {
@@ -1410,6 +1411,13 @@
  <div id="problem" role="alert" class="failure" tabindex="-1" hidden></div>
  ${layout}
  ${documentsView()}`;
+    if (office) {
+      const stage=by('stage'), nav=document.createElement('nav');
+      nav.className='purJobJump';nav.setAttribute('aria-label','Části zakázky');
+      const targets=[['.jobScope','Rozsah'],['#commercialPanel','Platby'],['#work','Realizace'],['#handover','Předání'],['#jobExtras','Dokumenty'],['#jobHistory','Historie']];
+      for(const [selector,label] of targets){const target=stage.querySelector(selector);if(!target)continue;const link=document.createElement('a');link.href='#'+(target.id||(target.id='purJobScope'));link.textContent=label;link.addEventListener('click',event=>{event.preventDefault();for(let n=target;n&&n!==stage;n=n.parentElement)if(n.tagName==='DETAILS')n.open=true;target.scrollIntoView({block:'start'});});nav.append(link);}
+      if(nav.childElementCount)stage.querySelector('#problem').after(nav);
+    }
     for (const id of expanded) {
       if (by(id)) by(id).open = true;
     }
@@ -2806,6 +2814,7 @@
   };
   if (!fieldId) document.getElementById('uxOffers').onclick=()=>run(()=>changeBook(true));
   if (!fieldId) document.getElementById('orderList').onclick=()=>run(()=>changeBook(false));
+  if (!fieldId && document.getElementById('uxCalendar')) document.getElementById('uxCalendar').onclick=()=>run(()=>changeBook(false,'',true));
   if (!fieldId) document.addEventListener('pur-saved-offer',ev=>run(()=>changeBook(true,ev.detail)));
   window.addEventListener('storage',ev=>{
     if(!fieldId&&[PURStorage.KEYS.archive,PURStorage.KEYS.drafts].includes(storage?.logicalKey ? storage.logicalKey(ev.key) : ev.key)&&offerView&&!host.hidden&&!sheet.open)run(()=>listCases());

@@ -241,3 +241,36 @@ body.clientMode #workspace :is(#editorContext,#saveRequirements),body.clientMode
 @media print {#editorContext,.editorDialog {display:none!important}}
 
 #uxTop #purMailNav{display:flex;align-items:center;padding:0 12px;color:#deece5;text-decoration:none;font-weight:600}#uxTop #purMailNav:hover{background:#315440}@media(max-width:650px){#uxTop #purMailNav{padding:0 8px;font-size:14px}#uxTop nav button{padding:0 8px}}
+
+/* PUR Thermovan 2.0 - compact office shell. Customer presentation remains unchanged. */
+body:not(.clientMode) #workspace .editorContext{display:flex;align-items:center;gap:12px;padding:8px 0;margin:0 0 8px;border-bottom:1px solid #d5ded4}
+body:not(.clientMode) #workspace .editorIdentity{min-width:0;flex:1 1 auto}
+body:not(.clientMode) #workspace #editorStage{font-size:11px;margin:0 0 2px}
+body:not(.clientMode) #workspace #editorCustomer{font-size:21px;line-height:1.15;margin:0 0 2px;overflow-wrap:anywhere}
+body:not(.clientMode) #workspace #editorReference{font-size:12px;line-height:1.3;margin:0}
+body:not(.clientMode) #workspace .editorContextActions{display:flex;flex-direction:row;align-items:center;gap:9px;width:auto;flex:none}
+body:not(.clientMode) #workspace .editorContextActions .btn{min-height:36px;padding:6px 10px}
+body:not(.clientMode) #workspace .workspaceTabs{margin-bottom:8px}
+body:not(.clientMode) #workspace .workspaceTabs button{padding-block:6px}
+body:not(.clientMode) #workspace .sectionTitle,body:not(.clientMode) #workspace .technicalSection>h3,body:not(.clientMode) #workspace .customerSection>h3{padding-block:8px}
+body:not(.clientMode) #workspace .customerBusiness{margin-bottom:8px}
+body:not(.clientMode) #workspace #customerForm .customerBusiness>summary{padding:9px 12px;min-height:36px}
+#settings .settingsSearchLabel{display:block;font-size:12px;font-weight:650;margin:0 0 4px}
+#settings #settingsSearch{width:100%;box-sizing:border-box;min-height:40px;margin:0 0 8px}
+#settings .purSettingsFiltered{display:none!important}
+#settings #settingsSearchStatus{font-size:12px;color:#45614e;margin:0 0 8px}
+#settings .settingsScopeNotice{padding:8px 10px;margin-bottom:8px;font-size:13px}
+@media(min-width:651px){#uxTop .uxRow{height:52px}body:not(.clientMode) #workspaceHeader{top:52px}body:not(.clientMode) #workspace .editorContextActions .btn{font-size:13px}}
+@media(max-width:650px){
+ body:not(.clientMode) #workspace .editorContext{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;padding:6px 0}
+ body:not(.clientMode) #workspace .editorContextActions{flex-direction:column;align-items:flex-end;gap:3px}
+ body:not(.clientMode) #workspace #editorSaveState{max-width:none;font-size:11px}
+ body:not(.clientMode) #workspace .editorContextActions .btn{min-height:44px;padding:5px 8px}
+ body:not(.clientMode) #workspace #editorCustomer{font-size:19px}
+ body:not(.clientMode) #workspace .workspaceTabs button{min-height:44px}
+ body:not(.clientMode) #workspace #jobForm>.section>.fields,body:not(.clientMode) #workspace #customerForm .fields{padding:8px;gap:7px}
+ body:not(.clientMode) #workspace #customerForm .customerBusiness>summary{min-height:44px}
+ #settings #settingsSearch{min-height:44px;font-size:16px}
+ #uxTop nav{min-width:0;overflow-x:auto;scrollbar-width:none}#uxTop nav::-webkit-scrollbar{display:none}#uxTop nav>*{flex-shrink:0}#uxTop .uxEnd{flex-shrink:0}
+}
+@media print{#settingsSearch,.settingsSearchLabel,#settingsSearchStatus{display:none!important}}

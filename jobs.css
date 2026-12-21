@@ -1804,3 +1804,9 @@ button.offerFacts{cursor:pointer}
 }
 
 .commercialBadge{display:inline-block;padding:5px 9px;border-radius:6px;background:#e9ece9;color:#34443c;font-weight:600}.commercialBadge.good{background:#d8f4d7;color:#175b28}.commercialBadge.warn{background:#ffebc4;color:#854600}.commercialBadge.bad{background:#fde0df;color:#8e2525}.commercialInputs,.readinessGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:12px 0}.commercialInputs label,.readinessCheck{display:flex;gap:7px;flex-direction:column}.readinessCheck{flex-direction:row;align-items:center}.paymentTable{overflow:auto;margin:12px 0}.paymentTable table{width:100%;border-collapse:collapse}.paymentTable th,.paymentTable td{padding:8px;text-align:left;border-bottom:1px solid #ddd}#commercialPanel textarea{display:block;width:100%;min-height:80px}#commercialPanel input,#commercialPanel select{max-width:100%}
+
+/* Compact register and non-destructive navigation within office job detail. */
+#managementSummary{margin-bottom:10px}#managementSummary>summary{padding:10px 12px;font-weight:650;cursor:pointer;line-height:1.35}
+.purJobJump{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0 10px;align-items:center}.purJobJump a{display:inline-flex;align-items:center;min-height:34px;padding:5px 10px;border:1px solid #bfd0bf;border-radius:6px;background:#f0f5ec;color:#173a2b;text-decoration:none;font-size:13px;font-weight:600}.purJobJump a:focus-visible{outline:3px solid #54843d;outline-offset:2px}
+.jobScope,#commercialPanel,#work,#handover,#jobExtras,#jobHistory{scroll-margin-top:75px}
+@media(max-width:650px){.purJobJump{flex-wrap:nowrap;overflow:auto}.purJobJump a{white-space:nowrap;min-height:44px}.orderHeading{gap:8px}#managementSummary>summary{min-height:44px;padding:10px}}

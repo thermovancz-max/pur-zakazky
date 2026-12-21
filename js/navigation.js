@@ -15,6 +15,7 @@
     if (event.key === 'Escape' && !menu.hidden) { toggle(false); trigger.focus(); }
   });
   $('settingsBtn').addEventListener('click', () => toggle(false));
+  $('uxCalendar')?.addEventListener('click', () => toggle(false));
   $('uxMobileClient').onclick = $('uxClient').onclick = () => $('clientMode').click();
   $('uxSaveMobile').onclick = () => $('saveJob').click();
   menu.querySelector('form')?.addEventListener('submit', event => {

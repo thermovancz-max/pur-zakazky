@@ -1,0 +1,392 @@
+[
+  {
+    "view": "calc",
+    "viewport": 1440,
+    "width": 1440,
+    "docWidth": 1440,
+    "height": 1212,
+    "visibleButtons": 25,
+    "topButtons": [
+      "Kalkulačka",
+      "Nabídky",
+      "Zakázky",
+      "Obchodník",
+      "Rozpracované nabídky",
+      "Kalkulace",
+      "Zákazník a nabídka",
+      "Varianty a úspora",
+      "PUR pěna",
+      "Foukaná URSA",
+      "Spočítat dojezd",
+      "+ Nová nabídka",
+      "B2C38 %",
+      "Akce25 %",
+      "B2B20 %",
+      "Rámcová15 %",
+      "Ruční cena",
+      "Vlastní marže",
+      "Cílová cena",
+      "Přepočítat aktuálními sazbami",
+      "Uložit verzi nabídky",
+      "Doplňte zákazníka",
+      "Doplňte místo realizace",
+      "Ukázat zákazníkovi",
+      "Náhled PDF"
+    ]
+  },
+  {
+    "view": "customer",
+    "viewport": 1440,
+    "width": 1440,
+    "docWidth": 1440,
+    "height": 1204,
+    "visibleButtons": 22,
+    "topButtons": [
+      "Kalkulačka",
+      "Nabídky",
+      "Zakázky",
+      "Obchodník",
+      "Rozpracované nabídky",
+      "Kalkulace",
+      "Zákazník a nabídka",
+      "Varianty a úspora",
+      "+ Nová nabídka",
+      "B2C38 %",
+      "Akce25 %",
+      "B2B20 %",
+      "Rámcová15 %",
+      "Ruční cena",
+      "Vlastní marže",
+      "Cílová cena",
+      "Přepočítat aktuálními sazbami",
+      "Uložit verzi nabídky",
+      "Doplňte zákazníka",
+      "Doplňte místo realizace",
+      "Ukázat zákazníkovi",
+      "Náhled PDF"
+    ]
+  },
+  {
+    "view": "comparison",
+    "viewport": 1440,
+    "width": 1440,
+    "docWidth": 1440,
+    "height": 933,
+    "visibleButtons": 26,
+    "topButtons": [
+      "Kalkulačka",
+      "Nabídky",
+      "Zakázky",
+      "Obchodník",
+      "Rozpracované nabídky",
+      "Kalkulace",
+      "Zákazník a nabídka",
+      "Varianty a úspora",
+      "Zvolit 210 mm",
+      "Vybráno 250 mm",
+      "Zvolit 290 mm",
+      "Zvolit 330 mm",
+      "+ Nová nabídka",
+      "B2C38 %",
+      "Akce25 %",
+      "B2B20 %",
+      "Rámcová15 %",
+      "Ruční cena",
+      "Vlastní marže",
+      "Cílová cena",
+      "Přepočítat aktuálními sazbami",
+      "Uložit verzi nabídky",
+      "Doplňte zákazníka",
+      "Doplňte místo realizace",
+      "Ukázat zákazníkovi",
+      "Náhled PDF"
+    ]
+  },
+  {
+    "view": "offers",
+    "viewport": 1440,
+    "width": 1440,
+    "docWidth": 1440,
+    "height": 958,
+    "visibleButtons": 4,
+    "topButtons": [
+      "Kalkulačka",
+      "Nabídky",
+      "Zakázky",
+      "Obchodník"
+    ]
+  },
+  {
+    "view": "orders",
+    "viewport": 1440,
+    "width": 1440,
+    "docWidth": 1440,
+    "height": 958,
+    "visibleButtons": 4,
+    "topButtons": [
+      "Kalkulačka",
+      "Nabídky",
+      "Zakázky",
+      "Obchodník"
+    ]
+  },
+  {
+    "view": "settings",
+    "viewport": 1440,
+    "width": 1440,
+    "docWidth": 1440,
+    "height": 958,
+    "visibleButtons": 13,
+    "topButtons": [
+      "Kalkulačka",
+      "Nabídky",
+      "Zakázky",
+      "Obchodník",
+      "Hotovo",
+      "Uložit klíč",
+      "Vložit pole",
+      "Vložit ukázkový text",
+      "Uložit vzor",
+      "Použít výchozí vzor",
+      "Odebrat logo",
+      "Výchozí hodnoty"
+    ]
+  },
+  {
+    "viewport": 1440,
+    "errors": []
+  },
+  {
+    "view": "calc",
+    "viewport": 390,
+    "width": 390,
+    "docWidth": 390,
+    "height": 3096,
+    "visibleButtons": 25,
+    "topButtons": [
+      "Kalkulačka",
+      "Nabídky",
+      "Zakázky",
+      "Obchodník",
+      "Ukázat zákazníkovi",
+      "Uložit verzi",
+      "Rozpracované nabídky",
+      "Kalkulace",
+      "Zákazník a nabídka",
+      "Varianty a úspora",
+      "PUR pěna",
+      "Foukaná URSA"
+    ]
+  },
+  {
+    "view": "customer",
+    "viewport": 390,
+    "width": 390,
+    "docWidth": 390,
+    "height": 2473,
+    "visibleButtons": 22,
+    "topButtons": [
+      "Kalkulačka",
+      "Nabídky",
+      "Zakázky",
+      "Obchodník",
+      "Ukázat zákazníkovi",
+      "Uložit verzi",
+      "Rozpracované nabídky",
+      "Kalkulace",
+      "Zákazník a nabídka",
+      "Varianty a úspora"
+    ]
+  },
+  {
+    "view": "comparison",
+    "viewport": 390,
+    "width": 390,
+    "docWidth": 390,
+    "height": 2268,
+    "visibleButtons": 26,
+    "topButtons": [
+      "Kalkulačka",
+      "Nabídky",
+      "Zakázky",
+      "Obchodník",
+      "Ukázat zákazníkovi",
+      "Uložit verzi",
+      "Rozpracované nabídky",
+      "Kalkulace",
+      "Zákazník a nabídka",
+      "Varianty a úspora",
+      "Zvolit 210 mm",
+      "Vybráno 250 mm",
+      "Zvolit 290 mm",
+      "Zvolit 330 mm"
+    ]
+  },
+  {
+    "view": "offers",
+    "viewport": 390,
+    "width": 390,
+    "docWidth": 390,
+    "height": 894,
+    "visibleButtons": 4,
+    "topButtons": [
+      "Kalkulačka",
+      "Nabídky",
+      "Zakázky",
+      "Obchodník"
+    ]
+  },
+  {
+    "view": "orders",
+    "viewport": 390,
+    "width": 390,
+    "docWidth": 390,
+    "height": 910,
+    "visibleButtons": 4,
+    "topButtons": [
+      "Kalkulačka",
+      "Nabídky",
+      "Zakázky",
+      "Obchodník"
+    ]
+  },
+  {
+    "view": "settings",
+    "viewport": 390,
+    "width": 390,
+    "docWidth": 390,
+    "height": 910,
+    "visibleButtons": 13,
+    "topButtons": [
+      "Kalkulačka",
+      "Nabídky",
+      "Zakázky",
+      "Obchodník",
+      "Hotovo",
+      "Uložit klíč",
+      "Vložit pole",
+      "Vložit ukázkový text",
+      "Odebrat logo",
+      "Výchozí hodnoty"
+    ]
+  },
+  {
+    "viewport": 390,
+    "errors": []
+  },
+  {
+    "view": "calc",
+    "viewport": 320,
+    "width": 320,
+    "docWidth": 320,
+    "height": 3283,
+    "visibleButtons": 25,
+    "topButtons": [
+      "Kalkulačka",
+      "Nabídky",
+      "Zakázky",
+      "Obchodník",
+      "Ukázat zákazníkovi",
+      "Uložit verzi",
+      "Rozpracované nabídky",
+      "Kalkulace",
+      "Zákazník a nabídka",
+      "Varianty a úspora",
+      "PUR pěna",
+      "Foukaná URSA"
+    ]
+  },
+  {
+    "view": "customer",
+    "viewport": 320,
+    "width": 320,
+    "docWidth": 320,
+    "height": 2562,
+    "visibleButtons": 22,
+    "topButtons": [
+      "Kalkulačka",
+      "Nabídky",
+      "Zakázky",
+      "Obchodník",
+      "Ukázat zákazníkovi",
+      "Uložit verzi",
+      "Rozpracované nabídky",
+      "Kalkulace",
+      "Zákazník a nabídka",
+      "Varianty a úspora"
+    ]
+  },
+  {
+    "view": "comparison",
+    "viewport": 320,
+    "width": 320,
+    "docWidth": 320,
+    "height": 2398,
+    "visibleButtons": 26,
+    "topButtons": [
+      "Kalkulačka",
+      "Nabídky",
+      "Zakázky",
+      "Obchodník",
+      "Ukázat zákazníkovi",
+      "Uložit verzi",
+      "Rozpracované nabídky",
+      "Kalkulace",
+      "Zákazník a nabídka",
+      "Varianty a úspora",
+      "Zvolit 210 mm",
+      "Vybráno 250 mm",
+      "Zvolit 290 mm"
+    ]
+  },
+  {
+    "view": "offers",
+    "viewport": 320,
+    "width": 320,
+    "docWidth": 320,
+    "height": 750,
+    "visibleButtons": 4,
+    "topButtons": [
+      "Kalkulačka",
+      "Nabídky",
+      "Zakázky",
+      "Obchodník"
+    ]
+  },
+  {
+    "view": "orders",
+    "viewport": 320,
+    "width": 320,
+    "docWidth": 320,
+    "height": 1133,
+    "visibleButtons": 4,
+    "topButtons": [
+      "Kalkulačka",
+      "Nabídky",
+      "Zakázky",
+      "Obchodník"
+    ]
+  },
+  {
+    "view": "settings",
+    "viewport": 320,
+    "width": 320,
+    "docWidth": 320,
+    "height": 1133,
+    "visibleButtons": 13,
+    "topButtons": [
+      "Kalkulačka",
+      "Nabídky",
+      "Zakázky",
+      "Obchodník",
+      "Hotovo",
+      "Uložit klíč",
+      "Odebrat logo",
+      "Výchozí hodnoty"
+    ]
+  },
+  {
+    "viewport": 320,
+    "errors": []
+  }
+]

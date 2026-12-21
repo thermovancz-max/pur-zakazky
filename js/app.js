@@ -1004,7 +1004,7 @@ function buildForm() {
       txt('customerIco', 'IČO', { placeholder: 'U firem a podnikatelů', note: 'Doplní prázdné údaje firmy z ARES.' }),
       txt('customerDic', 'DIČ', { placeholder: 'Pokud má zákazník přidělené DIČ' }),
       txt('customerAddress', 'Fakturační adresa', { wide: 2, placeholder: 'Ulice a číslo, PSČ a obec' }),
-    ], false, 'job', 'customerBusiness')
+    ], !j.customerIco && !j.customerDic && !j.customerAddress, 'job', 'customerBusiness')
     + section('Označení nabídky', [txt('number', 'Číslo nabídky', { placeholder: 'Např. N0001' }),
       field('date', 'Datum nabídky', 'date', { required: true }),
       txt('detail', 'Upřesnění konstrukce', { wide: 2 }),
@@ -1565,8 +1565,24 @@ function setModal(overlay, open) {
   $('workspace').inert = anyModal;
 }
 
+function filterSettings() {
+  const query = $('settingsSearch').value.trim().toLocaleLowerCase('cs').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  let count=0;
+  const body=$('settings').querySelector('.dialogBody');
+  for(const group of body.querySelectorAll('details.section')) {
+    if(group.parentElement.closest('details.section')) continue;
+    const text=group.textContent.toLocaleLowerCase('cs').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    const match=!query||text.includes(query);
+    group.classList.toggle('purSettingsFiltered',!match);
+    if(match)count++;
+  }
+  $('settingsSearchStatus').hidden=!query;
+  $('settingsSearchStatus').textContent=count?'Odpovídající sekce: '+count:'Žádná odpovídající sekce';
+}
+$('settingsSearch').addEventListener('input',filterSettings);
 function openSettings() {
   if (clientMode) return;
+  $('settingsSearch').value='';filterSettings();
   setModal('settingsOverlay', true);
   $('settingsBtn').setAttribute('aria-expanded', 'true');
   $('closeSettings').focus();
