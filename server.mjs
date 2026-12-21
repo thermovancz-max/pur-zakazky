@@ -249,7 +249,7 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
       const redirect = (value, age, destination = '/') =>
         send(303, '', {
           Location: destination,
-          'Set-Cookie': cookie + '=' + value + '; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=' + age,
+          'Set-Cookie': cookie + '=' + value + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + age,
         });
       const show = (msg = '', status = 200) => {
         const form = fieldEntry ? fieldLogin : officeLogin;
@@ -340,8 +340,8 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
       // Mail OAuth is opt-in and restricted to office sessions with a separate admin secret.
       if (url.pathname.startsWith('/api/mail/google/')) {
         if (!gmailOAuth) return send(404);
-        // OAuth returns from Google as a cross-site navigation; SameSite=Strict
-        // deliberately withholds the office cookie. One-time state authenticates callback.
+        // OAuth returns via a top-level GET. SameSite=Lax keeps the office session.
+        // The callback still requires one-time state and its bound office session.
         if (url.pathname !== '/api/mail/google/callback' && (!session || session.workerId)) return send(403);
         if (url.pathname === '/api/mail/google/status' && req.method === 'GET') {
           return send(200, JSON.stringify(await gmailOAuth.status()), { 'Content-Type': 'application/json' });
@@ -362,7 +362,7 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
           const state=url.searchParams.get('state');
           const callbackCookie=(req.headers.cookie||'').split(/;\s*/).find(x=>x.startsWith('__Host-pur_oauth='))?.slice('__Host-pur_oauth='.length);
           const parts=callbackCookie?.split('.')||[];const active=sessions.get(parts[1]);
-          if (!secretMatches(state,parts[0]) || !active || active.workerId || active.end<=now || session?.workerId) return send(403);
+          if (!secretMatches(state,parts[0]) || !active || active.workerId || active.end<=now || session?.workerId || (session && id !== parts[1])) return send(403);
           if (url.searchParams.has('error')) return send(400, 'Google access denied');
           try {
             await gmailOAuth.finish({ state: url.searchParams.get('state'), code: url.searchParams.get('code'), sessionId: parts[1] });
