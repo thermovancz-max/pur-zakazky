@@ -4,7 +4,7 @@ import { isArchiveFileType, isArchiveId } from './google-archive.mjs';
 const fieldLimits = {
   by: 130, workDate: 10, done: 40, depth: 40, hours: 40, cycles: 40,
   packs: 40, rest: 40, change: 600, delivery: 10, person: 130,
-  outcome: 20, remark: 600, due: 10, customerStatement: 600,
+  outcome: 20, remark: 600, due: 10, customerStatement: 600, scopeConfirmation: 130,
 };
 const workFields = Object.keys(fieldLimits);
 const workFiles = new Set(['photo', 'protocol']);
@@ -43,7 +43,7 @@ function project(record) {
     visit: pick(visit, scheduleKeys),
     s: {
       ...pick(s, ['type', 'title', 'qty', 'u', 'depth', 'material', 'details', 'finalDepth']),
-      client: pick(s.client, ['name', 'worksite', 'contact']),
+      client: pick(s.client, ['name', 'worksite', 'phone', 'email', 'contactNote', 'contact']),
       supplier: pick(s.supplier, ['name', 'address', 'ico', 'dic', 'contact']),
       plan: pick(s.plan, ['cycles', 'hours', 'packs', 'kg']),
       areaInfo: pick(record.model?.scope, ['area', 'estimatedArea', 'construction']),

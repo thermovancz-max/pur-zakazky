@@ -88,7 +88,13 @@ async function main() {
       await doc.destroy();
       return text.join('').replace(/\s+/g, '');
     }
-    const readContract = async () => pdfText(await saveDownload(() => act('contract')));
+    const readContract = async () => {
+      await act('contract');
+      await page.locator('#modalHeading', { hasText: 'Náhled smlouvy' }).waitFor();
+      const bytes = await saveDownload(() => act('pdf'));
+      await act('close');
+      return pdfText(bytes);
+    };
     const offerRow = page.locator('.offerRow', { hasText: 'N-2026-025' });
     const downloadSavedOffer = () => saveDownload(() => offerRow.locator('[data-act^="ux-saved-pdf-"]').click());
 
@@ -99,6 +105,8 @@ async function main() {
     await page.click('#tab_customer');
     await page.fill('#job_number', 'N-2026-025');
     await page.fill('#job_customer', 'Adam Vzorový');
+    assert.ok(await page.locator('#job_customerIco').isVisible());
+    assert.ok(await page.locator('#job_customerAddress').isVisible());
     await page.fill('#job_customerAddress', 'Jesenní 2, Jeseník');
     await page.click('#saveJob');
     await offerRow.waitFor();
@@ -121,8 +129,6 @@ async function main() {
     assert.equal(await offerRow.locator('.offerPrice b').textContent(), savedPrice);
     assert.deepEqual(await downloadSavedOffer(), originalOffer);
     await offerRow.locator('[data-act^="quote-accept-"]').click();
-    await page.waitForSelector('#acceptedOn');
-    await act('accept');
     await page.waitForSelector('#officeContract');
     await page.locator('#editContract > summary').click();
     await page.fill('#f-contractTerm', 'Do 30 dnů od připravenosti stavby');

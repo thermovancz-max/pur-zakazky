@@ -11,11 +11,11 @@ const types = {
 };
 const runtime = [
   'navigation.css', 'contract-template.css', 'js/contract-template.js', 'js/navigation.js',
-  'jobs.css', 'js/order-store.js', 'js/orders.js', 'js/workspace-sync.js',
+  'jobs.css', 'js/order-store.js', 'js/orders.js', 'js/workspace-sync.js', 'js/backup.js', 'js/offer-numbers.js',
   'index.html', 'robots.txt', 'manifest.webmanifest', 'sw.js',
   'styles.css', 'workspace.css', 'client.css', 'offer.css',
   'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png',
-  'js/app.js', 'js/calculator.js', 'js/storage.js', 'js/offers.js', 'js/maps.js', 'js/routing.js',
+  'js/app.js', 'js/calculator.js', 'js/customer-contact.js', 'js/storage.js', 'js/offers.js', 'js/maps.js', 'js/routing.js',
   'public/mapy/logo.svg', 'public/pdf/offer-model-pdf.js', 'public/pdf/offer-pdf.js',
   'public/pdf/pdfmake.min.js', 'public/pdf/pdfmake-LICENSE.txt',
   'public/pdf/vfs_fonts.js', 'public/pdf/roboto-LICENSE.txt',

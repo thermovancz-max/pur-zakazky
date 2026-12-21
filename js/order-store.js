@@ -2,15 +2,44 @@
 (function (root, factory) {
   'use strict';
   if (typeof module === 'object' && module.exports)
-    module.exports = factory(require('./calculator.js'), require('./offers.js'));
-  else root.PUROrders = factory(root.PURCalculator, root.PUROffers);
-})(globalThis, function (calc, offers) {
+    module.exports = factory(require('./calculator.js'), require('./offers.js'), require('./customer-contact.js'));
+  else root.PUROrders = factory(root.PURCalculator, root.PUROffers, root.PURCustomerContact);
+})(globalThis, function (calc, offers, contactTools) {
   'use strict';
-  function snapshot(state, archived) {
+  function offerVersion(record) {
+    if (!record || typeof record.id !== 'string' || !Number.isSafeInteger(record.revision) || record.revision < 1) return null;
+    return { archiveId: record.id, seriesId: record.seriesId || null, revision: record.revision,
+      label: 'V' + String(record.revision).padStart(2, '0'), versionId: record.versionId || '', createdAt: record.savedAt || '' };
+  }
+  function acceptedOfferVersion(record, archive = []) {
+    const saved = record?.s?.offerVersion;
+    if (saved && typeof saved.archiveId === 'string' && Number.isSafeInteger(saved.revision) && saved.revision > 0)
+      return structuredClone(saved);
+    return offerVersion(archive.find(item => item.id === record?.archiveId));
+  }
+  function contractSnapshot(record) {
+    const f = record.form;
+    return structuredClone({ version: 1, source: record.s, accepted: String(record.accepted || ''),
+      no: f.no || '', billing: f.billing || '', contractTerm: f.contractTerm || '', extra: f.extra || '',
+      template: record.contractTemplate || '', bank: record.model?.bank || '' });
+  }
+  const stable = value => JSON.stringify(value, (key, entry) => entry && typeof entry === 'object' && !Array.isArray(entry)
+    ? Object.fromEntries(Object.keys(entry).sort().map(name => [name, entry[name]])) : entry);
+  function signedContractReview(record) {
+    const document = record.documents?.findLast(file => file.kind === 'contract');
+    if (!document) return null;
+    const current = contractSnapshot(record);
+    const reviewed = record.contractReconciliations?.findLast(item => item.documentId === document.id && stable(item.snapshot) === stable(current));
+    const snapshot = reviewed?.snapshot || document.contractSnapshot;
+    return { document, current, snapshot, confirmed: Boolean(snapshot && stable(snapshot) === stable(current)) };
+  }
+  function snapshot(state, archived, versionRecord) {
     const { job, rates } = state;
     const c = calc.calculate(job, rates);
     if (c.errors.length) throw Error(c.errors[0]);
-    const m = offers.createOffer(job, rates, c, calc.compareVariants(job, rates));
+    const version = offerVersion(versionRecord);
+    const m = offers.createOffer(job, rates, c, calc.compareVariants(job, rates),
+      version ? { revision: version } : {});
     for (const [field, value, label] of [
       ['number', m.number, 'číslo nabídky'],
       ['date', m.issued, 'platné datum nabídky'],
@@ -52,6 +81,7 @@
       finalDepth: a.finalMm,
       totals: m.totals,
       terms: m.terms,
+      ...(version ? { offerVersion: version } : {}),
       adjustment: c.adjustment || 0,
       surcharge: c.surcharge || 0,
       plan: {
@@ -99,6 +129,7 @@
         hours: '',
         done: '',
         depth: '',
+        scopeConfirmation: '',
         iso: '',
         poly: '',
         cycles: '',
@@ -133,6 +164,42 @@
       );
     });
   }
+  function scheduleOverlaps(cases, record) {
+    const visit = record.visit || record.form || {};
+    const normalizeTeam = (value) => String(value || '').trim().toLocaleLowerCase('cs').replace(/\s+/g, ' ');
+    const team = normalizeTeam(visit.team);
+    return conflict(cases, record).map((job) => {
+      const other = job.visit || job.form || {};
+      const sameWorker = Boolean(visit.workerId && other.workerId && visit.workerId === other.workerId);
+      const sameTeam = Boolean(team && normalizeTeam(other.team) === team);
+      return { job, collision: sameWorker || sameTeam, unassigned: !(visit.workerId || team) || !(other.workerId || normalizeTeam(other.team)) };
+    });
+  }
+  function stateStyle(record) {
+    if (record.cancelled) return 'cancelled';
+    if (record.phase === 1) return 'draft';
+    if (record.phase < 4) return record.phase === 3 ? 'waiting' : 'active';
+    return record.form?.outcome === 'refused' ? 'refused' : record.form?.outcome === 'defect' ? 'defect' : 'done';
+  }
+  function scopeConfirmation(form) {
+    return JSON.stringify([String(form.done || ''), String(form.depth || ''), String(form.workDate || '')]);
+  }
+  function confirmedScope(record) {
+    if (record.phase === 4) return true;
+    const form = record.form;
+    return Boolean(form.done && form.depth && form.workDate && form.scopeConfirmation === scopeConfirmation(form));
+  }
+  function contactLinks(contact, worksite) {
+    const client = contact && typeof contact === 'object' ? contact : { contact };
+    const parts = contactTools.customerContact({ contact: client.contact, customerPhone: client.phone,
+      customerEmail: client.email, customerContactNote: client.contactNote });
+    // Explicit empty structured fields never fall back to a previous combined contact.
+    const dial = parts.phone.replace(/[ ()\u00a0.-]/g, '').replace(/^00/, '+');
+    const phone = /^(?:\+[1-9]\d{8,14}|\d{9})$/.test(dial) ? dial : '';
+    const email = /^[^@\s?&#,;<>]+@[^@\s?&#,;<>]+\.[a-z]{2,}$/i.test(parts.email) ? parts.email : '';
+    const place = String(worksite ?? client.worksite ?? '').trim();
+    return { phone, email, tel: phone ? 'tel:' + phone : '', map: place ? 'https://mapy.com/zakladni?q=' + encodeURIComponent(place) : '' };
+  }
   function evaluation(c) {
     const raw = String(c.form.actualCost ?? '').trim();
     const cost = Number(raw.replace(',', '.'));
@@ -144,11 +211,16 @@
 
   // Metadata and the exact binary documents commit in the same transaction.
   // Never rely on a list index or overwrite a stale tab's changes.
-  function repository(name) {
+  function repository(name, options = {}) {
+    const selected = options.context || globalThis.PURBackup?.context();
+    const databaseName = selected?.databaseName(name) || name;
+    const driver = options.indexedDB || globalThis.indexedDB || globalThis.window?.indexedDB;
+    const check = () => selected?.assertCurrent();
     let ready;
     const db = () =>
       (ready ??= new Promise((resolve, reject) => {
-        const req = indexedDB.open(name, 1);
+        if (!driver) return reject(Error('Úložiště zakázek není dostupné.'));
+        const req = driver.open(databaseName, 1);
         req.onupgradeneeded = () => {
           const table = req.result.createObjectStore('jobs', { keyPath: 'id' });
           table.createIndex('source', 'sourceKey', { unique: true });
@@ -165,7 +237,9 @@
         throw err;
       }));
     async function read(table, key) {
+      check();
       const conn = await db();
+      check();
       return new Promise((resolve, reject) => {
         const store = conn.transaction(table).objectStore(table);
         const req = key ? store.get(key) : store.getAll();
@@ -174,7 +248,9 @@
       });
     }
     async function commit(record, attachments = [], { fromEvidence = false } = {}) {
+      check();
       const conn = await db();
+      check();
       return new Promise((resolve, reject) => {
         const tx = conn.transaction(['jobs', 'files'], 'readwrite');
         const jobs = tx.objectStore('jobs');
@@ -218,7 +294,9 @@
       });
     }
     async function markArchived(id, evidence) {
+      check();
       const conn = await db();
+      check();
       return new Promise((resolve, reject) => {
         const tx = conn.transaction('jobs', 'readwrite');
         const jobs = tx.objectStore('jobs');
@@ -238,7 +316,47 @@
         };
       });
     }
+    async function backupSnapshot() {
+      check();
+      const conn = await db();
+      check();
+      return new Promise((resolve, reject) => {
+        const tx = conn.transaction(['jobs', 'files'], 'readonly');
+        const jobs = tx.objectStore('jobs').getAll(), files = tx.objectStore('files').getAll();
+        tx.oncomplete = () => resolve({ records: jobs.result, files: files.result });
+        tx.onabort = () => reject(tx.error || Error('Úplný obsah zakázek se nepodařilo načíst.'));
+      });
+    }
+    async function importSnapshot(snapshot) {
+      if (!selected?.staging) throw Error('Úplnou obnovu lze zapsat pouze do nové nepoužívané kopie.');
+      if (!Array.isArray(snapshot?.records) || !Array.isArray(snapshot.files) ||
+          new Set(snapshot.records.map(record => record.id)).size !== snapshot.records.length ||
+          new Set(snapshot.files.map(file => file.id)).size !== snapshot.files.length ||
+          snapshot.files.some(file => !file.id || !file.blob?.size)) throw Error('Neplatný obsah připravené obnovy.');
+      const conn = await db();
+      return new Promise((resolve, reject) => {
+        const tx = conn.transaction(['jobs', 'files'], 'readwrite');
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error || Error('Úplnou kopii zakázek se nepodařilo uložit.'));
+        try {
+          const jobs = tx.objectStore('jobs'), files = tx.objectStore('files');
+          jobs.clear(); files.clear();
+          for (const record of snapshot.records) jobs.add(record);
+          for (const file of snapshot.files) files.add(file);
+        } catch { tx.abort(); }
+      });
+    }
+    async function destroy() {
+      if (!selected?.staging) throw Error('Aktivní úložiště zakázek nelze odstranit.');
+      const conn = await db(); conn.close(); ready = undefined;
+      return new Promise((resolve, reject) => {
+        const request = driver.deleteDatabase(databaseName);
+        request.onsuccess = () => resolve(); request.onerror = () => reject(request.error);
+        request.onblocked = () => reject(Error('Dočasnou kopii blokuje jiné okno.'));
+      });
+    }
     return {
+      name: databaseName, baseName: name, snapshot: backupSnapshot, importSnapshot, destroy,
       commit,
       markArchived,
       all: () => read('jobs'),
@@ -304,5 +422,6 @@
     }
     return rows.sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));
   }
-  return { snapshot, create, conflict, evaluation, repository, registerRows, syncInfo };
+  return { snapshot, create, conflict, scheduleOverlaps, stateStyle, scopeConfirmation, confirmedScope, contactLinks, evaluation, repository, registerRows, syncInfo,
+    acceptedOfferVersion, contractSnapshot, signedContractReview };
 });

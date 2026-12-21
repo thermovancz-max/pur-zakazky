@@ -187,7 +187,7 @@ test('manual logistics and older callers preserve explicit trips and nights unde
   for (const key of ['trips', 'nights']) {
     for (const invalid of [null, -1, 1.5]) {
       assert.deepEqual(calculate({ ...input, [key]: invalid }, settings).errors,
-        ['Neplatné množství nebo provozní vstup.']);
+        [key === 'trips' ? 'Zpáteční výjezdy musí být celé nezáporné číslo.' : 'Počet nocí musí být celé nezáporné číslo.']);
     }
   }
 });

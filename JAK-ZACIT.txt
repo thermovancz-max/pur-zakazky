@@ -1,0 +1,39 @@
+PUR Thermovan — UX 1.1.0
+Datum: 21. 12. 2026
+Základ: dodaná verze 42f0f82
+
+CO JE V BALÍČKU
+Celá upravená aplikace, zdroje, Google Apps Script, testy a návod k přechodu.
+Souhrn změn a výsledky ověření: 00-CO-SE-ZMENILO.md.
+
+MÍSTNÍ SPUŠTĚNÍ
+Rozbalte celý ZIP. Ve složce s index.html spusťte v terminálu:
+    python -m http.server 8797 --bind 127.0.0.1
+Potom otevřete http://127.0.0.1:8797/
+Používejte stejnou adresu, port a profil prohlížeče jako dosud,
+chcete-li navázat na zdejší uložené zakázky. Místní data jsou v prohlížeči.
+
+SAMOSTATNÉ HTML
+Samostatný soubor PUR-Thermovan-UX-1.1.0.html obsahuje stejný klient
+bez předvyplněných ukázkových zákazníků. K otevření slouží běžný prohlížeč.
+Soubor ukládá data místně; sám nepřipojuje firemní účet, server ani evidenci.
+Místní HTML není náhradou serverového nasazení pro společnou práci kolegů.
+
+SDÍLENÁ VERZE
+1. Dokončete uložení ve starých kartách a zavřete je.
+2. V Nastavení stáhněte úplnou zálohu dat i příloh. Pokud přecházíte ze staré
+   aplikace, která exportuje jen otevřený koncept a sazby, zálohujte navíc
+   samostatně firemní sešit a složku dokumentů.
+3. Aktualizujte a znovu nasaďte google-storage/Code.gs ve stávajícím projektu.
+4. Nahraďte zdroje klienta a serveru, potom:
+       npm ci --ignore-scripts
+       npm run build
+       npm start
+   Stávající serverové proměnné, adresa /exec a tajemství zůstávají platné.
+5. Otevřete novou verzi na dosavadní doméně a zkontrolujte potvrzení
+   uložení ve firemní evidenci. V PWA použijte Uložit a aktualizovat.
+
+Další nastavení: docs/zakazky.md, google-storage/README.md.
+Kompletní doporučený postup a omezení: 00-CO-SE-ZMENILO.md.
+
+Tento balíček nebyl automaticky nasazen do běžící firemní aplikace.

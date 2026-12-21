@@ -23,20 +23,84 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 })[char]);
 const pos = value => Number.isFinite(value) && value > 0;
 const nonneg = value => Number.isFinite(value) && value >= 0;
-let storage;
-try { storage = window.localStorage; } catch { storage = null; }
-let loaded = PURStorage.load(storage, DEFAULT, today());
+let storage, backupNativeStorage;
+try {
+  backupNativeStorage = window.localStorage;
+  storage = globalThis.PURBackup ? PURBackup.storage(backupNativeStorage) : backupNativeStorage;
+  if (globalThis.PURBackup?.isLocalCopy(backupNativeStorage)) {
+    document.documentElement.removeAttribute('data-workspace');
+    document.documentElement.removeAttribute('data-evidence');
+  }
+} catch { storage = null; }
+const firstStartup = (() => {
+  try { return !!storage && ['activeDraft', 'drafts', 'draft', 'legacy'].every(name => storage.getItem(PURStorage.KEYS[name]) === null); }
+  catch { return false; }
+})();
+const sharedNumbering = document.documentElement.hasAttribute('data-workspace');
+const offerNumbers = sharedNumbering && globalThis.PURNumbering ? PURNumbering.create({ storage }) : null;
+const numberRequests = new Map(), numberErrors = new Map(), numberErrorCodes = new Map();
+let numberingReady = false;
+const loadOptions = extra => ({ autoNumber: !sharedNumbering, ...extra });
+let loaded = PURStorage.load(storage, DEFAULT, today(), loadOptions());
 let cloudReady = false;
 function workspaceChanged(result) {
   if (!cloudReady || (result && (!result.ok || result.stale || result.warning))) return;
-  $('cloudStatus').textContent = 'Čeká na uložení';
+  setEditorStatus('Čeká na odeslání do firemní evidence', 'pending');
   window.purCloud.changed();
 }
 let state = loaded.state;
 let j = state.job;
 let r = state.rates;
+let startupDraft = firstStartup && !loaded.migrated && !loaded.warning
+  ? { id: state.draftMeta.id, content: quoteContent(state) } : null;
+let pristineStartupDraft = startupDraft ? { ...startupDraft } : null;
 const supplier = () => PUROffers.supplierFor(j, r);
-const ratesForField = key => PURStorage.supplierKeys.includes(key) ? supplier() : r;
+function companyRatesOr(fallback) {
+  try { return PURStorage.readSettings(storage, DEFAULT); }
+  catch { return copy(fallback); }
+}
+let settingsRates = companyRatesOr(r);
+let companySettingsPending = false;
+let localSavePending = false;
+const settingsSupplier = () => PUROffers.supplierFor(j, settingsRates);
+const ratesForField = key => PURStorage.supplierKeys.includes(key) ? settingsSupplier() : settingsRates;
+let editorStatus = { message: 'Koncept uložen v zařízení', state: 'saved' };
+let lastJobStatus = null;
+function writeSaveStatus(element, message, kind) {
+  if (!element) return;
+  element.textContent = kind === 'saved' ? '✓ Uloženo' : message;
+  element.title = message;
+  element.dataset.state = kind;
+  element.dataset.fullMessage = message;
+  element.setAttribute('aria-label', message);
+}
+function setNavigationStatus({ message, state: kind = 'saved', context, id = '' }, hidden) {
+  const top = $('cloudStatus');
+  // The model remains available to the account menu and logout guard even when
+  // the current editor or job already presents its own status beside the title.
+  top.hidden = hidden;
+  writeSaveStatus(top, message, kind);
+  top.dataset.context = context;
+  top.dataset.recordId = id;
+  top.classList.toggle('syncError', kind === 'error' || kind === 'conflict');
+  $('uxPerson').classList.toggle('hasWarning', ['error', 'conflict'].includes(kind));
+  $('accountStatus').textContent = message;
+}
+function setEditorStatus(message, kind = 'saved') {
+  editorStatus = { message, state: kind };
+  writeSaveStatus($('editorSaveState'), message, kind);
+  if (!document.body.classList.contains('inOrders'))
+    setNavigationStatus({ ...editorStatus, context: 'editor', id: state.draftMeta?.id || '' }, true);
+}
+function showRecordStatus(detail) {
+  lastJobStatus = detail;
+  if (!document.body.classList.contains('inOrders')) return;
+  const isRecord = Boolean(detail.id);
+  setNavigationStatus({ ...detail, message: detail.message || '', context: isRecord ? 'job' : 'register' }, isRecord);
+}
+window.addEventListener('pur-record-status', event => showRecordStatus(event.detail || {}));
+window.addEventListener('pur-editor-active', () => setEditorStatus(editorStatus.message, editorStatus.state));
+
 let refreshContractTemplate;
 let previewModel = null;
 let previewPrintMissing = [];
@@ -59,11 +123,14 @@ function notify(message, error = false) {
 }
 
 function showStorageStatus(result) {
+  localSavePending = result.ok === false;
   $('saveStatus').textContent = result.warning
     ? (result.ok ? 'Zkontrolujte uložená data' : 'Změny nejsou uložené') : 'Uloženo v prohlížeči';
   $('storageWarning').hidden = !result.warning;
   $('storageMessage').textContent = result.warning;
   $('reloadStored').hidden = !result.stale;
+  setEditorStatus(result.warning || (cloudReady ? 'Čeká na odeslání do firemní evidence' : 'Koncept uložen v zařízení'),
+    result.warning ? 'error' : cloudReady ? 'pending' : 'saved');
 }
 
 function setActiveArea(id) {
@@ -74,9 +141,282 @@ function setActiveArea(id) {
 function save(options) {
   if (clientMode) return true;
   const result = loaded.save(state, options);
+  if (companySettingsPending && !result.warning)
+    result.warning = 'Změny firemních sazeb nejsou uložené. Stáhněte zálohu v Nastavení nebo dokončete uložení sazeb.';
   showStorageStatus(result);
   workspaceChanged(result);
-  return result.ok;
+  renderEditorContext();
+  return result.ok && !companySettingsPending;
+}
+
+function readyForDraftChange() {
+  if (!$('saveJob').hasAttribute('aria-busy')) return true;
+  const message = 'Právě se dokončuje verze nabídky a její PDF. S otevřením jiné nabídky nebo obnovením stránky počkejte na dokončení.';
+  notify(message);
+  if (typeof CustomEvent === 'function') window.dispatchEvent(new CustomEvent('pur-editor-blocked', { detail: { message } }));
+  return false;
+}
+
+// The editor keeps one working draft separate from immutable customer versions.
+function quoteContent(value) {
+  return PURStorage.quoteContent(value);
+}
+function editorRevision() {
+  try {
+    const records = PURStorage.readArchive(storage);
+    const base = records.find(record => record.id === state.draftMeta?.baseQuoteId);
+    const series = state.draftMeta?.seriesId;
+    const next = Math.max(0, ...records.filter(record => record.seriesId === series).map(record => Number(record.revision) || 1)) + 1;
+    return { base, records, next, label: 'V' + String(next).padStart(2, '0') };
+  } catch { return { records: [], next: 1, label: 'V01' }; }
+}
+function renderEditorContext() {
+  if (!$('editorCustomer')) return;
+  const { base, records, label } = editorRevision();
+  const unchanged = base && quoteContent(base.state) === quoteContent(state);
+  $('editorCustomer').textContent = String(j.customer || '').trim() || 'Nová nabídka';
+  $('editorReference').textContent = [String(j.number || '').trim() || 'Bez čísla nabídky',
+    String(j.address || '').trim() || 'Místo realizace doplníte před uložením verze'].join(' · ');
+  $('editorStage').textContent = unchanged
+    ? 'Koncept odpovídá uložené verzi ' + (PURStorage.revisionLabel?.(base, records) || 'V01')
+    : base ? 'Rozpracovaná nová verze ' + label : 'Rozpracovaný koncept · ' + label;
+  $('saveJobLabel').textContent = base ? 'Uložit novou verzi' : 'Uložit verzi nabídky';
+  $('uxSaveMobile').setAttribute('aria-label', $('saveJobLabel').textContent);
+  $('rateSnapshotNote').textContent = base ? 'Zachované sazby původní nabídky. Přepočet je volitelný.' : 'Sazby uložené v tomto konceptu.';
+  $('repriceCurrent').disabled = clientMode || $('saveJob').hasAttribute('aria-busy');
+  if ($('settingsScopeNotice')) $('settingsScopeNotice').textContent = base
+    ? 'Upravujete současné firemní sazby pro nové nabídky. Tento koncept ponechá sazby původní nabídky; změnu převezmete tlačítkem Přepočítat aktuálními sazbami.'
+    : 'Upravujete firemní sazby pro nové nabídky. Změny se použijí i v tomto novém konceptu. Uložené verze zůstanou beze změny.';
+}
+function fixedOfferIssues(calculation) {
+  const result = [];
+  const add = (message, field, tab = 'customer', kind = '') => result.push({ message, field, tab, kind });
+  for (const [key, message] of [['number', 'Doplňte číslo nabídky'], ['customer', 'Doplňte zákazníka'], ['address', 'Doplňte místo realizace']])
+    if (!(key === 'number' && sharedNumbering) && !String(j[key] || '').trim()) add(message, key === 'address' ? 'customerWorksite' : 'job_' + key);
+  if (sharedNumbering) {
+    const series = state.draftMeta?.seriesId, error = numberErrors.get(series);
+    if (numberRequests.has(series)) add('Přiděluji číslo nabídky…', 'job_number', 'customer', 'numberPending');
+    else if (error && ['OFFER_NUMBER_CONFLICT', 'OFFER_NUMBER_MISMATCH'].includes(numberErrorCodes.get(series)) && draftNumberCanChange())
+      add(numberErrorCodes.get(series) === 'OFFER_NUMBER_CONFLICT' ? 'Číslo je obsazené. Přidělit nové číslo' : 'Převzít firemní číslo této nabídky', 'job_number', 'customer', 'numberResolve');
+    else if (error || !offerNumbers?.confirmed(series, j.number))
+      add(error || (j.number ? 'Potvrdit číslo nabídky ve firmě' : 'Přidělit firemní číslo nabídky'), 'job_number', 'customer', 'numberRetry');
+  }
+  if (String(j.number || '').trim()) {
+    try { PURStorage.assertOfferNumberAvailable(storage, state); }
+    catch (error) { add(error.message, 'job_number'); }
+  }
+  if (!validDate(j.date)) add('Doplňte platné datum nabídky', 'job_date');
+  if (!PURStorage.validEmail(PURStorage.customerContact(j).email)) add('Opravit e-mail zákazníka', 'job_customerEmail');
+  if (PURCalculator.advancePayment(j, calculation.total)?.error) add('Opravte procento zálohy', 'job_advancePercent');
+  if (!Number.isFinite(calculation.vatRate) && !calculation.errors.length) add('Vyberte režim DPH', 'job_vat', 'calculation');
+  const profile = supplier();
+  if (!j.supplierProfile || !Number.isInteger(profile.valid) || profile.valid < 0 || !String(profile.supplier || '').trim() || !String(profile.ico || '').trim())
+    add('Doplňte dodavatele a platnost nabídky', 'rates_supplier', 'settings');
+  for (const error of calculation.errors) {
+    const inputIssue = calculation.inputErrors?.find(issue => issue.message === error);
+    if (inputIssue) {
+      add(error, 'job_' + inputIssue.key, 'calculation', 'calculation');
+      continue;
+    }
+    let target = isUrsa() ? 'job_ursaArea' : quoteMode() === 'volume' ? 'job_netVolume' : quoteMode() === 'cycles' ? 'job_cycleCount' : 'job_area';
+    let tab = 'calculation';
+    if (/Nastavení.*Jeden pracovník/.test(error)) { target = !nonneg(settingsRates.soloWage) ? 'rates_soloWage' : 'rates_soloPpe'; tab = 'settings'; }
+    else if (/Nastavení.*URSA/.test(error)) { target = 'rates_ursaBagPrice'; tab = 'settings'; }
+    else if (/sazby|parametry pěny|poměr ISO|Limit vzdálenosti/.test(error)) { target = /Limit vzdálenosti/.test(error) ? 'rates_overnightThresholdKm' : 'rates_iso'; tab = 'settings'; }
+    else if (/vzdálenost|dojezd|dopravy|trasa Mapy/.test(error)) target = 'job_distance';
+    else if (/pracovník|posádka/i.test(error)) target = 'job_crew';
+    else if (/Dny v ceně/.test(error)) target = isUrsa() ? 'job_ursaPaidDays' : 'job_paidDays';
+    else if (/uzavřená/.test(error)) target = 'job_ursaClosed';
+    else if (/sklonu/.test(error)) target = 'job_ursaSlope';
+    else if (/hloubku dutiny/.test(error)) target = 'job_ursaDepth';
+    else if (/Objemová hmotnost/.test(error)) target = j.ursaMethod === 'cavity' ? 'job_ursaCavityDensity' : 'job_ursaLooseDensity';
+    else if (/první vrstvy/.test(error)) target = 'job_first';
+    else if (/denní výkon/.test(error)) target = j.construction === PURCalculator.CAVITY ? 'job_cavityPerf' : 'job_manualPerf';
+    else if (/cenu|marži|cenová varianta/.test(error)) target = j.strategy === 7 ? (isUrsa() ? 'job_ursaTargetPrice' : 'job_targetPrice')
+      : j.strategy === 6 ? 'job_customMargin' : j.strategy === 5 ? (isUrsa() ? 'job_ursaManualPrice' : quoteMode() === 'cycles' ? 'job_manualCyclePrice' : quoteMode() === 'volume' ? 'job_manualVolumePrice' : 'job_manualPrice') : 'job_strategy';
+    else if (/cykl/.test(error)) target = 'job_cycleCount';
+    else if (/tloušť/.test(error)) target = !isUrsa() && quoteMode() === 'area' && !pos(j.area) ? 'job_area' : isUrsa() ? 'job_ursaLooseMm' : 'job_thick';
+    add(error, target, tab, 'calculation');
+  }
+  return result;
+}
+function draftNumberCanChange() {
+  if (state.draftMeta?.baseQuoteId) return false;
+  try { return !PURStorage.readArchive(storage).some(record => record.seriesId === state.draftMeta?.seriesId); }
+  catch { return false; }
+}
+async function ensureSharedNumber({ retry = false, reassign = false } = {}) {
+  if (!sharedNumbering || !offerNumbers || !numberingReady || clientMode) return;
+  const seriesId = state.draftMeta?.seriesId, draftId = state.draftMeta?.id;
+  const beforeNumber = String(j.number || '').trim();
+  if (reassign && (!draftNumberCanChange() || !['OFFER_NUMBER_CONFLICT', 'OFFER_NUMBER_MISMATCH'].includes(numberErrorCodes.get(seriesId)))) return;
+  if (reassign && !save()) return;
+  if (numberRequests.has(seriesId)) return numberRequests.get(seriesId);
+  if (!retry && !reassign && (numberErrors.has(seriesId) || offerNumbers.confirmed(seriesId, beforeNumber))) return;
+  numberErrors.delete(seriesId); numberErrorCodes.delete(seriesId);
+  const operation = (async () => {
+    try {
+      const result = await offerNumbers.reserve(seriesId, { ...(beforeNumber && !reassign ? { preferredNumber: beforeNumber } : {}), refresh: retry || reassign });
+      // A late reply for another concept must never touch the currently open form.
+      if (state.draftMeta?.id !== draftId || state.draftMeta?.seriesId !== seriesId || String(j.number || '').trim() !== beforeNumber) return;
+      if (reassign && !draftNumberCanChange()) throw Error('Mezitím vznikla vydaná verze nabídky. Její číslo zůstává zachované; zkontrolujte nabídku ve firemní evidenci.');
+      if (!beforeNumber || reassign) {
+        const before = quoteContent(state);
+        j.number = result.number;
+        if ($('job_number')) $('job_number').value = j.number;
+        if (startupDraft?.id === draftId && startupDraft.content === before) startupDraft.content = quoteContent(state);
+        if (pristineStartupDraft?.id === draftId && pristineStartupDraft.content === before) pristineStartupDraft.content = quoteContent(state);
+        save();
+      }
+    } catch (error) {
+      if (state.draftMeta?.id === draftId && String(j.number || '').trim() === beforeNumber) {
+        numberErrors.set(seriesId, error.message || 'Firemní číslo nabídky se nepodařilo přidělit.');
+        numberErrorCodes.set(seriesId, error.code || '');
+      }
+    } finally {
+      numberRequests.delete(seriesId);
+      if (state.draftMeta?.id === draftId) render();
+    }
+  })();
+  numberRequests.set(seriesId, operation);
+  render();
+  return operation;
+}
+function renderOfferNumber() {
+  const control = $('job_number');
+  if (!control || !sharedNumbering) return;
+  control.readOnly = !!offerNumbers?.confirmed(state.draftMeta?.seriesId, j.number);
+  control.placeholder = 'Přidělí firemní evidence';
+  control.title = control.readOnly ? 'Firemní číslo zůstává stejné ve všech verzích nabídky.' : 'Číslo přidělí firemní evidence po připojení.';
+}
+function renderInputErrors(calculation) {
+  for (const control of document.querySelectorAll('[data-calculation-invalid]')) {
+    control.removeAttribute('data-calculation-invalid');
+    control.removeAttribute('aria-invalid');
+    control.removeAttribute('aria-errormessage');
+  }
+  for (const issue of calculation.inputErrors || []) {
+    const control = $('job_' + issue.key);
+    if (!control) continue;
+    control.setAttribute('data-calculation-invalid', '');
+    control.setAttribute('aria-invalid', 'true');
+    control.setAttribute('aria-errormessage', 'alert');
+  }
+}
+function focusEditorField(id, tab) {
+  if (tab === 'settings') openSettings();
+  else showWorkspaceTab(tab || 'customer');
+  const control = $(id);
+  if (!control) return;
+  for (let parent = control.parentElement; parent; parent = parent.parentElement)
+    if (parent.tagName === 'DETAILS') parent.open = true;
+  if (control.id === 'job_strategy') control.querySelector('button')?.focus();
+  else control.focus();
+  control.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+}
+function renderSaveRequirements(issues) {
+  const busy = $('saveJob').hasAttribute('aria-busy');
+  const seen = new Set();
+  const buttons = issues.filter(issue => {
+    const key = issue.kind === 'calculation' ? issue.field : issue.message;
+    if (seen.has(key)) return false; seen.add(key); return true;
+  }).map(issue => {
+    const label = document.querySelector('label[for="' + issue.field + '"]')?.textContent.trim();
+    const text = issue.kind === 'calculation' ? (label ? 'Opravit zadání: ' + label : 'Zkontrolovat kalkulaci') : issue.message;
+    return `<button type="button" class="requirementLink" data-focus-field="${esc(issue.field)}" data-focus-tab="${esc(issue.tab)}"${issue.kind === 'numberRetry' ? ' data-offer-number-retry' : ''}${issue.kind === 'numberResolve' ? ' data-offer-number-resolve' : ''}${issue.kind === 'numberPending' ? ' disabled' : ''}>${esc(text)}</button>`;
+  }).join('');
+  $('saveRequirements').innerHTML = busy ? '<p>Vytvářím pevnou verzi a PDF…</p>' : issues.length
+    ? '<p>Před uložením verze:</p><div class="requirementLinks">' + buttons + '</div>'
+    : '<p>Koncept se ukládá průběžně. Uložená verze a její PDF zůstanou neměnné.</p>';
+  $('saveJob').setAttribute('aria-describedby', 'saveRequirements');
+  $('uxSaveMobile').setAttribute('aria-describedby', 'saveRequirements');
+}
+document.addEventListener('click', event => {
+  const button = event.target.closest?.('[data-focus-field]');
+  if (button) {
+    focusEditorField(button.dataset.focusField, button.dataset.focusTab);
+    if (button.hasAttribute('data-offer-number-resolve')) void ensureSharedNumber({ retry: true, reassign: true });
+    if (button.hasAttribute('data-offer-number-retry')) {
+      if (numberingReady) void ensureSharedNumber({ retry: true });
+      else window.purCloud?.flush().then(() => ensureSharedNumber({ retry: true }));
+    }
+  }
+});
+function saveCompanySettings(changedKey) {
+  const pinned = !!state.draftMeta?.baseQuoteId;
+  if (!pinned) {
+    state.rates = r = copy(settingsRates);
+    if (changedKey) routing.handleInput('rates', changedKey);
+  }
+  const result = loaded.save(state, { writeSettings: true, settingsRates });
+  companySettingsPending = !result.ok || result.stale;
+  showStorageStatus(result);
+  if (!result.ok || result.stale || result.warning) {
+    visibility();
+    render();
+    return false;
+  }
+  workspaceChanged(result);
+  visibility();
+  render();
+  return true;
+}
+function showEditorDialog(id) {
+  const dialog = $(id);
+  if (typeof dialog.showModal === 'function') dialog.showModal();
+  else dialog.setAttribute('open', '');
+}
+function closeEditorDialog(id) {
+  const dialog = $(id);
+  if (typeof dialog.close === 'function') dialog.close();
+  else dialog.removeAttribute('open');
+}
+function showDrafts() {
+  if (clientMode || !save()) return;
+  const drafts = PURStorage.listDrafts(storage);
+  $('draftList').innerHTML = drafts.length ? drafts.map(draft => {
+    const job = draft.state.job;
+    const when = new Date(draft.updatedAt).toLocaleString('cs-CZ', { dateStyle: 'short', timeStyle: 'short' });
+    return `<button type="button" class="draftEntry" data-draft-id="${esc(draft.id)}"><strong>${esc(job.customer || 'Nová nabídka')}</strong><span>${esc([job.number || 'Bez čísla', job.address].filter(Boolean).join(' · '))}</span><small>${esc(when)}${draft.id === state.draftMeta?.id ? ' · právě otevřený' : ''}</small></button>`;
+  }).join('') : '<p>Nemáte žádné rozpracované nabídky.</p>';
+  showEditorDialog('draftDialog');
+}
+let repriceRequest = null;
+function previewReprice() {
+  if (clientMode || !readyForDraftChange() || !save()) return false;
+  let rates;
+  try { rates = PURStorage.readSettings(storage, DEFAULT); }
+  catch (error) { notify(error.message, true); return false; }
+  const before = calculate(j, r), after = calculate(j, rates);
+  repriceRequest = { draftId: state.draftMeta?.id, content: quoteContent(state), rates, settings: JSON.stringify(rates) };
+  $('repriceComparison').innerHTML = '<div><dt>Nynější cena bez DPH</dt><dd>' + esc(money(before.price)) + '</dd></div>'
+    + '<div><dt>Po přepočtu bez DPH</dt><dd>' + esc(after.errors.length ? 'Nelze vypočítat' : money(after.price)) + '</dd></div>'
+    + '<div><dt>Rozdíl</dt><dd>' + esc(after.errors.length ? '—' : money(after.price - before.price)) + '</dd></div>';
+  $('repriceWarning').textContent = after.errors.length ? after.errors.join(' · ')
+    : j.strategy >= 5 ? 'Vlastní cena nebo marže zůstane podle vašeho zadání. Náklady a výsledná marže se přepočítají.'
+    : 'Převzetí nových sazeb změní pouze tento koncept.';
+  $('applyReprice').disabled = !!after.errors.length;
+  showEditorDialog('repriceDialog');
+  return true;
+}
+function applyCurrentRates() {
+  if (!repriceRequest) return false;
+  let latestRates;
+  try { latestRates = PURStorage.readSettings(storage, DEFAULT); }
+  catch (error) { $('repriceWarning').textContent = error.message; $('applyReprice').disabled = true; return false; }
+  if (repriceRequest.draftId !== state.draftMeta?.id || repriceRequest.content !== quoteContent(state) ||
+      repriceRequest.settings !== JSON.stringify(latestRates)) {
+    closeEditorDialog('repriceDialog');
+    notify('Zadání nebo firemní sazby se mezitím změnily. Zkontrolujte nové porovnání.', true);
+    return previewReprice();
+  }
+  const next = copy(state);
+  next.rates = copy(repriceRequest.rates);
+  if (!replaceState(next, { requireComplete: true })) return false;
+  repriceRequest = null;
+  closeEditorDialog('repriceDialog');
+  notify('Aktuální sazby převzaty do konceptu. Uložené verze zůstaly beze změny.');
+  return true;
 }
 
 function metric(label,value,sub='',cls=''){return `<div class="metric ${cls}"><span>${esc(label)}</span><strong>${esc(value)}</strong>${sub?`<small>${esc(sub)}</small>`:''}</div>`}function kv(label,value,cls=''){return `<div class="${cls}"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`}function kpi(label,value){return `<div class="kpi"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`}
@@ -89,6 +429,8 @@ const quoteQuantityLabel = o => quoteMode() === 'cycles'
   : quoteMode() === 'volume' ? volumeLabel(j.netVolume) : areaLabel(o);
 function render() {
   const o = calculate(j, r);
+  renderOfferNumber();
+  renderInputErrors(o);
   const payment = PURCalculator.advancePayment(j, o.total);
   $('job_advancePercent').setAttribute('aria-invalid', String(Boolean(payment?.error)));
   $('advanceSummary').textContent = payment?.error || (payment
@@ -117,8 +459,22 @@ function render() {
   $('clientPdfStatus').textContent = '';
   renderClientContact(o);
   $('uxMobileClient').disabled = $('uxClient').disabled = $('clientMode').disabled;
-  $('uxSaveMobile').disabled = $('saveJob').disabled = clientMode || $('saveJob').hasAttribute('aria-busy') ||
-    !!o.errors.length || !!missingDetails.length;
+  const fixedIssues = fixedOfferIssues(o);
+  $('uxSaveMobile').disabled = $('saveJob').disabled = clientMode || $('saveJob').hasAttribute('aria-busy') || !!fixedIssues.length;
+  renderSaveRequirements(fixedIssues);
+  const emailControl = $('job_customerEmail'), emailError = $('customerEmailError');
+  const invalidEmail = fixedIssues.some(issue => issue.field === 'job_customerEmail');
+  if (emailControl) {
+    if (invalidEmail) {
+      emailControl.setAttribute('aria-invalid', 'true');
+      emailControl.setAttribute('aria-errormessage', 'customerEmailError');
+    } else {
+      emailControl.removeAttribute('aria-invalid');
+      emailControl.removeAttribute('aria-errormessage');
+    }
+    emailControl.setCustomValidity?.(invalidEmail ? 'Zadejte e-mail ve tvaru jmeno@firma.cz.' : '');
+  }
+  if (emailError) emailError.hidden = !invalidEmail;
   $('hero').innerHTML = metric('Cena bez DPH', money(o.price), '', 'main')
     + metric('Základní cena / ' + priceUnit(), money(o.baseUnitPrice), 'bez DPH a příplatku')
     + metric('Cena celkem', money(o.total), j.vat)
@@ -162,6 +518,7 @@ function render() {
   renderUrsaFacts(o);
   renderEnergy(o);
   renderMobileSummary(o);
+  renderEditorContext();
   return o;
 }
 
@@ -422,7 +779,7 @@ function renderComparison(o) {
   const caption = clientMode && o.ursa ? URSA.name : clientMode ? (o.layers ?? []).map(layer => layer.name).join(' + ') : pricingNames[j.strategy - 1] || '';
   const heading = clientMode
     ? `<h1>Vaše nabídka <span>${displayThickness(o.t)}</span></h1><span>${quoteQuantityLabel(o)} · ${esc(caption)}</span><span>${esc(o.construction || j.construction)}</span>`
-    : `<h1>${o.ursa ? 'URSA' : 'Nabídka'} · ${displayThickness(o.t)}</h1><span>${quoteQuantityLabel(o)} · ${esc(caption)}</span>`;
+    : `<h2>${o.ursa ? 'URSA' : 'Nabídka'} · ${displayThickness(o.t)}</h2><span>${quoteQuantityLabel(o)} · ${esc(caption)}</span>`;
   const totalLabel = clientMode && o.vatRate > 0 ? 'Celkem s DPH' : 'Celkem';
   $('priceSummary').innerHTML = `<div class="quoteHeading">${heading}</div>`
     + `<div class="quotePrice"><span>Cena bez DPH</span><strong>${money(o.price)}</strong></div>`
@@ -502,7 +859,7 @@ const sel = (key, label, options, extra) => field(key, label, 'select', { option
 function formField(f, scope = 'job') {
   const value = (scope === 'job' ? j : ratesForField(f.key))[f.key];
   const id = scope + '_' + f.key;
-  const attributes = `id="${id}" data-scope="${scope}" data-key="${f.key}"${f.note ? ` aria-describedby="${id}_help"` : ''}`;
+  const attributes = `id="${id}" data-scope="${scope}" data-key="${f.key}"${f.note ? ` aria-describedby="${id}_help"` : ''}${f.autocomplete ? ` autocomplete="${esc(f.autocomplete)}"` : ''}`;
   let control;
   if (f.type === 'select') {
     const knownValue = f.options.some(item => String(Array.isArray(item) ? item[0] : item) === String(value));
@@ -624,8 +981,10 @@ function buildForm() {
   $('cycleArea').setAttribute('aria-live', 'polite');
   $('job_cycleCount').setAttribute('aria-describedby', 'cycleArea');
   $('vatControl').innerHTML = formField(sel('vat', 'DPH', r.vats));
-  $('job_strategy').innerHTML = [2, 1, 3, 4, 5, 6, 7].map(key =>
-    `<button type="button" data-preset="${key}">${pricingNames[key - 1]}${key <= 4 ? '<span></span>' : ''}</button>`).join('');
+  const strategyButton = key => `<button type="button" data-preset="${key}">${pricingNames[key - 1]}${key <= 4 ? '<span></span>' : ''}</button>`;
+  $('presetStrategies').innerHTML = [2, 1, 3, 4].map(strategyButton).join('');
+  $('advancedStrategies').innerHTML = [5, 6, 7].map(strategyButton).join('');
+  $('adjustPrice').open = j.strategy >= 5;
   $('priceInputs').innerHTML = [
     num('ursaManualPrice', 'Cena URSA (Kč/m²)', { wide: 2, step: 0.01, min: 0.01, note: 'Bez DPH a příplatku.' }),
     num('ursaTargetPrice', 'Cena URSA bez DPH (Kč)', { wide: 2, step: 0.01, min: 0.01, note: 'Včetně případného příplatku.' }),
@@ -635,13 +994,25 @@ function buildForm() {
     num('customMargin', 'Cílová marže (%)', { wide: 2, max: 99.99, note: 'Jen pro tuto zakázku.' }),
     num('targetPrice', 'Celková cena bez DPH (Kč)', { wide: 2, step: 0.01, min: 0.01, note: 'Včetně případného příplatku. Rozdíl ze zaokrouhlení se dorovná.' }),
   ].map(item => formField(item)).join('');
-  $('customerForm').innerHTML = section('Zákazník a nabídka', [
-    txt('customerIco', 'IČO zákazníka'), txt('customerDic', 'DIČ zákazníka'),
-    txt('customer', 'Zákazník / firma', { wide: 2 }), txt('customerAddress', 'Adresa zákazníka', { wide: 2 }),
-    txt('number', 'Číslo nabídky'), field('date', 'Datum nabídky', 'date', { required: true }),
-    txt('contact', 'Kontakt (telefon / e-mail)', { wide: 2 }),
-    txt('detail', 'Upřesnění konstrukce', { wide: 2 }),
-  ], false, 'job', 'customerSection');
+  $('customerForm').innerHTML = section('Zákazník a místo realizace', [
+    txt('customer', 'Jméno / název firmy', { wide: 2, placeholder: 'Jméno zákazníka nebo název společnosti' }),
+    field('customerPhone', 'Telefon', 'tel', { autocomplete: 'tel', placeholder: '+420 …' }),
+    field('customerEmail', 'E-mail', 'email', { autocomplete: 'email', placeholder: 'jmeno@firma.cz' }),
+    ...(j.customerContactNote ? [field('customerContactNote', 'Další údaje ke kontaktu', 'textarea', { wide: 2 })] : []),
+  ], false, 'job', 'customerSection')
+    + section('Fakturační údaje', [
+      txt('customerIco', 'IČO', { placeholder: 'U firem a podnikatelů', note: 'Doplní prázdné údaje firmy z ARES.' }),
+      txt('customerDic', 'DIČ', { placeholder: 'Pokud má zákazník přidělené DIČ' }),
+      txt('customerAddress', 'Fakturační adresa', { wide: 2, placeholder: 'Ulice a číslo, PSČ a obec' }),
+    ], false, 'job', 'customerBusiness')
+    + section('Označení nabídky', [txt('number', 'Číslo nabídky', { placeholder: 'Např. N0001' }),
+      field('date', 'Datum nabídky', 'date', { required: true }),
+      txt('detail', 'Upřesnění konstrukce', { wide: 2 }),
+    ], false, 'job', 'offerIdentity');
+  $('job_customerEmail').insertAdjacentHTML('afterend', '<small id="customerEmailError" class="fieldHelp fieldError" hidden>Zadejte e-mail ve tvaru jmeno@firma.cz.</small>');
+  $('customerForm').querySelector('.customerSection .fields').insertAdjacentHTML('beforeend',
+    `<div class="field span2"><label for="customerWorksite">Místo realizace</label><input id="customerWorksite" data-scope="job" data-key="address" type="text" value="${esc(j.address)}" placeholder="Obec nebo adresa zakázky"><small class="fieldHelp">Stejné místo se použije pro výpočet dopravy.</small></div>`);
+
   $('logisticsControls').innerHTML = section('Ruční úpravy dopravy', [
     sel('logisticsMode', 'Výpočet dopravy', [['auto', 'Automaticky podle vzdálenosti'], ['manual', 'Ruční výjimka']]),
     num('trips', 'Zpáteční výjezdy', { step: 1 }),
@@ -715,21 +1086,21 @@ function buildForm() {
       num('soloWage', 'Práce (Kč/den)', { step: 0.01, note: `Výkon jednoho je ${PURCalculator.SOLO_PERCENT} % normy dvojice. Ručně zadaný výkon platí přímo.` }),
       num('soloPpe', 'OOPP (Kč/den)', { step: 0.01, note: 'Ochranné pomůcky pro jednoho. Stroj se počítá v plné denní sazbě.' }),
     ], true, 'rates', 'soloRates')
-    + table('Parametry pěn', ['Pěna', 'Kód', 'Kč/kg polyol', 'kg/m³', 'λ', 'Max. mm', 'ISO %', 'ISO kg/l', 'Polyol kg/l', 'Sud kg'], r.foams, ['name', 'code', 'price', 'kg', 'lam', 'max', 'ratio', 'isoD', 'polyD', 'drum'], { table: 'foams', readonly: ['name', 'code'] })
-    + table('Výkonové normy (m²/den)', ['mm', 'S500 rastr', 'S500 přesno', 'S500 volná', 'H200'], r.norms, [0, 1, 2, 3, 4], { table: 'norms', readonly: [0] })
-    + table('Koeficienty podmínek', ['Podmínky', 'Koeficient'], r.conditions, [0, 1], { table: 'conditions', readonly: [0] })
-    + table('Zakrytí', ['Zakrytí', 'Výkon', 'Fólie m²/m²', 'Páska bm/m²'], r.covers, [0, 1, 2, 3], { table: 'covers', readonly: [0] })
-    + table('Koeficienty dokončení', ['Dokončení', 'Koeficient'], r.finishes, [0, 1], { table: 'finishes', readonly: [0] })
-    + table('Cílové marže', ['Strategie', 'Marže (%)'], r.margins, [0, 1], { table: 'margins', readonly: [0] });
+    + table('Parametry pěn', ['Pěna', 'Kód', 'Kč/kg polyol', 'kg/m³', 'λ', 'Max. mm', 'ISO %', 'ISO kg/l', 'Polyol kg/l', 'Sud kg'], settingsRates.foams, ['name', 'code', 'price', 'kg', 'lam', 'max', 'ratio', 'isoD', 'polyD', 'drum'], { table: 'foams', readonly: ['name', 'code'] })
+    + table('Výkonové normy (m²/den)', ['mm', 'S500 rastr', 'S500 přesno', 'S500 volná', 'H200'], settingsRates.norms, [0, 1, 2, 3, 4], { table: 'norms', readonly: [0] })
+    + table('Koeficienty podmínek', ['Podmínky', 'Koeficient'], settingsRates.conditions, [0, 1], { table: 'conditions', readonly: [0] })
+    + table('Zakrytí', ['Zakrytí', 'Výkon', 'Fólie m²/m²', 'Páska bm/m²'], settingsRates.covers, [0, 1, 2, 3], { table: 'covers', readonly: [0] })
+    + table('Koeficienty dokončení', ['Dokončení', 'Koeficient'], settingsRates.finishes, [0, 1], { table: 'finishes', readonly: [0] })
+    + table('Cílové marže', ['Strategie', 'Marže (%)'], settingsRates.margins, [0, 1], { table: 'margins', readonly: [0] });
   $('uxOptions').append($('job_layers').closest('details'), $('job_other').closest('details'), $('internalCalculation'));
   prepareCustomerLookup();
   $('logoUpload').addEventListener('change', uploadLogo);
-  $('removeLogo').onclick = () => { supplier().logo = ''; updateLogo(); save(); };
-  refreshContractTemplate = PURContractTemplate.bind($('contractTemplateSettings'), () => supplier().contractTemplate, value => {
-    const profile = supplier();
+  $('removeLogo').onclick = () => { settingsSupplier().logo = ''; updateLogo(); saveCompanySettings(); };
+  refreshContractTemplate = PURContractTemplate.bind($('contractTemplateSettings'), () => settingsSupplier().contractTemplate, value => {
+    const profile = settingsSupplier();
     const previous = profile.contractTemplate;
     profile.contractTemplate = value;
-    if (save()) return true;
+    if (saveCompanySettings()) return true;
     profile.contractTemplate = previous;
     return false;
   });
@@ -784,7 +1155,7 @@ function visibility() {
 }
 
 function updateLogo() {
-  const { logo } = supplier();
+  const { logo } = settingsSupplier();
   $('logoPreview').innerHTML = logo ? `<img src="${esc(logo)}" alt="Logo dodavatele">` : '<span>Logo není nastavené.</span>';
   $('removeLogo').disabled = !logo;
 }
@@ -798,7 +1169,7 @@ async function uploadLogo(event) {
     event.target.value = '';
     return;
   }
-  const currentRates = supplier();
+  const currentRates = settingsSupplier();
   try {
     const data = await new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -812,11 +1183,11 @@ async function uploadLogo(event) {
       image.onerror = reject;
       image.src = data;
     });
-    if (supplier() !== currentRates) return;
+    if (settingsSupplier() !== currentRates) return;
     currentRates.logo = data;
     updateLogo();
-    status.textContent = 'Logo je připravené pro nabídku.';
-    save();
+    status.textContent = 'Firemní logo je připravené.';
+    saveCompanySettings();
   } catch { status.textContent = 'Obrázek se nepodařilo načíst. Vyberte jiný PNG nebo JPEG.'; }
   event.target.value = '';
 }
@@ -842,7 +1213,7 @@ function prepareCustomerLookup() {
   stopCustomerLookup();
   const input = $('job_customerIco');
   input.inputMode = 'numeric';
-  input.setAttribute('aria-describedby', 'customerLookupStatus');
+  input.setAttribute('aria-describedby', ['job_customerIco_help', 'customerLookupStatus'].join(' '));
   $('wrap_job_customerIco').insertAdjacentHTML('beforeend',
     '<small id="customerLookupStatus" role="status"></small><button class="btn" type="button" id="retryCustomerLookup" hidden>Zkusit znovu</button>');
   $('retryCustomerLookup').onclick = () => {
@@ -934,6 +1305,11 @@ document.addEventListener('input', event => {
   const element = event.target;
   const d = element.dataset;
   if (!d.scope) return;
+  startupDraft = null;
+  if (d.scope === 'job' && d.key === 'number') {
+    if (sharedNumbering && offerNumbers?.confirmed(state.draftMeta?.seriesId, j.number)) { element.value = j.number; return; }
+    numberErrors.delete(state.draftMeta?.seriesId); numberErrorCodes.delete(state.draftMeta?.seriesId);
+  }
   const value = element.type === 'checkbox' ? element.checked
     : element.type === 'number' || d.num ? (element.value === '' ? null : Number(element.value)) : element.value;
   if (d.scope === 'job' && d.key === 'thickVariant'
@@ -942,9 +1318,9 @@ document.addEventListener('input', event => {
     return;
   }
   if (d.scope === 'table') {
-    r[d.table][+d.row][d.col] = value;
+    settingsRates[d.table][+d.row][d.col] = value;
     if (d.table === 'foams' && +d.row === 1 && ['isoD', 'polyD'].includes(d.col)) {
-      const foam = r.foams[1];
+      const foam = settingsRates.foams[1];
       foam.ratio = pos(foam.isoD) && pos(foam.polyD) ? 100 * foam.isoD / (foam.isoD + foam.polyD) : null;
       document.querySelector('[data-table="foams"][data-row="1"][data-col="ratio"]').value = foam.ratio ?? '';
     }
@@ -959,6 +1335,8 @@ document.addEventListener('input', event => {
       }
     }
     (d.scope === 'job' ? j : ratesForField(d.key))[d.key] = value;
+    if (d.scope === 'job' && ['customerPhone', 'customerEmail', 'customerContactNote'].includes(d.key))
+      PURStorage.syncCustomerContact(j);
     // A freshly typed thickness is the requested value, even after selecting an alternative.
     if (clientMode && d.scope === 'job' && ['thick', 'netVolume', 'volumeArea', 'quantityMode'].includes(d.key)) {
       const base = r.variants.find(row => row[1] === 0);
@@ -972,16 +1350,24 @@ document.addEventListener('input', event => {
       $('job_ursaClosed').checked = false;
     }
     if (d.key === 'supplierProfile') refreshSupplierFields();
-    routing.handleInput(d.scope, d.key);
+    if (d.scope === 'job') routing.handleInput(d.scope, d.key);
   }
   if (d.scope === 'job' && d.key === 'customerIco') scheduleCustomerLookup();
-  visibility();
-  render();
-  save();
+  if (d.scope === 'job' && d.key === 'address') {
+    if ($('job_address') !== element) $('job_address').value = j.address;
+    if ($('customerWorksite') !== element) $('customerWorksite').value = j.address;
+  }
+  if (d.scope === 'rates' || d.scope === 'table') {
+    saveCompanySettings(d.key);
+  } else {
+    visibility();
+    render();
+    save();
+  }
 });
 
 function refreshSupplierFields() {
-  const profile = supplier();
+  const profile = settingsSupplier();
   for (const key of PURStorage.supplierKeys) {
     const control = $('rates_' + key);
     if (control) control.value = profile[key] ?? '';
@@ -1184,6 +1570,7 @@ function openSettings() {
   setModal('settingsOverlay', true);
   $('settingsBtn').setAttribute('aria-expanded', 'true');
   $('closeSettings').focus();
+  renderEditorContext();
 }
 
 function closeSettings() {
@@ -1217,8 +1604,9 @@ function missingPrintDetails(calculation, awaitingDimensions = false) {
   return missing;
 }
 
-function currentOffer(calculation = calculate(j, r)) {
-  return PUROffers.createOffer(j, r, calculation, compareVariants(j, r));
+function currentOffer(calculation = calculate(j, r), revisionMeta = null) {
+  return PUROffers.createOffer(j, r, calculation, compareVariants(j, r),
+    revisionMeta ? { revision: revisionMeta } : { draft: true });
 }
 
 function openPreview() {
@@ -1299,16 +1687,26 @@ function preparePrint() {
 
 function displayState(next) {
   stopCustomerLookup();
+  settingsRates = companyRatesOr(next.rates);
   state = next;
   j = state.job;
   r = state.rates;
   buildForm();
   render();
+  void ensureSharedNumber();
 }
 
 function replaceState(next, options) {
+  if (!readyForDraftChange()) return false;
+  try { if (!sharedNumbering) PURStorage.ensureOfferNumber(storage, next, { recover: options?.replace === true }); }
+  catch (error) { notify(error.message, true); return false; }
+  const result = loaded.save(next, options);
+  showStorageStatus(result);
+  if (!result.ok || result.stale || result.warning) return false;
+  if (options?.writeSettings) companySettingsPending = false;
   displayState(next);
-  return save(options);
+  workspaceChanged(result);
+  return true;
 }
 
 function renderArchive(message = '') {
@@ -1338,37 +1736,64 @@ function renderArchive(message = '') {
 $('saveJob').onclick = async () => {
   if (clientMode || $('saveJob').hasAttribute('aria-busy')) return;
   const calculation = calculate(j, r);
-  if (calculation.errors.length || missingPrintDetails(calculation).length) return;
+  const issues = fixedOfferIssues(calculation);
+  if (issues.length) {
+    renderSaveRequirements(issues);
+    focusEditorField(issues[0].field, issues[0].tab);
+    return;
+  }
+  if (!save()) return;
   const snapshot = copy(state);
-  const request = { model: currentOffer(calculation), number: j.number };
   const button = $('saveJob');
   button.setAttribute('aria-busy', 'true');
   $('uxSaveMobile').disabled = button.disabled = true;
+  renderSaveRequirements([]);
   try {
+    if (sharedNumbering) {
+      if (!offerNumbers) throw Error('Firemní číslování není dostupné. Znovu načtěte aplikaci.');
+      try {
+        await offerNumbers.reserve(snapshot.draftMeta.seriesId, { preferredNumber: snapshot.job.number, refresh: true });
+        numberErrors.delete(snapshot.draftMeta.seriesId); numberErrorCodes.delete(snapshot.draftMeta.seriesId);
+      } catch (error) { numberErrors.set(snapshot.draftMeta.seriesId, error.message); numberErrorCodes.set(snapshot.draftMeta.seriesId, error.code || ''); throw error; }
+    }
     let record = PURStorage.readArchive(storage).find(row =>
-      row.pdf && JSON.stringify(row.state) === JSON.stringify(snapshot));
+      row.pdf && row.seriesId === snapshot.draftMeta?.seriesId && quoteContent(row.state) === quoteContent(snapshot));
     if (!record) {
-      // Freeze the price, the input and the PDF together even when the form changes while rendering.
+      const revisionMeta = PURStorage.revisionMetadata(storage, snapshot);
+      const request = { model: PUROffers.createOffer(snapshot.job, snapshot.rates, calculation,
+        compareVariants(snapshot.job, snapshot.rates), { revision: revisionMeta }), number: snapshot.job.number };
       let pdf;
       if (window.indexedDB || cloudReady) {
         await buildPdfFile(request, () => true);
         pdf = await PURWorkspaceSync.saveQuotePdf(request.file);
       }
-      record = PURStorage.addToArchive(storage, snapshot, request.model, calculation, { pdf });
-      workspaceChanged();
+      record = PURStorage.addToArchive(storage, snapshot, request.model, calculation, { pdf, revisionMeta });
     }
-    renderArchive(cloudReady ? 'Uloženo v prohlížeči. Čekám na potvrzení z evidence.' : 'Nabídka uložena.');
-    if (!clientMode && $('ordersRoot').hidden && typeof CustomEvent === 'function')
+    if (state.draftMeta?.id === snapshot.draftMeta?.id) {
+      state.draftMeta = { ...state.draftMeta, baseQuoteId: record.id, seriesId: record.seriesId };
+      if (save() && quoteContent(state) === quoteContent(snapshot)) {
+        PURStorage.archiveDraft(storage, state.draftMeta.id);
+        state.draftMeta.archived = true;
+      }
+    }
+    workspaceChanged();
+    renderArchive(cloudReady ? 'Verze nabídky je uložena v zařízení. Čekám na potvrzení z evidence.' : 'Verze nabídky uložena.');
+    if (!clientMode && $('ordersRoot').hidden && state.draftMeta?.id === snapshot.draftMeta?.id
+        && quoteContent(state) === quoteContent(snapshot) && typeof CustomEvent === 'function')
       document.dispatchEvent(new CustomEvent('pur-saved-offer', { detail: record.id }));
   } catch (error) {
-    const message = 'Nabídku se nepodařilo uložit. ' + (error.name === 'QuotaExceededError' ?
+    const message = 'Verzi nabídky se nepodařilo uložit. ' + (error.name === 'QuotaExceededError' ?
       'Zkontrolujte místo v prohlížeči.' : error.message);
     $('archiveStatus').textContent = message;
     notify(message, true);
-    $('notice').scrollIntoView?.({block:'center'});
+    if (!$('ordersRoot').hidden && typeof CustomEvent === 'function')
+      window.dispatchEvent(new CustomEvent('pur-editor-blocked', { detail: { message, error: true } }));
+    if (error.code === 'OFFER_NUMBER_CONFLICT') focusEditorField('job_number', 'customer');
+    $('notice').scrollIntoView?.({ block: 'center' });
   } finally {
     button.removeAttribute('aria-busy');
     render();
+    if (typeof Event === 'function') window.dispatchEvent(new Event('pur-sync'));
   }
 };
 
@@ -1394,18 +1819,51 @@ $('savedJobs').addEventListener('click', event => {
 });
 
 function openSavedQuote(record) {
-  if (!confirm('Vytvořit pracovní kopii s dnešními sazbami? Rozpracovaná kalkulace se nahradí. Původní nabídka zůstane uložená.')) return false;
-  const next = PURStorage.normalize(record.state, DEFAULT, { snapshot: true });
-  next.rates = copy(r);
-  const result = loaded.save(next, { requireComplete: true });
-  showStorageStatus(result);
-  if (!result.ok || result.stale || result.warning) return false;
-  workspaceChanged(result);
-  displayState(next);
+  if (clientMode || !readyForDraftChange() || !save()) return false;
+  const next = PURStorage.revisionState(record, DEFAULT);
+  if (!replaceState(next, { requireComplete: true })) return false;
   showWorkspaceTab('calculation');
-  notify('Otevřena pracovní kopie podle aktuálních sazeb.');
+  notify('Otevřen koncept nové verze. Původní sazby a cena jsou zachované; přepočet je samostatná volba.');
   return true;
 }
+function duplicateQuote(record) {
+  if (clientMode || !readyForDraftChange() || !save()) return false;
+  if (!replaceState(PURStorage.duplicateState(record, DEFAULT, today()), { requireComplete: true })) return false;
+  showWorkspaceTab('customer');
+  notify(sharedNumbering ? 'Nové číslo přidělí firemní evidence. Doplňte zákazníka a místo realizace.' : 'Nová nabídka má nové číslo. Technické zadání zůstalo; doplňte zákazníka a místo realizace.');
+  $('job_customer').focus();
+  return true;
+}
+function openWorkingDraft(id) {
+  if (clientMode || !readyForDraftChange() || !save()) return false;
+  if (state.draftMeta?.id === id) return true;
+  try {
+    const next = PURStorage.openDraft(storage, id, DEFAULT, today(), loadOptions());
+    loaded = next;
+    displayState(next.state);
+    showStorageStatus({ ok: true, warning: next.warning });
+    showWorkspaceTab('calculation');
+    notify(next.warning || 'Pokračujete v uloženém konceptu. Předchozí koncept zůstal zachovaný.', !!next.warning);
+    return true;
+  } catch (error) { notify(error.message || 'Koncept se nepodařilo otevřít.', true); return false; }
+}
+window.purDrafts = {
+  open: async id => openWorkingDraft(id),
+  newRevision: async record => openSavedQuote(record),
+  duplicate: async record => duplicateQuote(record),
+  create: async () => startNewOffer(),
+  hasPending: () => companySettingsPending || ['pending', 'error', 'conflict'].includes(editorStatus.state),
+  hasUnsavedLocal: () => localSavePending || companySettingsPending || $('saveJob').hasAttribute('aria-busy'),
+};
+// Remote uploads can finish later from persisted local data. Only work that
+// would be lost with this page needs the browser's close/reload confirmation.
+window.addEventListener('beforeunload', event => {
+  if (!window.purDrafts.hasUnsavedLocal() && !window.purOrders?.hasUnsavedLocal?.()) return;
+  event.preventDefault();
+  event.returnValue = '';
+});
+window.PUREditor = { openDraft: window.purDrafts.open, revise: window.purDrafts.newRevision,
+  duplicate: window.purDrafts.duplicate, newOffer: window.purDrafts.create };
 
 $('exportJobs').onclick = () => {
   try {
@@ -1418,33 +1876,180 @@ $('exportJobs').onclick = () => {
   }
 };
 window.addEventListener('storage', event => {
-  if (event.key === PURStorage.KEYS.archive || event.key === null) renderArchive();
+  const key = storage?.logicalKey ? storage.logicalKey(event.key) : event.key;
+  if (key === PURStorage.KEYS.archive || key === null) renderArchive();
 });
 
 function startNewOffer() {
-  if (!confirm('Založit novou nabídku? Aktuální zadání a zákazník se vymažou. Dodavatel, sazby, logo a podmínky zůstanou.')) return;
-  replaceState(PURStorage.newOffer(state, DEFAULT, today()));
-  notify('Nová nabídka je připravená. Dodavatel a nastavení zůstaly zachované.');
+  if (clientMode || !readyForDraftChange() || !save()) return false;
+  const next = PURStorage.newOffer(state, DEFAULT, today());
+  try { next.rates = PURStorage.readSettings(storage, DEFAULT); }
+  catch (error) { notify(error.message, true); return false; }
+  if (!replaceState(next)) return false;
+  notify('Nová nabídka je připravená. Předchozí koncept najdete v Rozpracovaných nabídkách.');
   showWorkspaceTab('calculation');
   $('job_area').focus();
+  return true;
 }
 
+// The original concept-only format remains available for targeted recovery and imports.
 function exportBackup() {
-  const blob = new Blob([PURStorage.exportBackup(state)], { type: 'application/json' });
-  downloadOfferPdf(new File([blob], 'PUR-zaloha-' + today() + '.json', { type: blob.type }));
+  const blob = new Blob([PURStorage.exportBackup(state, { settingsRates, storage })], { type: 'application/json' });
+  downloadOfferPdf(new File([blob], 'PUR-koncept-' + today() + '.json', { type: blob.type }));
 }
-
+let backupBusy = false;
+const backupSummary = summary => summary.drafts + ' konceptů, ' + summary.quotes + ' verzí nabídek, ' +
+  summary.jobs + ' zakázek a ' + summary.files + ' souborů' +
+  (summary.notes?.length ? '. ' + summary.notes.join(' ') : '');
+async function withBackupLock(task, { requireSaved = false } = {}) {
+  if (backupBusy) throw Error('Právě probíhá práce se zálohou. Počkejte na dokončení.');
+  if (!globalThis.PURBackup || !window.purOrders?.prepareBackup)
+    throw Error('Úplná záloha ještě není připravená. Obnovte aplikaci a zkuste akci znovu.');
+  backupBusy = true;
+  const controls = [...document.querySelectorAll('button,input,textarea,select')].filter(el => !el.disabled);
+  controls.forEach(el => { el.disabled = true; });
+  let prepared, resumeCloud;
+  try {
+    resumeCloud = await window.purCloud?.pause?.();
+    prepared = await window.purOrders.prepareBackup({ requireSaved });
+    if (requireSaved) {
+      const saved = loaded.save(state, { writeSettings: companySettingsPending, settingsRates });
+      if (!saved.ok || saved.stale || saved.warning)
+        throw Error(saved.warning || 'Rozpracované údaje se nepodařilo uložit. Před obnovou je nejdřív zachovejte jako zálohu.');
+      companySettingsPending = localSavePending = false;
+    }
+    return await task(prepared);
+  } finally {
+    prepared?.release?.();
+    resumeCloud?.();
+    controls.forEach(el => { if (el.isConnected) el.disabled = false; });
+    backupBusy = false;
+    render();
+  }
+}
+async function exportFullBackup() {
+  if (!readyForDraftChange()) return;
+  $('backupStatus').textContent = 'Připravuji úplnou zálohu včetně souborů…';
+  try {
+    await withBackupLock(async prepared => {
+      const captured = JSON.stringify([state, settingsRates]);
+      const result = await PURBackup.export({ storage, state: copy(state), settingsRates: copy(settingsRates),
+        orders: prepared.repository, currentRecord: prepared.currentRecord,
+        quotes: PURWorkspaceSync.quoteRepository(),
+        remote: PURBackup.remote({ fetch: globalThis.fetch.bind(globalThis),
+          workspace: document.documentElement.hasAttribute('data-workspace'),
+          evidence: document.documentElement.hasAttribute('data-evidence') }),
+        unchanged: () => JSON.stringify([state, settingsRates]) === captured && prepared.unchanged?.() !== false,
+      });
+      downloadOfferPdf(result.file);
+      $('backupStatus').textContent = 'Úplná záloha vytvořena: ' + backupSummary(result.summary) + '.';
+    });
+    renderBackupCopies();
+  } catch (error) {
+    $('backupStatus').textContent = 'Úplná záloha nebyla vytvořena. ' + (error.message || 'Zkuste akci znovu.');
+    renderBackupCopies(true);
+  }
+}
+function chooseBackupCopy(plan) {
+  return new Promise(resolve => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'backupDialog';
+    dialog.setAttribute('aria-labelledby', 'backupRestoreHeading');
+    const choices = plan.copies;
+    dialog.innerHTML = '<div class="pad"><h2 id="backupRestoreHeading">Obnovit úplnou zálohu</h2>' +
+      '<p>' + esc(backupSummary(plan.summary)) + '.</p>' +
+      '<p>Vznikne samostatná lokální kopie. Dosavadní data zůstanou dostupná v Nastavení. Obnovená kopie se automaticky neodesílá do firmy.</p>' +
+      (choices.length > 1 ? '<p>Místní a firemní podklady se liší v ' + plan.summary.conflicts + ' záznamech. Obě kopie zůstanou dostupné. Vyberte, kterou otevřít:</p>' +
+        choices.map(choice => '<label class="backupChoice"><input type="radio" name="backupSource" value="' + esc(choice.source) + '"> ' + esc(choice.label) + ' · ' + esc(backupSummary(choice.summary)) + '</label>').join('') : '') +
+      '<div class="actions"><button type="button" class="btn" data-backup-cancel>Zrušit</button><button type="button" class="btn primary" data-backup-confirm' + (choices.length > 1 ? ' disabled' : '') + '>Obnovit lokální kopii</button></div></div>';
+    const done = value => { dialog.remove(); resolve(value); };
+    dialog.querySelector('[data-backup-cancel]').onclick = () => done(null);
+    const confirmButton = dialog.querySelector('[data-backup-confirm]');
+    dialog.addEventListener('change', () => { confirmButton.disabled = !dialog.querySelector('input:checked'); });
+    confirmButton.onclick = () => done(choices.length === 1 ? choices[0].source : dialog.querySelector('input:checked')?.value || null);
+    dialog.addEventListener('cancel', event => { event.preventDefault(); done(null); });
+    document.body.append(dialog);
+    dialog.showModal();
+    dialog.querySelector(choices.length > 1 ? 'input' : '[data-backup-confirm]').focus();
+  });
+}
+function renderBackupCopies(recovery = false) {
+  const target = $('backupCopies');
+  if (!target || !globalThis.PURBackup || !backupNativeStorage) return;
+  try {
+    const current = PURBackup.context(backupNativeStorage), copies = PURBackup.listCopies(backupNativeStorage);
+    target.innerHTML = (current.localOnly ? '<p><strong>Obnovená lokální kopie</strong> · ' + esc(current.label) + '. Firemní data se z této kopie nemění.</p>' : '') +
+      copies.filter(entry => entry.id !== current.id).map(entry => '<div class="backupCopy"><span class="backupCopyName">' + esc(entry.label) +
+        (entry.deletionPending ? '<small>Odstranění nedokončeno</small>' : '') + '</span><div class="backupCopyActions">' +
+        (!entry.deletionPending ? '<button type="button" class="btn" data-backup-copy="' + esc(entry.id || '') + '" aria-label="Otevřít ' + esc(entry.label) + '">Otevřít</button>' : '') +
+        (entry.id && entry.localOnly === true ? '<button type="button" class="btn" data-backup-remove="' + esc(entry.id) + '" aria-label="Odstranit ' + esc(entry.label) + '">' + (entry.deletionPending ? 'Opakovat odstranění' : 'Odstranit') + '</button>' : '') + '</div></div>').join('') +
+      (recovery ? '<p>Pro samostatnou záchranu rozpracovaného formuláře lze stáhnout jen aktuální koncept; další nabídky, zakázky a přílohy v tomto souboru nejsou.</p><button type="button" class="btn" data-backup-current>Stáhnout jen aktuální koncept</button>' : '');
+    target.querySelector('[data-backup-current]')?.addEventListener('click', exportBackup);
+    target.querySelectorAll('[data-backup-copy]').forEach(button => { button.onclick = async () => {
+      const entry = copies.find(item => (item.id || '') === button.dataset.backupCopy);
+      if (!entry || !readyForDraftChange() || !confirm('Otevřít ' + entry.label + '? Současná kopie zůstane zachovaná.')) return;
+      try {
+        await withBackupLock(async () => {
+          await PURBackup.activate(button.dataset.backupCopy || null, { nativeStorage: backupNativeStorage });
+          location.reload();
+        }, { requireSaved: true });
+      } catch (error) { $('backupStatus').textContent = error.message || 'Kopii se nepodařilo otevřít.'; }
+    }; });
+    target.querySelectorAll('[data-backup-remove]').forEach(button => { button.onclick = async () => {
+      const entry = copies.find(item => item.id === button.dataset.backupRemove);
+      if (!entry || !readyForDraftChange() || !confirm('Odstranit obnovenou kopii „' + entry.label + '“ včetně jejích nabídek, zakázek a příloh? Právě otevřená kopie a původní data zůstanou zachované.')) return;
+      try {
+        $('backupStatus').textContent = 'Odstraňuji vybranou obnovenou kopii…';
+        await withBackupLock(async prepared => {
+          await PURBackup.removeCopy(entry.id, { nativeStorage: backupNativeStorage,
+            createOrders: context => PUROrders.repository(prepared.repository.baseName, { context }),
+            createQuotes: context => PURWorkspaceSync.quoteRepository({ context }),
+          });
+        });
+        // Freeing an inactive copy can make room for a previously failed local save.
+        if (companySettingsPending) saveCompanySettings();
+        else if (localSavePending) save();
+        $('backupStatus').textContent = 'Obnovená kopie „' + entry.label + '“ byla odstraněna.';
+      } catch (error) { $('backupStatus').textContent = error.message || 'Kopii se nepodařilo odstranit.'; }
+      renderBackupCopies(recovery);
+    }; });
+  } catch (error) { $('backupStatus').textContent = error.message; }
+}
 async function restoreBackup(event) {
+  if (!readyForDraftChange()) { event.target.value = ''; return; }
   const file = event.target.files?.[0];
   if (!file) return;
   try {
-    if (file.size > 5 * 1024 * 1024) throw new Error('Záloha je příliš velká (maximum 5 MB).');
-    const restored = PURStorage.importBackup(await file.text(), DEFAULT);
+    if (file.size > (globalThis.PURBackup?.limits.text || 5 * 1024 * 1024)) throw new Error('Záloha je příliš velká.');
+    const plan = globalThis.PURBackup ? await PURBackup.inspect(file, DEFAULT) :
+      { kind: 'legacy', state: PURStorage.importBackup(await file.text(), DEFAULT) };
+    if (plan.kind === 'complete') {
+      const source = await chooseBackupCopy(plan);
+      if (!source) return;
+      $('backupStatus').textContent = 'Ověřuji a ukládám obnovenou kopii…';
+      await withBackupLock(async prepared => {
+        const result = await PURBackup.import(plan, { source, nativeStorage: backupNativeStorage,
+          createOrders: context => PUROrders.repository(prepared.repository.baseName, { context }),
+          createQuotes: context => PURWorkspaceSync.quoteRepository({ context }),
+        });
+        $('backupStatus').textContent = 'Obnovená kopie je připravená: ' + backupSummary(result.summary) + '.';
+        location.reload();
+      }, { requireSaved: true });
+      return;
+    }
+    const restored = plan.state;
     if (!confirm('Nahradit aktuální nabídku a nastavení daty ze zálohy?')) return;
-    if (!replaceState(restored, { replace: true })) {
+    const restoredSettings = restored.companySettings || restored.rates;
+    if (restored.offerNumbering) PURStorage.restoreOfferNumbering(storage, restored.offerNumbering, restored);
+    delete restored.companySettings;
+    delete restored.offerNumbering;
+    const discardPristineDraft = pristineStartupDraft && state.draftMeta?.id === pristineStartupDraft.id &&
+      quoteContent(state) === pristineStartupDraft.content ? pristineStartupDraft : undefined;
+    if (!replaceState(restored, { replace: true, writeSettings: true, settingsRates: restoredSettings, discardPristineDraft })) {
       $('backupStatus').textContent = 'Záloha byla načtena do formuláře, ale uložení selhalo. Soubor zálohy si ponechte.';
       return;
     }
+    startupDraft = pristineStartupDraft = null;
     closeSettings();
     notify('Nabídka a nastavení byly obnoveny ze zálohy.');
   } catch (error) {
@@ -1497,7 +2102,9 @@ async function buildPdfFile(preview, current) {
   const blob = await window.makeOfferPdf(preview.model, message => { warning = String(message); });
   if (!current()) return;
   const number = String(preview.number ?? '').trim().replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 60);
-  const filename = (preview.model.scope.ursa ? 'cenova-nabidka-URSA' : 'cenova-nabidka-PUR') + (number ? '-' + number : '') + '.pdf';
+  const version = preview.model.revision ? '-' + [preview.model.revision.label, preview.model.revision.versionId]
+    .filter(Boolean).join('-').replace(/[^a-zA-Z0-9-]/g, '') : preview.model.draft ? '-pracovni-nahled' : '';
+  const filename = (preview.model.scope.ursa ? 'cenova-nabidka-URSA' : 'cenova-nabidka-PUR') + (number ? '-' + number : '') + version + '.pdf';
   preview.file = new File([blob], filename, {type:'application/pdf'});
   preview.warning = warning;
 }
@@ -1571,21 +2178,38 @@ $('settingsBtn').onclick = openSettings;
 $('closeSettings').onclick = closeSettings;
 $('settingsOverlay').addEventListener('click', event => { if (event.target === $('settingsOverlay')) closeSettings(); });
 $('reloadStored').onclick = () => {
-  if (save() || confirm('Načíst uložené údaje a zahodit místní neuložené změny? Předem si je můžete stáhnout jako zálohu v Nastavení.')) location.reload();
+  if (!readyForDraftChange()) return;
+  save();
+  // Failed local saves use the single beforeunload confirmation shared with browser reload.
+  location.reload();
 };
 $('newOfferBtn').onclick = startNewOffer;
+$('openDraftsBtn').onclick = showDrafts;
+$('closeDrafts').onclick = () => { closeEditorDialog('draftDialog'); $('openDraftsBtn').focus(); };
+$('draftList').onclick = async event => {
+  const button = event.target.closest('[data-draft-id]');
+  if (button && await window.purDrafts.open(button.dataset.draftId)) {
+    closeEditorDialog('draftDialog');
+    $('tab_calculation').focus();
+  }
+};
+$('repriceCurrent').onclick = previewReprice;
+$('cancelReprice').onclick = () => { repriceRequest = null; closeEditorDialog('repriceDialog'); $('repriceCurrent').focus(); };
+$('applyReprice').onclick = applyCurrentRates;
 $('enableAutoLogistics').onclick = () => {
   j.logisticsMode = 'auto';
   $('job_logisticsMode').value = 'auto';
   visibility(); render(); save();
 };
-$('exportBackup').onclick = exportBackup;
+$('exportBackup').onclick = exportFullBackup;
+renderBackupCopies();
 $('importBackup').addEventListener('change', restoreBackup);
 $('reset').onclick = () => {
+  if (!readyForDraftChange()) return;
   if (!confirm('Obnovit všechny výchozí hodnoty včetně dodavatele, sazeb a zákazníka? Před obnovením si můžete stáhnout zálohu JSON.')) return;
   const next = PURStorage.defaults(DEFAULT);
   next.job.date = today();
-  replaceState(next, { replace: true });
+  replaceState(next, { replace: true, writeSettings: true, settingsRates: next.rates });
 };
 $('variantCards').addEventListener('click', event => {
   const button = event.target.closest('button[data-variant]');
@@ -1662,19 +2286,19 @@ document.addEventListener('keydown', event => {
 });
 
 function connectWorkspace() {
-  const status = $('cloudStatus');
-  status.hidden = false;
-  status.textContent = 'Načítám evidenci…';
+  if ($('storageWarning').hidden && !companySettingsPending)
+    setEditorStatus('Načítám firemní evidenci…', 'pending');
   let last = {};
   const cloud = window.purCloud = PURWorkspaceSync.create({
     storage,
     onStatus(detail) {
       last = detail;
       const { message, error, conflict, pending } = detail;
-      status.textContent = conflict ? 'Rozdílné verze' : error ? 'Neuloženo v evidenci' : pending ? 'Ukládám…' : 'Uloženo v evidenci';
-      status.title = message;
-      status.classList.toggle('syncError', !!error);
-      $('uxPerson').classList.toggle('hasWarning', !!error);
+      // A completed background sync cannot confirm local inputs that failed to save.
+      if ($('storageWarning').hidden && !companySettingsPending) {
+        setEditorStatus(message || (conflict ? 'Místní a firemní údaje se liší' : error ? 'Uložení do firemní evidence se nezdařilo' : pending ? 'Ukládám do firemní evidence…' : 'Koncept uložen ve firemní evidenci'),
+          conflict ? 'conflict' : error ? 'error' : pending ? 'pending' : 'saved');
+      }
       $('cloudWarning').hidden = !error;
       $('cloudMessage').textContent = message;
       $('cloudRetry').hidden = !!conflict;
@@ -1683,28 +2307,59 @@ function connectWorkspace() {
       if (!pending && !error && $('archiveStatus').textContent.includes('Čekám na potvrzení'))
         $('archiveStatus').textContent = 'Nabídka uložena ve firemní evidenci.';
       window.dispatchEvent(new Event('pur-sync'));
+      if ((!numberingReady && detail.bootstrapReady) || (!pending && !error && !conflict)) {
+        // The successful read applies company rates before number allocation.
+        // A conflicting upload is recoverable without waiting for that upload to succeed.
+        numberingReady = true;
+        Promise.resolve().then(() => ensureSharedNumber());
+      }
     },
     onRestore() {
-      const current = PURStorage.load(storage, DEFAULT, today());
+      if (localSavePending || companySettingsPending) {
+        showStorageStatus({ ok: false, stale: true, warning: 'Místní neuložené změny zůstávají v této kartě. Před načtením aktuálních údajů stáhněte zálohu v Nastavení.' });
+        renderArchive();
+        return;
+      }
+      let current;
+      try { current = PURStorage.load(storage, DEFAULT, today(), loadOptions({ selectId: state.draftMeta?.id })); }
+      catch { current = PURStorage.load(storage, DEFAULT, today(), loadOptions()); }
       if (current.warning) return showStorageStatus({ ok: false, warning: current.warning });
+      // Only a completely untouched first draft may adopt the first company tariff.
+      // Once the user starts work, every draft keeps its own rate snapshot.
+      if (startupDraft && !companySettingsPending && current.state.draftMeta?.id === startupDraft.id
+          && quoteContent(state) === startupDraft.content && quoteContent(current.state) === startupDraft.content) {
+        const latestRates = PURStorage.readSettings(storage, DEFAULT);
+        if (JSON.stringify(latestRates) !== JSON.stringify(current.state.rates)) {
+          current.state.rates = latestRates;
+          const result = current.save(current.state);
+          if (!result.ok || result.stale || result.warning) return showStorageStatus(result);
+          workspaceChanged(result);
+        }
+        if (pristineStartupDraft?.id === startupDraft.id) pristineStartupDraft.content = quoteContent(current.state);
+      }
+      startupDraft = null;
       if (clientMode) {
         restoredDuringPresentation = current;
         return;
       }
       loaded = current;
-      if (JSON.stringify(current.state) !== JSON.stringify(state)) displayState(current.state);
+      const refreshedSettings = companyRatesOr(current.state.rates);
+      if (JSON.stringify(current.state) !== JSON.stringify(state)
+          || (!companySettingsPending && JSON.stringify(refreshedSettings) !== JSON.stringify(settingsRates))) displayState(current.state);
       renderArchive();
     },
   });
   $('cloudRetry').onclick = () => cloud.flush();
   $('cloudRead').onclick = () => {
+    if (!readyForDraftChange()) return;
     if (confirm('Převzít firemní verzi u rozdílných údajů? Přepíšete místní změny v konfliktu. Pro jistotu můžete nejdřív stáhnout zálohu v Nastavení.')) cloud.useRemote();
   };
   $('cloudWrite').onclick = () => {
+    if (!readyForDraftChange()) return;
     if (confirm('Nahradit rozdílné firemní údaje místní verzí pro všechny obchodníky?')) cloud.useLocal();
   };
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden || last.pending || status.textContent === 'Čeká na uložení') cloud.flush();
+    if (!document.hidden || last.pending || editorStatus.state === 'pending') cloud.flush();
   });
   return cloud;
 }
@@ -1719,7 +2374,10 @@ if (loaded.warning) showStorageStatus({ ok: true, warning: loaded.warning });
 else save();
 if (cloudSync) {
   cloudReady = true;
-  cloudSync.start({ preserveInitial: loaded.migrated });
+  cloudSync.start({ preserveInitial: loaded.migrated }).then(() => ensureSharedNumber());
+  window.addEventListener('online', () => {
+    cloudSync.flush().then(() => ensureSharedNumber({ retry: true }));
+  });
 }
 
 if ('serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:' && !document.documentElement.hasAttribute('data-protected')) {
@@ -1728,14 +2386,14 @@ if ('serviceWorker' in navigator && window.isSecureContext && location.protocol 
   let hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController) { hadController = true; return; }
-    if (updateRequested && !reloading && save()) {
+    if (updateRequested && !reloading && !$('saveJob').hasAttribute('aria-busy') && save()) {
       reloading = true;
       location.reload();
     } else if (!reloading && navigator.serviceWorker.controller) {
       // Another tab may have accepted the update. Preserve this tab until its
       // user saves and reloads rather than silently discarding its current UI.
       $('updateNotice').hidden = false;
-      $('updateApp').onclick = () => { if (save()) location.reload(); };
+      $('updateApp').onclick = () => { if (readyForDraftChange() && save()) location.reload(); };
     }
   });
   window.addEventListener('load', async () => {
@@ -1745,7 +2403,7 @@ if ('serviceWorker' in navigator && window.isSecureContext && location.protocol 
         if (!registration.waiting || !navigator.serviceWorker.controller) return;
         $('updateNotice').hidden = false;
         $('updateApp').onclick = () => {
-          if (!save()) return;
+          if (!readyForDraftChange() || !save()) return;
           updateRequested = true;
           if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
           else location.reload();

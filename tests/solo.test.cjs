@@ -81,7 +81,7 @@ test('manual output, cavities, layers and old saved manual quotes do not rescale
   }
 });
 
-test('the first solo setup is saved, two-person jobs remain unchanged and older archive prices are stable', () => {
+test('the first solo setup is saved, two-person jobs remain unchanged and older archive prices are stable', async () => {
   const app = appHarness();
   const doc = app.document;
   assert.equal(doc.getElementById('soloSummary').hidden, true);
@@ -109,7 +109,14 @@ test('the first solo setup is saved, two-person jobs remain unchanged and older 
   assert.match(doc.getElementById('comparisonBasis').textContent, /Ceny bez DPH/);
   assert.equal(doc.getElementById('printBtn').disabled, false);
   assert.equal(app.read('calculate(j,r).price'), 92160);
-  doc.getElementById('saveJob').click();
+  for (const [key, value] of Object.entries({ number: 'N-SOLO-001', customer: 'Samostatná posádka', address: 'Jeseník', distance: 90 }))
+    app.input('job_' + key, value);
+  assert.equal(doc.getElementById('saveJob').disabled, false);
+  await app.read('$("saveJob").onclick()');
+  const issued = app.read('PURStorage.readArchive(storage)[0]');
+  assert.equal(issued.revision, 1);
+  assert.equal(issued.quote.price, 92160);
+  const original = JSON.stringify(issued);
   const fresh = appHarness({}, { stored: app.stored });
   assert.equal(fresh.read('calculate(j,r).price'), 92160);
   fresh.input('job_crew', 2);
@@ -121,11 +128,27 @@ test('the first solo setup is saved, two-person jobs remain unchanged and older 
   fresh.input('rates_soloPpe', 100);
   assert.equal(fresh.read('r.soloWage'), 3700);
   fresh.document.querySelector('[data-load-job]').click();
+  assert.equal(fresh.read('state.draftMeta.baseQuoteId'), issued.id);
+  assert.equal(fresh.read('calculate(j,r).price'), 92160, 'opening a revision preserves the issued price');
+  assert.equal(fresh.read('r.soloWage'), 3800);
+  assert.equal(fresh.read('r.soloPpe'), 200);
+  assert.equal(fresh.read('PURStorage.readSettings(storage, DEFAULT).soloWage'), 3700);
+  assert.equal(fresh.read('PURStorage.readSettings(storage, DEFAULT).soloPpe'), 100);
+  assert.equal(fresh.read('previewReprice()'), true);
+  assert.equal(fresh.read('calculate(j,r).price'), 92160, 'previewing new rates does not change the price');
+  assert.equal(fresh.read('applyCurrentRates()'), true);
   assert.equal(fresh.read('calculate(j,r).price'), 91320);
   assert.equal(fresh.read('r.soloWage'), 3700);
   assert.equal(fresh.read('r.soloPpe'), 100);
-  assert.equal(fresh.read('PURStorage.readArchive(storage)[0].quote.price'), 92160);
-  assert.equal(fresh.read('PURStorage.readArchive(storage)[0].state.rates.soloWage'), 3800);
+  assert.equal(JSON.stringify(fresh.read('PURStorage.readArchive(storage)[0]')), original);
+  await fresh.read('$("saveJob").onclick()');
+  const revisions = fresh.read('PURStorage.readArchive(storage)');
+  assert.equal(revisions.length, 2);
+  const revised = revisions.find(record => record.id !== issued.id);
+  assert.equal(revised.revision, 2);
+  assert.equal(revised.seriesId, issued.seriesId);
+  assert.equal(revised.quote.price, 91320);
+  assert.equal(JSON.stringify(revisions.find(record => record.id === issued.id)), original);
   fresh.input('job_performance', 'Ruční výkon');
   fresh.input('job_manualPerf', 100);
   assert.equal(fresh.read('calculate(j,r).normHours'), 9.6);

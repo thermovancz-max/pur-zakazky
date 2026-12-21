@@ -1,8 +1,12 @@
-# PUR kalkulačka
+# PUR Thermovan — UX 1.1.0
+
+Úprava dodané verze `42f0f82` podle schváleného UX rozboru, 21. 12. 2026.
+Přehled změn, migraci a omezení ověření najdete v [00-CO-SE-ZMENILO.md](00-CO-SE-ZMENILO.md).
 
 Kalkulačka zakázek stříkané PUR pěny a foukané izolace URSA. Výpočet, nabídka i PDF
-fungují v prohlížeči. Sazby a rozpracovaná zakázka se ukládají pouze v daném
-prohlížeči. ARES a nové vyhledání trasy přes Mapy.com vyžadují připojení
+fungují v prohlížeči. Každý koncept má vlastní ID a vlastní sazby. Místní režim
+ukládá data v prohlížeči; přihlášená serverová verze s připojenou evidencí navíc
+synchronizuje koncepty, firemní nastavení, uložené verze, zakázky a dokumenty. ARES a nové vyhledání trasy přes Mapy.com vyžadují připojení
 k internetu.
 
 ## Foukaná izolace
@@ -48,8 +52,8 @@ do jedné verzované cache, aby se offline nemíchaly různé verze.
 ## Práce s nabídkou
 
 Na širší obrazovce je pracovní plocha rozdělená do dvou sloupců. Vlevo jsou
-záložky **Zákazník a nabídka**, **Kalkulace** a **Varianty a úspora**.
-Po otevření je aktivní prostřední **Kalkulace**. Vpravo zůstává panel s cenou,
+záložky **Kalkulace**, **Zákazník a nabídka** a **Varianty a úspora**.
+Po otevření je aktivní první **Kalkulace**. Vpravo zůstává panel s cenou,
 cenovou strategií, DPH a náhledem nabídky. Společný pás **Práce a posádka**
 je na listech **Kalkulace** a **Varianty a úspora**. V **Kalkulaci** přímo navazuje na **Dopravu a nocleh**.
 Pole **Dny v ceně** a **Posádka (os.)** jsou přímo u odhadu práce.
@@ -120,24 +124,38 @@ ve všech rozloženích.
    platí pro zvolený profil. Sazby jsou společné a DPH vybíráte pro zakázku.
 6. **Náhled nabídky** umožňuje stáhnout PDF, tisknout a kopírovat text
    pro SMS nebo e-mail. Pro **Sdílet** doplňte zákazníka a místo realizace.
-7. **Uložit zakázku** přidá samostatnou kopii včetně sazeb do místního
-   seznamu. Otevření kopie po potvrzení nahradí i nastavení. Předem uložte
-   případné aktuální úpravy. CSV obsahuje interní částky. Záloha JSON
-   obsahuje právě otevřenou zakázku a nastavení obou profilů.
+7. **Uložit verzi nabídky** vytvoří neměnnou verzi včetně původních sazeb,
+   označení verze V01, V02… a PDF. Nová nabídka má automatické číslo N0001, N0002…;
+   nová verze si jej ponechá. Pro vydání je nutný zákazník a místo realizace;
+   neúplný koncept se průběžně ukládá. **Vytvořit novou verzi** zachová ceny
+   podkladu. **Přepočítat podle aktuálních sazeb** je samostatná akce
+   s porovnáním částek. **Duplikovat pro nového zákazníka** založí jinou sérii
+   a vyčistí zákaznickou identifikaci; přidělí nové číslo nabídky. CSV obsahuje interní částky. **Úplná záloha JSON** z Nastavení obsahuje
+   všechny koncepty, nastavení, vydané nabídky, zakázky a jejich původní PDF i přílohy.
+   Obnova připraví novou místní kopii a původní data zachová; obnovená kopie se sama neodesílá do firmy.
 
 Podrobnosti se otevírají podle potřeby: **Detail trasy a ruční úpravy**
 obsahuje celou trasu a výjimky dopravy; **Jak se počítá cena a čas** vysvětluje
 výsledky. Upozornění na chybu nebo omezený příjezd zůstávají viditelná
 i při zavřeném detailu trasy.
 
-**Nová nabídka** vymaže zákazníka, adresu stavby, číslo a další údaje zakázky.
-Vrátí technické zadání na výchozí hodnoty a nastaví aktuální datum. Zachová
-dodavatele, sazby, materiálové parametry, logo, podmínky a preferovaný rozpis.
-Předchozí nabídku lze uchovat stažením zálohy JSON v Nastavení.
+**Nová nabídka** uloží dosavadní koncept a založí nový s vlastním ID, prázdnou
+identifikací, aktuálním datem a současnými firemními sazbami. Technické zadání
+vrátí na výchozí hodnoty. Předchozí rozpracované zákazníky najdete v Nabídkách
+nebo přes Rozpracované nabídky. Aktivní koncept se pamatuje na tomto zařízení;
+práce kolegy na jiném konceptu jej nepřepne.
 
 Logo (PNG/JPEG do 1 MB), dodavatel a obchodní podmínky se nastavují v Nastavení.
-Záloha JSON obsahuje nastavení i současnou zakázku včetně zákaznických údajů.
-Tato verze neobsahuje serverový archiv ani synchronizaci mezi zařízeními.
+Úplná záloha zahrnuje i firemní záznamy dosud neotevřené na tomto zařízení.
+Při rozdílech mezi místní a firemní verzí nabídne obnova dvě samostatné kopie.
+V Nastavení je možné přepnout mezi původními a obnovenými daty. Chybějící příloha
+nebo změna dat během exportu zálohu zastaví; starší nabídky bez uloženého originálu PDF
+jsou výslovně uvedeny v souhrnu. Starý export jediného konceptu lze dál importovat.
+Limity: 256 MiB JSON, 160 MiB příloh, 12 MiB jednotlivý soubor. Přihlašovací údaje
+a klíč Mapy.com se nepřenášejí. Podrobnosti jsou v [00-CO-SE-ZMENILO.md](00-CO-SE-ZMENILO.md).
+Serverový režim s firemní evidencí je popsaný v [docs/zakazky.md](docs/zakazky.md)
+a [google-storage/README.md](google-storage/README.md). Lokální HTML se k němu
+samo nepřipojuje. Adresa, port a profil prohlížeče určují přístup k místním datům.
 
 ## Odhad realizace
 
@@ -315,7 +333,7 @@ a [zabezpečení API klíče](https://developer.mapy.com/cs/portal-muj-ucet/zabe
   vychází ze zobrazené sazby zaokrouhlené na haléře bez DPH a příplatku.
 - Cenu vyberete jednou sadou tlačítek. **B2C** (dříve B – Standardní),
   **Akce** (dříve A – Konkurenční), **B2B** a **Rámcová** zachovávají nastavené
-  marže i režim DPH. Ve druhém řádku jsou **Ruční cena**, **Vlastní marže**
+  marže i režim DPH. Pod **Upravit cenu** jsou **Ruční cena**, **Vlastní marže**
   a **Cílová cena**. Vlastní marže platí pouze pro právě otevřenou zakázku.
 - Příplatek za nepřipravenost se přičte samostatně. Výjimkou je **Cílová cena**,
   která určuje konečnou částku bez DPH včetně příplatku. Nabídka uvádí příplatek
@@ -347,6 +365,27 @@ termín dle dohody. Přesnou skladbu a podmínky je třeba sjednat pro zakázku.
 
 ## Uložená data a migrace
 
+Verze UX 1.1.0 převádí původní jediný koncept do seznamu samostatných konceptů.
+Původní místní záznam před převodem zálohuje, původní vzdálený `draft` ponechá
+a jednorázově z něj vytvoří `draft:legacy-shared`. Aktuální výběr na zařízení
+se nesynchronizuje. Vydané verze a uložené PDF se při migraci nepřepočítávají.
+U společného provozu je nutné aktualizovat také `google-storage/Code.gs`;
+přesné pořadí a chování při souběhu popisuje [návod k vydání](00-CO-SE-ZMENILO.md).
+
+Sdílený režim rezervuje čísla N0001, N0002… centrálně podle série nabídky.
+Další verze i opakovaný požadavek po výpadku dostanou stejné číslo; smazání
+jej neuvolní. Historická a ruční čísla zůstávají zachovaná, kolize jiné série
+zablokuje zápis s konkrétní chybou. Rezervace používá stávající server a
+soukromý sešit Google pod zámkem Apps Scriptu, bez dalších služeb.
+Místní režim nadále používá svůj lokální čítač.
+
+**Před aktualizací klienta a serveru aktualizujte také stávající implementaci
+Apps Scriptu dodaným `google-storage/Code.gs` a vydejte její Novou verzi.**
+Adresa `/exec` a datový sešit se zachovávají. Starší skript společnou rezervaci
+nepodporuje, takže nový klient bez jeho aktualizace nemůže potvrdit číslo pro
+vydání nabídky. Příprava tohoto balíčku žádné nasazení neprovádí. Podrobnosti
+jsou v [návodu k soukromému úložišti](google-storage/README.md#centrální-čísla-nabídek).
+
 Starý klíč `pur-kalkulacka-v4-html-1` se při prvním spuštění načte a doplní
 o nová pole. Zadané nuly a prázdné koeficienty se nezaměňují. Původní klíč
 se nemaže. Nové nastavení a zakázka mají oddělené, verzované záznamy.
@@ -360,12 +399,35 @@ Náhled vytváří neměnný model nabídky. Tisk a PDF z náhledu používají 
 model. Nativní Ctrl+P mimo náhled vytvoří dokument z aktuálního zadání.
 Je-li zadání neplatné, vytiskne se chybové sdělení namísto staré ceny.
 
+## Navazující opravy pracovního toku
+
+Tlačítko **Smlouva** otevře rovnou přípravu smlouvy. Návrh má upravitelné
+údaje a úplný náhled na jedné kartě. Smlouva uchovává přijatou verzi nabídky
+včetně označení V01 a identifikátoru; pozdější V02 tento podklad nezmění.
+Po změně údajů vůči přiloženému podepsanému PDF je při uzavření nutné
+výslovně porovnat kartu s originálem. Záznam této kontroly zůstává v historii.
+
+Konfliktní firemní číslo lze vyřešit přímo v nevydaném konceptu. Obnova
+zálohy zachová nejvyšší známé číslo i při preferenci firemních smazání a
+odmítne vadné textové hodnoty ještě před aktivací kopie. Neaktivní obnovené
+kopie lze v Nastavení odstranit; aktuální kopie a původní data jsou chráněné.
+Mazání používá Web Locks a při selhání dovolí opakovat nedokončenou operaci.
+
+Vyplněný e-mail se před vydáním základně validuje, prázdný je dál nepovinný.
+Při odchodu s místními neuloženými údaji, vybraným dosud neuloženým souborem
+nebo rozepsaným podpisem se uplatní upozornění prohlížeče. Vzdálená fronta
+již místně uložených změn ho sama nevyvolá.
+
 ## Struktura a testy
 
 | Soubor | Odpovědnost |
 | --- | --- |
 | `js/calculator.js` | Výchozí parametry, výpočet, cenové strategie, čtyři tloušťky |
-| `js/storage.js` | Migrace, uložení, nová nabídka a JSON záloha |
+| `js/storage.js` | Migrace, samostatné koncepty, neměnné verze, firemní nastavení a JSON záloha |
+| `js/backup.js` | Úplný export obou zdrojů, ověření souborů a obnova oddělených místních kopií |
+| `js/workspace-sync.js` | Synchronizace po ID konceptu, konflikty, neměnná PDF a místní výběr |
+| `js/offer-numbers.js` | Potvrzení společného čísla série na serveru a bezpečné opakování rezervace |
+| `js/orders.js` | Nabídky, smlouva, kalendář, realizace a potvrzení rozsahu, předání |
 | `js/maps.js` | Klient Mapy.com Geocoding a Routing API, validace odpovědí |
 | `js/routing.js` | Automatické hledání trasy, výběr místa jedním kliknutím, ruční kilometry a oddělené uložení API klíče |
 | `js/offers.js` | Společný zákaznický model, HTML a definice PDF |
@@ -382,9 +444,16 @@ npm ci --ignore-scripts
 npm test
 ```
 
+`npm test` zahrnuje také Google Apps Script s lokální náhradou služeb Google.
+Kontrolu úplnosti webového ZIPu pro Mapy.com spusťte navíc pomocí
+`npm run test:release` (vyžaduje Python 3). Tato kontrola vytvoří skutečný
+balíček a ověří přítomnost souborů odkazovaných aplikací.
+
 Pro samostatný test prohlížeče spusťte místní server na portu 8769. Test
 vyžaduje vývojové balíčky `playwright` a `pdfjs-dist` a Chromium.
-Ověřeno s Node 26, Playwright 1.62.1 a PDF.js 5.6.205.
+Níže jsou závislosti pro samostatné browserové scénáře. Jejich živý běh
+není součástí závěrečné kontroly z 21. 12. 2026; její skutečný rozsah je
+v `docs/OVERENI-UX-1.1.0.md`.
 
 ```sh
 npm install --no-save --package-lock=false playwright@1.62.1 pdfjs-dist@5.6.205

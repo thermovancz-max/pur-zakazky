@@ -55,7 +55,12 @@ fs.mkdirSync(out, { recursive: true });
         return all[0];
       });
     async function getFile(key) {
-      const [download] = await Promise.all([p.waitForEvent('download'), act(key)]);
+      if (key === 'contract') {
+        await act('contract');
+        await p.locator('#modalHeading', { hasText: 'Náhled smlouvy' }).waitFor();
+      }
+      const [download] = await Promise.all([p.waitForEvent('download'), act(key === 'contract' ? 'pdf' : key)]);
+      if (key === 'contract') await act('close');
       return fs.readFileSync(await download.path());
     }
     async function pdf(key, kind) {
@@ -127,7 +132,7 @@ fs.mkdirSync(out, { recursive: true });
         if (screen === 'work') {
           const [scope, work, handover] = await p.evaluate(() => {
             const doc = document.getElementById('ordersRoot').shadowRoot;
-            return [...doc.querySelectorAll('.applicatorStack > div')]
+            return [...doc.querySelectorAll('.jobScope, #work, #handover')]
               .map((el) => el.getBoundingClientRect().toJSON());
           });
           assert.equal(scope.left, work.left);
@@ -150,7 +155,7 @@ fs.mkdirSync(out, { recursive: true });
       await p.fill('#find', 'Vzorový');
       assert.equal(await p.locator('.entry').count(), 1);
       await p.locator('.entry').click();
-      await p.waitForSelector('#officeContract');
+      await p.waitForSelector('#officeContract', { state: 'attached' });
     }
     try {
       await launch();
@@ -202,6 +207,8 @@ fs.mkdirSync(out, { recursive: true });
       await p.click('#saveJob');
       const acceptOffer = p.locator('.offerRow [data-act^="quote-accept-"]');
       await acceptOffer.waitFor();
+      assert.equal(await p.evaluate(() => PURStorage.readArchive(localStorage)[0].revision), 1);
+      assert.match(await p.locator('.offerRow .revisionTag').first().innerText(), /^V01/);
       if (mode === 'area') {
         await p.click('#uxOffer');
         await p.click('#tab_calculation');
@@ -209,10 +216,8 @@ fs.mkdirSync(out, { recursive: true });
         await p.click('#uxOffers');
       }
       await acceptOffer.click();
-      await p.waitForSelector('#acceptedOn');
-      await fit('intake');
-      await act('accept');
-      await p.waitForSelector('#officeContract');
+      await fit('contract-preparation');
+      await p.waitForSelector('#officeContract', { state: 'attached' });
       if (mode === 'area') {
         await openCalendar();
         await p.locator('summary', { hasText: 'Bez termínu (1)' }).click();
@@ -257,7 +262,7 @@ fs.mkdirSync(out, { recursive: true });
       if (mode === 'cycles') assert.equal((await data()).visit.to, '2027-01-13');
       if (mode === 'area') {
         await p.locator('.calendarJob').first().click();
-        await p.waitForSelector('#officeContract');
+        await p.waitForSelector('#officeContract', { state: 'attached' });
         assert.equal(await p.getByRole('heading', { name: 'Smlouva', exact: true }).count(), 1);
         assert.equal(await p.locator('#officeContract [data-act="download-offer"]').count(), 0);
         assert.equal(await p.locator('.jobScope [data-act="download-offer"]').count(), 1);
@@ -340,12 +345,18 @@ fs.mkdirSync(out, { recursive: true });
         assert.match(info, mode === 'cycles' ? /^2[\s\u00a0]819 cyklů · / : /m² · /);
         assert.equal(info.startsWith('≈ '), mode === 'volume');
         assert(info.endsWith(mode === 'URSA' ? 'Foukaná URSA' : 'PUR pěna'));
+        if (mode !== 'volume') await act('worker-calendar');
         await p.locator('.calendarJob').first().click();
-        await act('work-view');
       }
       await p.waitForSelector('#f-by');
-      assert.equal(await p.locator('[data-act=contract], [data-act=reschedule], #officeContract').count(), 0);
-      assert.equal(await p.locator('[data-act="doc-' + base.documents[0].id + '"]').count(), 0);
+      if (mode === 'volume') {
+        assert.equal(await p.locator('#officeContract').count(), 1);
+        assert.equal(await p.locator('[data-act="download-offer"]').count(), 1);
+        assert.equal(await p.locator('[data-act=work-view]').count(), 0);
+      } else {
+        assert.equal(await p.locator('[data-act=contract], [data-act=reschedule], #officeContract').count(), 0);
+        assert.equal(await p.locator('[data-act="doc-' + base.documents[0].id + '"]').count(), 0);
+      }
       assert.equal(await p.locator('#f-iso, #f-poly').count(), 0);
       if (mode !== 'URSA')
         assert.equal(await p.getByLabel('Skutečná spotřeba (cykly)').count(), 1);
@@ -380,7 +391,8 @@ fs.mkdirSync(out, { recursive: true });
       await fit('work');
       if (mode === 'area') {
         await p.setInputFiles('#photos', 'icon-192.png');
-        await p.waitForSelector('#work .docs button:has-text("icon-192.png")');
+        await p.waitForSelector('#work .photoGrid .photoPreview:has-text("icon-192.png")');
+        await p.waitForSelector('#work .photoPreview img');
         await field('done', '125');
         await act('sign');
         await p.waitForSelector('#problem');
@@ -390,7 +402,9 @@ fs.mkdirSync(out, { recursive: true });
         await p.waitForSelector('#f-by');
         assert.equal(await p.inputValue('#f-done'), '125');
         assert.equal((await data()).s.totals.total, base.s.totals.total);
+        assert.equal(await p.isChecked('#f-scopeConfirmed'), false, 'Reload must not confirm changed actual scope');
       }
+      await p.check('#f-scopeConfirmed');
       await act('sign');
       await p.waitForSelector('#problem');
       const outcome = mode === 'area' ? 'defect' : mode === 'URSA' ? 'refused' : 'clean';
@@ -452,20 +466,21 @@ fs.mkdirSync(out, { recursive: true });
       assert.deepEqual(await getFile('latest-protocol'), signed);
       await field('actualCost', 45123);
       assert((await p.innerText('#result')).includes('Marže'));
-      await act('work-view');
       await fit('final');
       await shot('final');
       const last = p.url();
       await context.close();
       await launch(true);
       await p.goto(last, { waitUntil: 'domcontentloaded', timeout: 45000 });
-      await p.waitForSelector('[data-act=again]');
-      assert(await p.isDisabled('#f-person'));
-      if (statement) assert.equal(await p.locator('#handover .customerStatement p').textContent(), statement);
-      assert.deepEqual(await getFile('again'), signed);
+      await p.waitForSelector('[data-act=latest-protocol]');
+      assert.equal(await p.locator('#f-person').count(), 0, 'Completed handover is a summary, not a disabled form');
+      assert.equal(await p.locator('#completedDetails').getAttribute('open'), null);
+      if (statement) assert((await p.locator('.completionSummary').textContent()).includes(statement));
+      assert.deepEqual(await getFile('latest-protocol'), signed);
       await openOffice();
       await p.locator('#jobExtras > summary').click();
       assert.equal(await p.inputValue('#f-actualCost'), '45123');
+      await p.locator('#completedDetails > summary').click();
       assert.deepEqual(
         await getFile('download-offer'),
         fs.readFileSync(path.join(out, mode + '-quote.pdf'))
@@ -473,7 +488,6 @@ fs.mkdirSync(out, { recursive: true });
       await openCalendar();
       await fit('list');
       await p.locator('.calendarJob').first().click();
-      await act('work-view');
       await act('revision');
       await p.waitForSelector('#f-by');
       assert.equal((await data()).phase, 2);

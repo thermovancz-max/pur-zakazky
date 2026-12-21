@@ -20,7 +20,14 @@ async function main() {
     const archiveDigest = async () => createHash('sha256').update(await stored('archive')).digest('hex');
     const dialog = byId('uxConfirm');
     const historical = page.locator('.offerRow', { hasText: 'HIST-025' });
-    const draft = async () => JSON.parse(await stored('draft')).job;
+    const activeDraftId = () => stored('activeDraft');
+    const storedDraft = (draftId = null) => page.evaluate(id => {
+      const selectedId = id || localStorage.getItem(PURStorage.KEYS.activeDraft);
+      const record = PURStorage.readDraftRecords(localStorage).find(item => item.id === selectedId);
+      if (!record) throw Error('Chybí konkrétní rozpracovaná nabídka ' + selectedId);
+      return JSON.stringify(record);
+    }, draftId);
+    const draft = async () => JSON.parse(await storedDraft()).job;
     const visibleState = async () => page.evaluate(() => ({
       total: PURCalculator.calculate(j, r).total,
       crewCost: r.crewCost,
@@ -41,15 +48,10 @@ async function main() {
       await byId('closeSettings').click();
     }
 
-    async function openQuoteCopy(accept) {
+    async function openQuoteRevision() {
       await historical.locator('[data-act^="ux-info-"]').click();
-      await Promise.all([
-        page.waitForEvent('dialog').then(async prompt => {
-          assert.match(prompt.message(), /pracovní kopii s dnešními sazbami/);
-          await (accept ? prompt.accept() : prompt.dismiss());
-        }),
-        page.locator('[data-act^="quote-open-"]:visible').click(),
-      ]);
+      await page.locator('.offerDetailTools [data-act^="quote-revise-"]').click();
+      await byId('calculationPanel').waitFor();
     }
 
     async function fitMobile() {
@@ -79,6 +81,8 @@ async function main() {
     await byId('tab_customer').click();
     await fillJob('number', 'HIST-025');
     await fillJob('customer', 'Historická nabídka');
+    assert.ok(await page.locator('#job_customerIco').isVisible());
+    assert.ok(await page.locator('#job_customerAddress').isVisible());
     await fillJob('customerAddress', 'Zkušební 21, Jeseník');
     const historicalTotal = (await visibleState()).total;
     assert(historicalTotal > 0);
@@ -93,32 +97,52 @@ async function main() {
     await byId('tab_customer').click();
     await fillJob('customer', 'Rozpracovaná nabídka');
     const companyRates = await stored('settings');
-    const companyDraft = await stored('draft');
+    const companyDraftId = await activeDraftId();
+    const companyDraft = await storedDraft(companyDraftId);
 
     await byId('uxOffers').click();
-    await openQuoteCopy(false);
-    assert.equal(await stored('draft'), companyDraft);
-    assert.equal(await stored('settings'), companyRates);
+    await historical.locator('[data-act^="ux-info-"]').click();
     await page.keyboard.press('Escape');
-    await openQuoteCopy(true);
-    await byId('calculationPanel').waitFor();
-    const copy = await visibleState();
-    assert.equal(copy.name, 'Historická nabídka');
-    assert.equal(copy.area, 120);
-    assert.equal(copy.crewCost, 12403);
-    assert(copy.total > historicalTotal);
+    assert.equal(await activeDraftId(), companyDraftId);
+    assert.equal(await storedDraft(companyDraftId), companyDraft);
+    assert.equal(await stored('settings'), companyRates);
+    await openQuoteRevision();
+    assert.notEqual(await activeDraftId(), companyDraftId);
+    assert.equal(await storedDraft(companyDraftId), companyDraft);
+    const revision = await visibleState();
+    assert.equal(revision.name, 'Historická nabídka');
+    assert.equal(revision.area, 120);
+    assert.equal(revision.crewCost, 7108);
+    assert.equal(revision.total, historicalTotal);
+    assert.equal(await stored('settings'), companyRates);
+    assert.equal(await archiveDigest(), originalArchive);
+
+    // Historical rates stay fixed until the user accepts the separate comparison.
+    const beforeReprice = await storedDraft();
+    await byId('repriceCurrent').click();
+    await byId('repriceDialog').waitFor();
+    await byId('cancelReprice').click();
+    assert.equal(await storedDraft(), beforeReprice);
+    assert.deepEqual(await visibleState(), revision);
+    await byId('repriceCurrent').click();
+    await byId('applyReprice').click();
+    await byId('repriceDialog').waitFor({ state: 'hidden' });
+    const repriced = await visibleState();
+    assert.equal(repriced.crewCost, 12403);
+    assert(repriced.total > historicalTotal);
+    assert.equal(await storedDraft(companyDraftId), companyDraft);
     assert.equal(await stored('settings'), companyRates);
     assert.equal(await archiveDigest(), originalArchive);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await byId('tab_customer').click();
-    const presentationDraft = await stored('draft');
+    const presentationDraft = await storedDraft();
     const baselineJob = await draft();
     await byId('uxMobileClient').click();
     await assertPresentation();
     await fillJob('area', 155);
     await fillJob('thick', 310);
-    assert.equal(await stored('draft'), presentationDraft);
+    assert.equal(await storedDraft(), presentationDraft);
     assert.equal(await stored('settings'), companyRates);
     await byId('clientMode').click();
     await dialog.waitFor();
@@ -131,14 +155,14 @@ async function main() {
     await byId('clientMode').click();
     await dialog.getByRole('button', { name: 'Ponechat původní' }).click();
     await byId('customerPanel').waitFor();
-    assert.equal(await stored('draft'), presentationDraft);
+    assert.equal(await storedDraft(), presentationDraft);
 
     await byId('uxMobileClient').click();
     await fillJob('area', 179);
     await page.reload();
     await assertPresentation();
     assert.equal(await byId('job_area').inputValue(), '120');
-    assert.equal(await stored('draft'), presentationDraft);
+    assert.equal(await storedDraft(), presentationDraft);
     assert.equal(await stored('settings'), companyRates);
 
     await fillJob('area', 146);
@@ -154,7 +178,7 @@ async function main() {
     await fitMobile();
     assert.deepEqual(pageErrors, []);
     assert.match(changes, /Původní nabídka\n120 m².*\n\nVyzkoušená varianta\n155 m² · 310 mm/);
-    console.log('Historická nabídka, aktuální sazby a bezpečný návrat z prezentace na 390 px: OK');
+    console.log('Historická revize, výslovný přepočet sazeb, samostatné koncepty a návrat z prezentace na 390 px: OK');
   } finally {
     await browser.close();
   }

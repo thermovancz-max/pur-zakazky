@@ -224,8 +224,8 @@ test('numeric identifiers in an old backup become text as displayed in the form'
 
 test('partial save failure rolls back the complete previous state', () => {
   const store = memory();
-  const initial = storage.defaults(DEFAULT);
   const session = storage.load(store, DEFAULT);
+  const initial = session.state;
   session.save(initial);
   const old = new Map(store.data);
   const setItem = store.setItem;
@@ -243,7 +243,7 @@ test('partial save failure rolls back the complete previous state', () => {
   assert.deepEqual(storage.load(store, DEFAULT).state, next);
 });
 
-test('an untouched tab writes neither record and a draft-only edit keeps the exact settings bytes', () => {
+test('legacy migration preserves original bytes and later draft-only edits keep the exact settings bytes', () => {
   const store = memory({
     [storage.KEYS.settings]: '{ "version": 1, "rates": { "supplier": "Dodavatel" } }',
     [storage.KEYS.draft]: '{"version":1,"job":{"customer":"Zákazník"}}',
@@ -253,9 +253,35 @@ test('an untouched tab writes neither record and a draft-only edit keeps the exa
   store.setItem = (key, value) => { written.push(key); setItem(key, value); };
   const session = storage.load(store, DEFAULT, '2026-12-03');
   assert.ok(session.save(session.state).ok);
+  assert.equal(store.getItem(storage.KEYS.legacyDraftBackup), '{"version":1,"job":{"customer":"Zákazník"}}');
+  written.length = 0;
+  assert.ok(session.save(session.state).ok);
   assert.deepEqual(written, []);
   session.state.job.customer = 'Jiný zákazník';
   assert.ok(session.save(session.state).ok);
-  assert.deepEqual(written, [storage.KEYS.draft]);
+  assert.deepEqual(written, [storage.KEYS.drafts, storage.KEYS.draft]);
   assert.equal(store.getItem(storage.KEYS.settings), '{ "version": 1, "rates": { "supplier": "Dodavatel" } }');
+});
+
+
+test('historical missing or empty draft timestamps sort deterministically without rewriting stored records', () => {
+  const records = ['legacy-b', 'legacy-a'].map(id => ({ version: 1, id, job: {}, rates: {},
+    meta: { id, seriesId: id, baseQuoteId: null, archived: false } }));
+  records[1].meta.createdAt = ''; records[1].meta.updatedAt = '';
+  const raw = JSON.stringify(records), store = memory({ [storage.KEYS.drafts]: raw });
+  assert.deepEqual(storage.readDraftRecords(store), records);
+  assert.deepEqual(storage.listDrafts(store).map(record => record.id), ['legacy-a', 'legacy-b']);
+  assert.deepEqual(storage.listDrafts(store).map(record => record.id), ['legacy-a', 'legacy-b']);
+  assert.equal(store.getItem(storage.KEYS.drafts), raw);
+  for (const key of ['createdAt', 'updatedAt']) for (const value of [42, null, [], {}, true]) {
+    const invalid = structuredClone(records); invalid[0].meta[key] = value;
+    store.setItem(storage.KEYS.drafts, JSON.stringify(invalid));
+    assert.throws(() => storage.readDraftRecords(store), /Seznam rozpracovaných nabídek/);
+    assert.equal(store.getItem(storage.KEYS.drafts), JSON.stringify(invalid));
+  }
+  for (const value of [42, null, [], {}, 'false', 'true']) {
+    const invalid = structuredClone(records); invalid[0].meta.archived = value;
+    store.setItem(storage.KEYS.drafts, JSON.stringify(invalid));
+    assert.throws(() => storage.listDrafts(store), /Seznam rozpracovaných nabídek/);
+  }
 });

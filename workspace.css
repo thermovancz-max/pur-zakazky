@@ -201,6 +201,7 @@
   width: 86px;
   text-align: right;
 }
+#workspace [data-calculation-invalid],
 #workspace #job_advancePercent[aria-invalid=true] {
   border-color: #b83a30;
 }
@@ -480,7 +481,7 @@
   background: linear-gradient(135deg, #183d27, var(--forest));
   color: #fff;
 }
-#workspace .quoteHeading h1 {
+#workspace .quoteHeading :is(h1,h2) {
   margin: 0 0 4px;
   font-size: 16px;
   font-weight: 600;
@@ -1667,3 +1668,23 @@ body.clientMode #cloudWarning, body.clientMode #cloudStatus { display: none; }
   #cloudStatus:not([hidden]) { order: 20; flex-basis: 100%; max-width: none; text-align: right; }
   #workspaceHeader .bar:has(#cloudStatus:not([hidden])) { flex-wrap: wrap; }
 }
+
+/* Backup choices stay in Settings; restoring never adds a persistent workspace banner. */
+.backupDialog { width:min(620px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; border:1px solid var(--line,#b9cbbf); border-radius:12px; padding:24px; color:var(--ink,#173d2b); background:var(--paper,#fff); }
+.backupDialog::backdrop { background:#102b1eb3; }
+.backupDialog h2 { margin:0 0 12px; font-size:1.2rem; }
+.backupDialog p { margin:8px 0 14px; }
+.backupChoice { display:flex; align-items:flex-start; gap:10px; padding:10px 12px; margin:8px 0; border:1px solid var(--line,#b9cbbf); border-radius:6px; cursor:pointer; }
+.backupChoice input { flex:0 0 auto; margin:3px 0 0; }
+.backupDialog .actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:18px; }
+#backupCopies { display:flex; flex-wrap:wrap; gap:8px; }
+#backupCopies:empty { display:none; }
+#backupCopies p { width:100%; margin:8px 0; }
+.requirementLink:disabled { opacity:.7; cursor:progress; }
+
+.fieldError { color:var(--bad,#a83232); }
+
+.backupCopy { display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; width:100%; padding:8px 0; border-top:1px solid var(--line,#b9cbbf); }
+.backupCopyName { flex:1 1 200px; min-width:0; overflow-wrap:anywhere; }
+.backupCopyName small { display:block; }
+.backupCopyActions { display:flex; flex-wrap:wrap; gap:6px; }

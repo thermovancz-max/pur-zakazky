@@ -4,6 +4,7 @@
   const host = document.getElementById('ordersRoot');
   const root = host.attachShadow({ mode: 'open' });
   const demo = document.documentElement.hasAttribute('data-example');
+  const protectedView = document.documentElement.hasAttribute('data-protected');
   const fieldId = document.documentElement.dataset.field || '';
   const staff = JSON.parse(decodeURIComponent(document.documentElement.dataset.crew || '[]'));
   const clientView = () => !fieldId && clientMode;
@@ -16,12 +17,13 @@
 <header class="top"><div class="topinner">
 <div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M2 10 16 3 30 10 16 17Z" fill="currentColor"/><path d="m2 16 14 7 14-7M2 22l14 7 14-7"/></svg><b>PUR</b><span id="orderArea">Zakázky</span></div>
  <nav class="topend" aria-label="Hlavní navigace">${applicatorDemo || fieldId ? '' : '<button class="button ghost" type="button" data-act="quote">Kalkulačka</button><button class="button ghost" type="button" data-act="jobs-home" id="registerBtn">Zakázky</button>'}<button class="button ghost" type="button" data-act="list" id="listBtn">Kalendář</button>${fieldId ? '<form method="post" action="/logout"><button type="submit" class="button ghost">Odhlásit</button></form>' : ''}</nav></div></header>
-<main id="stage"></main><footer class="bottom"><span id="local" role="status"></span><span>${evidenceEnabled ? 'Zkušební provoz · Používejte smyšlené údaje.' : demo ? 'Ukázka · Použijte smyšlené údaje a zkušební podpis.' : 'Místní verze · Data a soubory jsou jen v tomto prohlížeči.'}</span></footer>
+<main id="stage"></main><span id="local" hidden></span>
 <dialog id="sheet" aria-labelledby="modalHeading"><div id="modal"></div></dialog>`;
   const by = (id) => root.getElementById(id);
   const sheet = by('sheet');
   const wideCalendar = window.matchMedia('(min-width: 1041px)');
   const demoDatabase = applicatorDemo ? 'pur-vzor-aplikator-1' : salesDemo ? 'pur-vzor-obchod-1' : 'pur-vzor-zakazky-1';
+  const backupContext = typeof PURBackup !== 'undefined' ? PURBackup.context() : null;
   const db = PUROrders.repository(fieldId ? 'pur-vyjezdy-' + fieldId : demo ? demoDatabase : 'pur-zakazky-1');
   let data = { cases: [] },
     rec,
@@ -32,13 +34,19 @@
     showAllJobs = !workerCalendar && !calendarDemo,
     inkReady = false,
     working = false,
+    uploading = false,
     inkPad,
     currentPreview = '',
+    contractReview = null,
+    contractClosure = null,
     mailDraft,
-    incoming,
     evidencePreview;
   let chain = Promise.resolve(),
-    saveError = null;
+    saveError = null,
+    localWrites = 0;
+  const jobSaveStates = new Map();
+  const photoUrls = new Set();
+  let photoGeneration = 0;
   const calendarEvidence = new Map();
   const e = (value) =>
     String(value ?? '').replace(
@@ -62,6 +70,12 @@
     return new Date(t - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   };
   const dateAt = (date) => new Date(date + 'T12:00:00Z');
+  const offerIssuedDate = (c = rec) => {
+    const source = c.input?.job?.date;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(source || '')) return source;
+    const printed = String(c.s.issued || '').match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})$/);
+    return printed ? printed[3] + '-' + printed[2].padStart(2, '0') + '-' + printed[1].padStart(2, '0') : '';
+  };
   const offsetDate = (date, offset) => {
     const time = dateAt(date);
     time.setUTCDate(time.getUTCDate() + offset);
@@ -97,6 +111,8 @@
       people:
         'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0M16 4a3.5 3.5 0 0 1 0 7m2 3a5 5 0 0 1 4 5v2',
       layer: 'M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4',
+      phone: 'M5 3h4l2 5-3 2a14 14 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2',
+      map: 'M21 3 3 10l7 3 3 8zM10 13l11-10',
     };
     return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name] || paths.info}"/></svg>`;
   };
@@ -137,14 +153,70 @@
         ]
       : s.u);
   const signedOff = () => rec.phase === 4;
+  const scopeConfirmed = () => PUROrders.confirmedScope(rec);
   const statementLabel = 'Vyjádření zákazníka';
   const labelFor = (k) =>
     ({ clean: 'Převzato bez výhrad', defect: 'Převzato s výhradami', refused: 'Nepřevzato' })[k] ||
     'Nevybráno';
 
-  function status(text, bad = false) {
+  function currentSaveState() {
+    if (!rec) return null;
+    const selectedFile = [...by('stage').querySelectorAll('input[type=file]')].some(input => input.files?.length);
+    if (selectedFile && !saveError) return {
+      state: uploading ? 'pending' : 'error', retry: false,
+      message: uploading ? 'Ukládám přílohu…' : 'Vybraný soubor není uložený. Zkuste přiložení znovu.',
+    };
+    return jobSaveStates.get(rec.id) || (!evidenceEnabled
+      ? { state: 'saved', message: 'Uloženo v tomto zařízení' }
+      : rec.evidence?.localVersion === rec.version
+        ? { state: 'saved', message: 'Uloženo ve firmě' }
+        : { state: 'pending', message: 'Čeká na uložení ve firmě' });
+  }
+  function updateRecordStatus() {
+    const target = by('recordSaveMessage'), current = currentSaveState();
+    if (host.hidden || !target || !current) return;
+    target.textContent = current.state === 'saved' ? '✓ Uloženo' : current.message;
+    target.title = current.message;
+    target.setAttribute('aria-label', current.message);
+    by('recordSaveLine').dataset.state = current.state;
+    by('recordRetry').hidden = current.retry === false || !['error', 'conflict'].includes(current.state);
+    window.dispatchEvent(new CustomEvent('pur-record-status', { detail: { ...current, context: 'job', id: rec.id } }));
+  }
+  function jobStatus(id, state, message) {
+    jobSaveStates.set(id, { state, message });
+    if (!host.hidden && rec?.id === id && by('recordSaveMessage')) {
+      updateRecordStatus();
+    }
+  }
+  function releasePhotoUrls() {
+    photoGeneration++;
+    for (const url of photoUrls) URL.revokeObjectURL(url);
+    photoUrls.clear();
+  }
+  async function loadPhotoPreviews() {
+    const generation = photoGeneration, jobId = rec?.id;
+    const entries = [...by('stage').querySelectorAll('[data-photo-preview]')];
+    await Promise.all(entries.map(async (button) => {
+      try {
+        const file = await db.file(button.dataset.photoPreview);
+        if (generation !== photoGeneration || rec?.id !== jobId || !button.isConnected || !file?.blob) return;
+        const url = URL.createObjectURL(file.blob);
+        photoUrls.add(url);
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = 'Fotografie ze stavby: ' + file.name;
+        img.loading = 'lazy';
+        button.prepend(img);
+      } catch { /* The file button remains available when a thumbnail cannot load. */ }
+    }));
+  }
+
+  function status(text, bad = false, state = bad ? 'error' : 'saved') {
     by('local').className = bad ? 'bad' : '';
+    by('local').dataset.state = state;
     by('local').innerHTML = icon(bad ? 'info' : 'check', 15) + e(text);
+    if (!host.hidden && (by('entries') || by('calendarDays')))
+      window.dispatchEvent(new CustomEvent('pur-record-status', { detail: { message: text, state, context: 'job' } }));
   }
   function report(err) {
     const message = err.message || 'Zápis se nezdařil. Ověřte úložiště v prohlížeči.';
@@ -168,7 +240,8 @@
     const target = rec;
     touch(target);
     const copy = structuredClone(target);
-    status('Ukládám…');
+    jobStatus(target.id, 'pending', 'Ukládám změny…');
+    localWrites++;
     chain = chain
       .then(async () => {
         copy.version = target.version;
@@ -176,13 +249,15 @@
         saveError = null;
         if (rec === target && evidenceEnabled && by('evidenceState'))
           by('evidenceState').textContent = evidenceState();
-        status(evidenceEnabled ? 'Čeká na uložení do firemní evidence' : 'Uloženo v prohlížeči');
+        jobStatus(target.id, evidenceEnabled ? 'pending' : 'saved', evidenceEnabled ? 'Čeká na uložení ve firmě' : 'Uloženo v tomto zařízení');
         queueJob(target.id);
       })
       .catch((err) => {
         saveError = err;
+        jobStatus(target.id, 'error', 'Změny se nepodařilo uložit v tomto zařízení. ' + (err.message || 'Zkuste uložení znovu.'));
         report(err);
-      });
+      }).finally(() => { localWrites--; });
+    return chain;
   }
   async function flushed() {
     await chain;
@@ -195,10 +270,12 @@
     touch(next);
     logEvent(next, action);
     next.documents.push(...files.map(({ blob, ...meta }) => meta));
-    next.version = await db.commit(next, files);
+    localWrites++;
+    try { next.version = await db.commit(next, files); }
+    finally { localWrites--; }
     rec = next;
     data.cases = [rec, ...data.cases.filter((c) => c.id !== rec.id)];
-    status(evidenceEnabled ? 'Čeká na uložení do firemní evidence' : 'Uloženo v prohlížeči');
+    jobStatus(next.id, evidenceEnabled ? 'pending' : 'saved', evidenceEnabled ? 'Čeká na uložení ve firmě' : 'Uloženo v tomto zařízení');
     queueJob(next.id);
   }
   function openHost() {
@@ -206,12 +283,22 @@
     document.body.classList.add('inOrders');
     host.hidden = false;
   }
+  function confirmAttachmentDiscard() {
+    const inputs = [...by('stage').querySelectorAll('input[type=file]')].filter(input => input.files?.length);
+    if (!inputs.length) return true;
+    if (!confirm('Vybrané soubory nejsou uložené. Opustit zakázku a zrušit jejich výběr?')) return false;
+    inputs.forEach(input => { input.value = ''; });
+    updateRecordStatus();
+    return true;
+  }
   function showQuote() {
     close();
+    releasePhotoUrls();
     workerCalendar = false;
     document.body.classList.remove('inOrders');
     setActiveArea('uxOffer');
     host.hidden = true;
+    window.dispatchEvent(new CustomEvent('pur-editor-active'));
     if (location.hash.startsWith('#zakazky') || location.hash==='#nabidky')
       history.replaceState(null, '', location.pathname + location.search);
     window.scrollTo(0, 0);
@@ -220,7 +307,7 @@
     const view = workerCalendar && !applicatorDemo ? '/aplikator' :
       id && office ? '/detail' : !id && showAllJobs ? '/seznam' : '';
     const hash = !id && offerView ? '#nabidky' : '#zakazky' + (id ? '/' + encodeURIComponent(id) : '') + view;
-    const viewState = { calendarDate, calendarMode, filters, showAllJobs, workerCalendar,offerView,offerSearch,jobsFilter,lastJobsList };
+    const viewState = { calendarDate, calendarMode, filters, showAllJobs, workerCalendar,offerView,offerSearch,offerFilter,jobsFilter,lastJobsList };
     if (!fieldId) setActiveArea(offerView ? 'uxOffers' : 'orderList');
     const push = id && (by('entries') || by('calendarDays')) && location.hash !== hash;
     history[push ? 'pushState' : 'replaceState']({ purView: viewState }, '', hash);
@@ -230,7 +317,7 @@
     if (!fieldId) {
       root.querySelector('.top').hidden = true;
       if (workerCalendar && !by('uxBack')) by('stage').insertAdjacentHTML('beforebegin',
-        '<div id="uxBack" class="uxBack"><strong>Náhled aplikátora</strong>'+btn('ux-exit','Zpět do zakázek')+'</div>');
+        '<div id="uxBack" class="uxBack">'+btn('ux-exit','Zpět do zakázek')+'</div>');
       if (!workerCalendar) by('uxBack')?.remove();
     }
     const register = by('registerBtn');
@@ -241,34 +328,18 @@
     by('listBtn').hidden = !workerCalendar;
     by('listBtn').setAttribute('aria-current', 'page');
   }
-  function loadCase(c, inOffice = false) {
+  function loadCase(c) {
     if (!c) throw Error('Zakázku nelze najít.');
     rec = c;
-    office = !workerCalendar && (inOffice || !isScheduled(c));
+    office = !workerCalendar;
     c.form.contractTerm ??= legacyTerm(c.form);
     c.form.customerStatement ??= '';
+    c.form.scopeConfirmation ??= '';
+    const workerName = fieldId && (document.documentElement.dataset.fieldName || staff.find(person => person.id === fieldId)?.name);
+    if (workerName && !c.form.by && c.phase < 4) c.form.by = workerName;
     if (isScheduled(c)) calendarDate ??= visit(c).from;
     openHost();
     render();
-  }
-  function intake(source) {
-    const s = source.s;
-    const existing = data.cases.find(c=>c.sourceKey===JSON.stringify([s.supplier.ico,s.no.toLowerCase()]));
-    if(existing) throw Error('Nabídka se stejným číslem už má zakázku '+existing.reference+'. Pro novou smlouvu použijte jiné číslo nabídky.');
-    incoming=source;
-    dialog('Vytvořit smlouvu',
-      `<article class="card"><div class="pad">
-      <h2>${e(s.client.name)}</h2><p class="sub">${e(s.client.worksite)}</p>
-      ${row('Přijatá nabídka',s.no)}${row('Rozsah',join([qty(s),s.type,n(s.depth)+' mm']))}
-      ${row('Cena včetně DPH',cash(s.totals.total))}
-      </div></article>
-      <div class="form draftFields">
-      <label class="field"><span>Číslo smlouvy</span><input id="draftNo" value="${e('S-'+s.no.replace(/^N-/,''))}" maxlength="80"></label>
-      <label class="field"><span>Datum přijetí nabídky</span><input type="date" id="acceptedOn" value="${localDate()}" min="${e(s.issued)}" max="${localDate()}"></label>
-      ${s.client.address?'':'<label class="field fullcol"><span>Adresa objednatele</span><input id="draftBilling" maxlength="240"></label>'}
-      <label class="field fullcol"><span>Sjednaná lhůta (nepovinná)</span><input id="draftTerm" placeholder="Např. do 30 dnů od připravenosti stavby" maxlength="300"></label>
-      </div><p class="draftHint">Nabídka se přesune do Zakázek. Uzavření smlouvy potvrdíte po podpisu.</p>
-      <div class="footact">${btn('close','Zrušit')}${btn('accept','Vytvořit smlouvu','forest','document')}</div>`);
   }
   async function pick(id) {
     await flushed();
@@ -277,60 +348,66 @@
     const value=PURStorage.normalize(archive.state,DEFAULT,{snapshot:true});
     const missing=[['number','Číslo nabídky'],['customer','Zákazník'],['address','Místo realizace']].filter(([key])=>!String(value.job[key]||'').trim());
     if(missing.length) {
-      dialog('Doplnit údaje ke smlouvě','<div class="form">'+missing.map(([key,label])=>'<label class="field fullcol"><span>'+label+'</span><input data-complete="'+key+'" maxlength="200"></label>').join('')+
-        '</div><div class="footact">'+btn('close','Zrušit')+btn('ux-complete-'+e(id),'Pokračovat','forest')+'</div>');
+      dialog('Nejdřív doplnit novou verzi nabídky','<p>V uložené nabídce chybí: <strong>' + e(missing.map(([,label]) => label).join(', ')) + '</strong>.</p>' +
+        '<p>Doplnění vytvoří koncept nové verze. Původní nabídka a její PDF zůstanou zachované. Po doplnění uložte novou verzi a z ní vytvořte smlouvu.</p>' +
+        '<div class="footact">'+btn('close','Zpět')+btn('ux-complete-'+e(id),'Doplnit novou verzi','forest')+'</div>');
       return;
     }
     await beginContract(archive,value);
   }
-  async function beginContract(archive,value) {
-    const source=PUROrders.snapshot(value,archive.quote);
-    source.archiveId=archive.id;
+  async function beginContract(archive, value) {
     await refresh();
-    intake(source);
-  }
-  async function accept() {
-    const date=by('acceptedOn').value, number=by('draftNo').value.trim(),billing=by('draftBilling')?.value.trim()||incoming.s.client.address;
-    if (!number) return issue('Doplňte číslo smlouvy.');
-    if (!billing?.trim()) return issue('Doplňte adresu objednatele.');
-    if (!date || date > localDate()) return issue('Doplňte platné datum přijetí nejpozději dnes.');
-    if (date < incoming.input.job.date) return issue('Nabídku nelze přijmout před datem jejího vystavení.');
-    await refresh();
-    const acceptedRecord = selectedVersion(incoming.archiveId);
-    if(data.cases.some(x=>fold(x.form.no.trim())===fold(number)))return issue('Toto číslo smlouvy již používá jiná zakázka.');
-    const c=PUROrders.create(incoming,date);
-    c.contractTemplate = PURContractTemplate.capture(PUROffers.supplierFor(c.input.job, r).contractTemplate);
-    Object.assign(c.form,{no:number,contractTerm:by('draftTerm').value.trim(),billing});
-    if(data.cases.some(x=>x.archiveId===incoming.archiveId||x.sourceKey===c.sourceKey))return issue('Tato nabídka má již založenou zakázku.');
+    let linked = linkedOfferJob(archive);
+    if (!linked && evidenceEnabled) {
+      const result = await readEvidenceIndex().catch(() => null);
+      if (result) summaries = result.items;
+      // A newer revision can already belong to a job accepted from this series.
+      linked = linkedOfferJob(archive);
+    }
+    if (linked) {
+      close(); selectBook(false, true);
+      const existing = data.cases.find(item => item.id === linked.id);
+      return existing ? loadCase(existing) : openEvidence(linked.id, true);
+    }
+    const source = PUROrders.snapshot(value, archive.quote, archive);
+    source.archiveId = archive.id;
+    const c = PUROrders.create(source, localDate());
+    c.contractTemplate = PURContractTemplate.capture(PUROffers.supplierFor(c.input.job, PURStorage.readSettings(storage, DEFAULT)).contractTemplate);
     const sourcePdf = { model: c.model, number: c.s.no };
-    if (acceptedRecord.pdf) sourcePdf.file = await PURWorkspaceSync.getQuotePdf(acceptedRecord);
+    if (archive.pdf) sourcePdf.file = await PURWorkspaceSync.getQuotePdf(archive);
     else await buildPdfFile(sourcePdf, () => true);
-    await commit(c, 'Vytvořen návrh smlouvy '+number+' z nabídky '+c.s.no, [attachment('offer', sourcePdf.file, sourcePdf.file.name)]);
-    close();
-    incoming=null;
-    highlighted='';
-    selectBook(false,true);
-    loadCase(rec,true);
+    await commit(c, 'Vytvořen návrh smlouvy ' + c.form.no + ' z nabídky ' + offerReference(c, true),
+      [attachment('offer', sourcePdf.file, sourcePdf.file.name)]);
+    close(); highlighted = '';
+    selectBook(false, true);
+    loadCase(rec);
+    if (!rec.form.billing.trim()) {
+      by('editContract').open = true;
+      by('f-billing').focus();
+    }
   }
   const visit = (c) => c.visit || c.form;
   const visitTeam = (c) => c.visit?.team ?? c.form.team;
   const visitText = (v) =>
     day(v.from) + (v.to !== v.from ? ' – ' + day(v.to) : '') + (v.time ? ' · ' + v.time : '');
   const isScheduled = (c) => c.phase >= 2 && !c.cancelled && Boolean(visit(c).from);
+  const showRealization = () => !office || isScheduled(rec) || rec.phase >= 3;
+  const latestProtocol = () => rec.documents.findLast((file) => file.kind === 'protocol');
   const canSchedule = (c) => c && c.phase >= 2 && c.phase < 4 && !c.cancelled;
   const jobButton = (c) =>
     `<button type="button" data-act="office-${e(c.id)}" class="picker entry">
  <span><b>${e(c.s.client.name)}</b><small>${e(join([c.reference, c.s.client.worksite]))}</small></span>
  <span><b>${e(c.phase >= 2 && visit(c).from ? visitText(visit(c)) : 'Bez termínu')}</b></span>
- <span class="state${c.phase === 1 ? ' draft' : ''}">${e(stateName(c))}</span></button>`;
+ <span class="state ${PUROrders.stateStyle(c)}">${e(stateName(c))}</span></button>`;
   let filters = { query: '', phase: '' }, summaries = null, savedOffers = [];
+  let registerLoading = null, lastWorkspaceRefresh = -Infinity;
   const fold = (str) => String(str || '').toLocaleLowerCase('cs').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const states = {
     offer: 'Nabídka', contract: 'Návrh smlouvy', waiting: 'Bez termínu', planned: 'Naplánováno',
     active: 'V realizaci', handover: 'Čeká na předání', done: 'Předáno', defect: 'Převzato s výhradami',
     refused: 'Nepřevzato', cancelled: 'Zrušeno',
   };
-  let offerView=false, lastJobsList=true, highlighted='', offerSearch='', jobsFilter={query:'',phase:''};
+  let offerView=false, lastJobsList=true, highlighted='', offerSearch='', offerFilter='latest', jobsFilter={query:'',phase:''};
   function selectBook(offers, reset=false) {
     if (offerView) offerSearch=filters.query;
     else if (!workerCalendar) { lastJobsList=showAllJobs; jobsFilter={...filters}; }
@@ -342,14 +419,14 @@
   }
   async function changeBook(offers, freshId='') {
     await flushed();
-    if(clientView()) return;
+    if(clientView() || !confirmAttachmentDiscard()) return;
     if(sheet.open) close();
     if(freshId){
       await refresh();
       const linked=data.cases.find(x=>x.archiveId===freshId);
       if(linked) {
         selectBook(false,true);
-        loadCase(linked,true);
+        loadCase(linked);
         status('Tato nabídka už má smlouvu. Otevřeli jsme její zakázku.');
         return;
       }
@@ -363,35 +440,129 @@
     job.quantityMode==='cycles' ? qty({u:'cyklů',qty:job.cycleCount}) :
     job.quantityMode==='volume' ? n(job.netVolume,3)+' m³' : n(job.area,3)+' m²';
   const insul=({quote})=>(quote.ursa?'URSA':'PUR')+' · '+n(quote.thickness)+' mm';
-  function offerRow(r,record) {
-    const id=e(r.id);
-    const saved=highlighted===r.id;
-    const sync = window.purCloud?.quoteState(r.id);
-    const warning = !evidenceEnabled || sync === 'saved' ? '' : '<small class="notSent">'+
-      (sync === 'conflict' ? 'Rozdílné verze' : sync === 'pending' ? 'Čeká na uložení' : 'Uložení neověřeno')+'</small>';
-    return '<div class="offerRow'+(saved?' justSaved':'')+'">'+
-      '<button class="offerFacts" data-act="ux-info-'+id+'" type="button" aria-label="Detail nabídky '+e(r.offer)+' · '+e(r.customer)+'">'+
-      '<span class="who"><b>'+e(r.customer||'Bez jména')+'</b><small>'+e(r.place||'Místo neuvedeno')+'</small>'+warning+'</span>'+
-      '<span class="reference"><b>'+e(r.offer||'Bez čísla')+'</b><small>'+e(day(r.issued))+'</small></span>'+
-      '<span class="amount"><b>'+e(offerAmount(record))+'</b><small>'+e(insul(record))+'</small></span>'+
-      '<span class="offerPrice"><b>'+e(cash(r.total))+'</b><small>včetně DPH</small></span></button>'+
-      '<div class="offerTools">'+btn('ux-saved-pdf-'+id,'PDF','secondary small','file')+
-      btn('quote-accept-'+id,'Vytvořit smlouvu','forest small','document')+'</div></div>';
+  const revisionLabel = (record) => PURStorage.revisionLabel?.(record, savedOffers) || 'V' + String(record.revision || 1).padStart(2, '0');
+  function acceptedVersion(record = rec) {
+    let archive = [];
+    try { archive = PURStorage.readArchive(storage); } catch { /* The frozen metadata remains usable without the archive. */ }
+    return PUROrders.acceptedOfferVersion(record, archive);
+  }
+  function offerReference(record = rec, detailed = false) {
+    const version = acceptedVersion(record);
+    return join([record.s?.no || record.offer, version?.label, detailed && version?.versionId]);
+  }
+  function offerLinkNote(record, linked) {
+    if (!linked) return '';
+    const version = acceptedVersion(linked);
+    return linked.archiveId && linked.archiveId !== record.id
+      ? 'Zakázka vychází z ' + (version?.label || 'jiné přijaté verze')
+      : 'Propojeno se zakázkou' + (version ? ' · přijatá ' + version.label : '');
+  }
+  const seriesOf = (record) => record.seriesId || record.id;
+  function linkedOfferJob(record) {
+    const revisionIds = new Set(savedOffers.filter(item => seriesOf(item) === seriesOf(record)).map(item => item.id));
+    const cases = [...data.cases, ...(summaries || [])];
+    const direct = cases.find(item => revisionIds.has(item.archiveId));
+    if (direct) return direct;
+    const { job, rates } = record.state;
+    const sourceKey = JSON.stringify([PUROffers.supplierFor(job, rates)?.ico?.trim(), job.number?.trim().toLowerCase()]);
+    return data.cases.find(item => item.sourceKey === sourceKey);
+  }
+  function linkedJobButton(record, cls = 'secondary small') {
+    const linked = linkedOfferJob(record);
+    return linked ? btn('offer-job-' + e(linked.id), 'Zakázka ' + e(linked.reference || ''), cls, 'next') : '';
+  }
+  const offerAction = (action, label, cls, symbol, description) =>
+    btn(action, label, cls, symbol).replace('<button ', '<button aria-label="' + e(description) + '" title="' + e(description) + '" ');
+  function offerFactsHtml({ customer, number, place, badge, amount, insulation, total, date, draft = false, note = '' }) {
+    const stamp = date ? new Date(String(date).includes('T') ? date : date + 'T12:00:00') : null;
+    const validDate = stamp && Number.isFinite(stamp.getTime());
+    const when = validDate ? stamp.toLocaleString('cs-CZ', draft
+      ? { dateStyle: 'short', timeStyle: 'short' } : { dateStyle: 'short' }) : '—';
+    const whenTitle = validDate ? (draft ? 'Upraveno ' : 'Vystaveno ') + stamp.toLocaleString('cs-CZ', draft
+      ? { dateStyle: 'long', timeStyle: 'short' } : { dateStyle: 'long' }) : 'Datum neuvedeno';
+    const price = Number.isFinite(total) ? cash(total) : '—';
+    return '<span class="who"><b>' + e(customer || (draft ? 'Nová nabídka' : 'Zákazník neuveden')) + '</b>' + note + '</span>' +
+      '<span class="reference"><b>' + e(number || '—') + '</b>' + badge + '</span>' +
+      '<span class="offerPlace" title="Místo realizace">' + e(place || '—') + '</span>' +
+      '<span class="amount"><b>' + e(amount || '—') + '</b><small>' + e(insulation) + '</small></span>' +
+      '<span class="offerPrice" title="' + (Number.isFinite(total) ? 'Cena včetně DPH' : 'Cena po doplnění kalkulace') + '"><b>' + e(price) + '</b></span>' +
+      '<time class="offerDate' + (draft ? ' draftUpdated' : '') + '" datetime="' + e(validDate ? date : '') + '" title="' + e(whenTitle) + '">' + e(when) + '</time>';
+  }
+  function offerRow(r, record) {
+    const id = e(record.id), saved = highlighted === record.id, linked = linkedOfferJob(record);
+    const sync = window.purCloud?.quoteState(record.id);
+    const warning = !evidenceEnabled || sync === 'saved' ? '' : '<small class="notSent">' +
+      (sync === 'conflict' ? 'Rozdílné verze' : sync === 'pending' ? 'Čeká na uložení' : 'Uložení neověřeno') + '</small>';
+    const collision = record.revisionConflict ? '<small class="revisionConflict" role="status" title="Souběžné verze – vyberte podklad nové verze v detailu nabídky.">Souběžné verze</small>' : '';
+    const note = warning + collision + (linked ? '<small class="convertedNote" title="' + e(offerReference(linked, true)) + '">' + e(offerLinkNote(record, linked)) + '</small>' : '');
+    return '<div class="offerRow quoteRow' + (saved ? ' justSaved' : '') + '" role="listitem">' +
+      '<button class="offerFacts" data-act="ux-info-' + id + '" type="button" aria-label="Detail nabídky ' + e(r.offer) + ' · ' + e(revisionLabel(record)) + ' · ' + e(r.customer) + '">' +
+      offerFactsHtml({ customer: r.customer, number: r.offer, place: r.place, amount: offerAmount(record), insulation: insul(record),
+        total: r.total, date: r.issued, badge: '<span class="revisionTag">' + e(revisionLabel(record)) + '</span>', note }) + '</button>' +
+      '<div class="offerTools">' + offerAction('ux-saved-pdf-' + id, 'PDF', 'secondary small', 'file', 'Stáhnout PDF nabídky ' + (r.offer || '') + ' · ' + (r.customer || '')) +
+      (linked ? offerAction('offer-job-' + e(linked.id), 'Zakázka', 'secondary small', 'next', 'Otevřít zakázku ' + (linked.reference || '') + ' · ' + (r.customer || ''))
+        : offerAction('quote-accept-' + id, 'Smlouva', 'forest small', 'document', 'Vytvořit smlouvu z nabídky ' + (r.offer || '') + ' · ' + (r.customer || ''))) + '</div></div>';
+  }
+  function draftRow(draft) {
+    const { job, rates } = draft.state;
+    const calculation = PURCalculator.calculate(job, rates);
+    const quantity = calculation.ursa ? job.ursaArea : job.quantityMode === 'cycles' ? job.cycleCount : job.quantityMode === 'volume' ? job.netVolume : job.area;
+    const unit = calculation.ursa || !['cycles', 'volume'].includes(job.quantityMode) ? 'm²' : job.quantityMode === 'cycles' ? 'cyklů' : 'm³';
+    const amount = Number.isFinite(quantity) && quantity > 0 ? n(quantity, 3) + ' ' + unit : '—';
+    const insulation = (calculation.ursa ? 'URSA' : 'PUR') + (Number.isFinite(calculation.t) && calculation.t > 0 ? ' · ' + n(calculation.t) + ' mm' : '');
+    return '<div class="draftRow" role="listitem"><div class="offerFacts draftFacts">' +
+      offerFactsHtml({ customer: job.customer, number: job.number, place: job.address, amount, insulation,
+        total: calculation.errors.length ? null : calculation.total, date: draft.updatedAt, draft: true,
+        badge: '<span class="state draft">Koncept</span>' }) + '</div><div class="offerTools">' +
+      offerAction('draft-open-' + e(draft.id), 'Pokračovat', 'secondary small', '', 'Pokračovat v konceptu · ' + (job.customer || job.number || 'Nová nabídka')) + '</div></div>';
   }
   function selectedVersion(id) {
-    const item=PURStorage.readArchive(storage).find(x=>x.id===id);
-    if(!item) throw Error('Tato nabídka už v seznamu není.');
+    const item = PURStorage.readArchive(storage).find(x => x.id === id);
+    if (!item) throw Error('Tato nabídka už v seznamu není.');
     return item;
   }
   function offerDetails(id) {
-    const item=selectedVersion(id), {job}=item.state;
-    dialog('Nabídka '+e(job.number),'<article class="card"><div class="pad"><h2>'+e(job.customer||'Bez jména')+'</h2>'+
-      row('Místo realizace',job.address||'—')+row('Datum nabídky',day(job.date))+row('Dodavatel',item.quote.supplier)+
-      row('Izolace',insul(item))+row('Rozsah',offerAmount(item))+row('Cena bez DPH',cash(item.quote.price))+
-      row('Cena včetně DPH',cash(item.quote.total))+'</div></article>'+
-      '<div class="offerDetailTools">'+btn('ux-remove-'+e(id),'Smazat','link small danger')+
-      btn('quote-open-'+e(id),'Vytvořit kopii','secondary','edit')+btn('ux-saved-pdf-'+e(id),'Stáhnout PDF','secondary','file')+
-      btn('quote-accept-'+e(id),'Vytvořit smlouvu','forest','document')+'</div>');
+    const item = selectedVersion(id), { job } = item.state, linked = linkedOfferJob(item);
+    const revisions = savedOffers.filter(record => seriesOf(record) === seriesOf(item))
+      .sort((a, b) => (b.revision || 1) - (a.revision || 1) || String(b.savedAt).localeCompare(String(a.savedAt)));
+    const history = '<details class="offerRevisionHistory"><summary>Historie verzí (' + revisions.length + ')</summary><div class="revisionList">' +
+      revisions.map(record => '<div class="revisionEntry' + (record.id === item.id ? ' current' : '') + '"><div><strong>' + e(revisionLabel(record)) + '</strong> · ' + e(day(record.state.job.date)) + '<small>' + e(cash(record.quote.total)) + ' včetně DPH' + (record.revisionConflict ? ' · souběžná verze' : '') + '</small></div><div class="orderActions">' +
+        btn('ux-info-' + e(record.id), record.id === item.id ? 'Otevřená verze' : 'Zobrazit', 'link small') + btn('ux-saved-pdf-' + e(record.id), 'PDF', 'secondary small', 'file') + '</div></div>').join('') + '</div></details>';
+    dialog('Nabídka ' + e(job.number || 'bez čísla') + ' · ' + e(revisionLabel(item)), '<article class="card"><div class="pad"><h2>' + e(job.customer || 'Zákazník neuveden') + '</h2>' +
+      row('Místo realizace', job.address || '—') + row('Datum nabídky', day(job.date)) + row('Dodavatel', item.quote.supplier) +
+      row('Izolace', insul(item)) + row('Rozsah', offerAmount(item)) + row('Cena bez DPH', cash(item.quote.price)) +
+      row('Cena včetně DPH', cash(item.quote.total)) + '</div></article>' +
+      (item.revisionConflict ? '<p class="failure">Souběžné verze mají stejné pořadí. Tato verze má identifikátor ' + e(item.id) + '. Pro novou verzi použijte vybraný podklad.</p>' : '') +
+      (linked && linked.archiveId !== item.id ? '<p class="sub">Smlouva zakázky ' + e(linked.reference) + ' vychází z přijaté nabídky ' + e(offerReference(linked, true)) + '. Zobrazená verze její přijaté údaje nemění.</p>' : '') +
+      '<div class="offerDetailTools">' + btn('quote-revise-' + e(id), 'Vytvořit novou verzi', 'forest', 'edit') +
+      btn('quote-duplicate-' + e(id), 'Duplikovat pro nového zákazníka', 'secondary') + btn('ux-saved-pdf-' + e(id), 'Stáhnout PDF', 'secondary', 'file') +
+      (linked ? linkedJobButton(item, 'secondary') : btn('quote-accept-' + e(id), 'Vytvořit smlouvu', 'secondary', 'document')) + '</div>' +
+      '<p class="sub">Nová verze zachová zákazníka, číslo a ceny z tohoto podkladu. Duplikace založí samostatnou nabídku. Vydané verze a jejich PDF se nepřepisují.</p>' + history +
+      (!linked ? '<div class="offerDanger">' + btn('ux-remove-' + e(id), 'Odstranit tuto verzi z evidence', 'link small danger') + '</div>' : ''));
+  }
+  function offerRegisterRows(words) {
+    const filter = by('offerFilter')?.value || offerFilter;
+    offerFilter = filter;
+    const allRecords = savedOffers;
+    const newest = new Map();
+    for (const record of allRecords) newest.set(seriesOf(record), Math.max(newest.get(seriesOf(record)) || 0, record.revision || 1));
+    const matches = text => words.every(word => fold(text).includes(word));
+    let records = allRecords.filter(record => filter === 'all' || filter === 'converted' ? true : (record.revision || 1) === newest.get(seriesOf(record)));
+    if (filter === 'converted') records = records.filter(record => linkedOfferJob(record));
+    if (filter === 'drafts') records = [];
+    const visible = records.filter(record => matches(join([record.state.job.customer, record.state.job.address, record.state.job.number, insul(record), revisionLabel(record), linkedOfferJob(record)?.reference])));
+    const drafts = (PURStorage.listDrafts?.(storage) || []).filter(draft => !PURStorage.isIssuedDraft?.(draft, allRecords));
+    const shownDrafts = ['latest', 'drafts'].includes(filter) ? drafts.filter(draft => matches(join([draft.state.job.customer, draft.state.job.address, draft.state.job.number, 'Koncept']))) : [];
+    const entries = [
+      ...shownDrafts.map(draft => ({ id: draft.id, updatedAt: draft.updatedAt, html: draftRow(draft) })),
+      ...visible.map(record => ({ id: record.id, updatedAt: record.savedAt || record.state.job.date,
+        html: offerRow({ id: record.id, customer: record.state.job.customer, place: record.state.job.address, offer: record.state.job.number, issued: record.state.job.date, total: record.quote.total }, record) })),
+    ].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || a.id.localeCompare(b.id));
+    const empty = records.length || drafts.length ? 'Zadanému hledání nic neodpovídá.' : 'Zatím tu nejsou žádné nabídky. Začněte tlačítkem Nová nabídka.';
+    by('entries').innerHTML = entries.map(entry => entry.html).join('') || '<p class="empty">' + empty + '</p>';
+    const count = entries.length;
+    by('entryCount').textContent = count + (count === 1 ? ' záznam' : count >= 2 && count <= 4 ? ' záznamy' : ' záznamů');
+    if (by('offerExport')) by('offerExport').hidden = !allRecords.length;
   }
   async function offerDownload(id) {
     const item=selectedVersion(id);
@@ -407,8 +578,10 @@
   function jobRows() {
     if (!by('entries')) return;
     filters = { query: by('find').value, phase: by('filterPhase')?.value || '' };
+    if (offerView) offerFilter = by('offerFilter')?.value || offerFilter;
     remember();
     const words = fold(filters.query).split(/\s+/).filter(Boolean);
+    if (offerView) return offerRegisterRows(words);
     const rows = PUROrders.registerRows(data.cases, summaries, savedOffers).filter(r=>offerView ? !r.phase : !!r.phase);
     const indexed=new Map(savedOffers.map(item=>[item.id,item]));
     let count = 0;
@@ -430,39 +603,52 @@
           <span><b>${e(r.customer || r.place || 'Bez jména')}</b><small>${e(r.place)}</small></span>
           <span><b>${e(r.reference)}</b><small>${e(r.contract)}</small></span>
           <span class="casePrice">${e(cash(r.total))}<small>včetně DPH</small></span>
-          <span class="caseState"><span class="state ${r.phase===1?'draft':''}">${e(name)}</span>${when?'<small>'+e(when)+'</small>':''}
+          <span class="caseState"><span class="state ${PUROrders.stateStyle(r)}">${e(name)}</span>${when?'<small>'+e(when)+'</small>':''}
           ${evidenceEnabled?'<small class="'+(sync.pending?'notSent':'')+'">'+e(sync.text)+'</small>':''}</span>
           ${icon('next',16)}
         </button>${secondary}</div>`;
-    }).join('') || '<p class="empty">' + (rows.length ? 'Zadanému hledání nic neodpovídá.' : offerView ? 'Zatím tu nejsou žádné uložené nabídky.' : 'Zakázka vznikne po vytvoření smlouvy z nabídky.') + '</p>';
+    }).join('') || '<p class="empty">' + (rows.length ? 'Zadanému hledání nic neodpovídá.' :
+      registerLoading === by('entries') ? 'Načítám firemní evidenci…' :
+      offerView ? 'Zatím tu nejsou žádné uložené nabídky.' : 'Zakázka vznikne po vytvoření smlouvy z nabídky.') + '</p>';
     by('entryCount').textContent = count + ' / ' + rows.length;
     if(by('offerExport'))by('offerExport').hidden=!rows.length;
   }
-  async function loadRegister() {
+  function loadRegister({ refreshWorkspace = false } = {}) {
     const target = by('entries');
-    window.purCloud?.flush();
+    if (window.purCloud && (refreshWorkspace || performance.now() - lastWorkspaceRefresh >= 15000)) {
+      lastWorkspaceRefresh = performance.now();
+      window.purCloud.flush();
+    }
     let warning = '';
     try { savedOffers = PURStorage.readArchive(storage); }
     catch { savedOffers = []; warning = 'Uložené nabídky nelze načíst. Původní data zůstala zachována.'; }
-    summaries = null;
+    registerLoading = evidenceEnabled ? target : null;
     jobRows();
-    if (evidenceEnabled) {
-      status('Ověřuji firemní evidenci…');
-      try {
-        const result = await evidenceJson('');
-        if (target !== by('entries')) return;
-        summaries = result.items;
-        status('Firemní evidence načtena');
-        jobRows();
-      } catch (err) {
-        warning = join([warning, err.message, 'Zobrazuji místní záznamy.']);
-        status('Nepodařilo se ověřit firemní verze.', true);
-      }
-    }
-    if (warning && target === by('entries')) {
+    const showWarning = (message) => {
+      if (!message) return;
       by('problem').hidden = false;
-      by('problem').textContent = warning;
-    }
+      by('problem').textContent = message;
+    };
+    showWarning(warning);
+    if (!evidenceEnabled) return;
+    status('Ověřuji firemní evidenci…', false, 'pending');
+    const stillVisible = () => !host.hidden && target === by('entries');
+    void (async () => {
+      try {
+        const { items } = await readEvidenceIndex();
+        if (!stillVisible()) return;
+        summaries = items;
+        status('Firemní evidence načtena');
+      } catch (err) {
+        if (!stillVisible()) return;
+        summaries = null;
+        showWarning(join([warning, err.message, 'Zobrazuji místní záznamy.']));
+        status('Nepodařilo se ověřit firemní verze.', true);
+      } finally {
+        if (registerLoading === target) registerLoading = null;
+        if (stillVisible()) jobRows();
+      }
+    })().catch(report);
   }
   function calendarJob(c, date, monthly) {
     const v = visit(c);
@@ -483,7 +669,7 @@
     const arrival = time ? `<span class="calendarTime">${e(time)}</span>` : '';
     const title = join([dateText, time, place, amount, amount === areaLabel ? '' : areaLabel, type,
       scope?.construction, c.s.client.name, crew, stateName(c)]);
-    return `<button type="button" class="calendarJob${c.phase === 4 ? ' completed' : ''}" data-act="${workerCalendar ? 'open-' : 'office-'}${e(c.id)}" title="${e(title)}" aria-label="${e(title)}">
+    return `<button type="button" class="calendarJob ${PUROrders.stateStyle(c)}${c.phase === 4 ? ' completed' : ''}" data-act="${workerCalendar ? 'open-' : 'office-'}${e(c.id)}" title="${e(title)}" aria-label="${e(title)}">
       ${mobileDate || arrival ? `<small class="calendarWhen">${mobileDate}${arrival}</small>` : ''}
       <b class="calendarPlace">${e(place)}</b>
       <small class="calendarSpecs">${e(join([amount, type]))}</small>
@@ -551,12 +737,23 @@
       `<div class="calendarWeek">${days.slice(week * 7, week * 7 + 7).join('')}</div>`
     ).join('') : days.join('');
   }
-  async function refreshCalendar() {
+  let calendarRead = 0;
+  function refreshCalendar() {
     if (!fieldId) renderCalendar();
     remember();
     if (!evidenceEnabled) return;
+    const target = by('calendarDays');
+    const request = ++calendarRead;
+    const current = () => !host.hidden && by('calendarDays') === target && request === calendarRead;
+    const update = loadCalendar(current);
+    // Staff still wait for the server to confirm which assignments are visible.
+    if (fieldId) return update;
+    void update.catch(err => { if (current()) report(err); });
+  }
+  async function loadCalendar(current) {
     const { monthly, monthStart, monthEnd, first, last } = calendarDates();
-    const { items } = await evidenceJson('');
+    const { items } = await (fieldId ? evidenceJson('') : readEvidenceIndex());
+    if (!current()) return;
     if (fieldId) {
       const allowed = new Set(items.map(item => item.id));
       data.cases = data.cases.filter(c => allowed.has(c.id));
@@ -576,15 +773,18 @@
       const cached = calendarEvidence.get(item.id);
       return cached?.version === item.version ? cached : evidenceJson(evidenceRecordPath(item.id));
     }));
+    if (!current()) return;
     calendarEvidence.clear();
     for (const entry of found) calendarEvidence.set(entry.record.id, entry);
     renderCalendar();
+    status('Firemní kalendář načten');
   }
   async function listCases() {
     await flushed();
     await refresh();
     if (clientView()) return;
     close();
+    releasePhotoUrls();
     openHost();
     remember();
     setNavigation();
@@ -592,19 +792,20 @@
     by('stage').toggleAttribute('data-offers',offerView);
     by('stage').innerHTML =
       `<div class="titlebar orderHeading"><h1 id="pageHeading" tabindex="-1">${workerCalendar?'Kalendář realizací':offerView?'Nabídky':'Zakázky'}</h1>
+      ${offerView ? btn('new-offer', '+ Nová nabídka', 'forest') : ''}
       ${workerCalendar||offerView?'':`<div class="orderActions">
       <div class="calendarModes" role="group" aria-label="Zobrazení zakázek">
       <button class="button small" type="button" data-act="all-jobs" aria-pressed="${showAllJobs}">Seznam</button>
       <button class="button small" type="button" data-act="list" aria-pressed="${!showAllJobs}">Kalendář</button></div>
-      ${!showAllJobs?btn('worker-calendar','Náhled aplikátora','link'):''}</div>`}</div>
+      ${!showAllJobs && !protectedView ? btn('worker-calendar','Náhled aplikátora','link') : ''}</div>`}</div>
       <div id="problem" role="alert" class="failure" tabindex="-1" hidden></div>
       ${showAllJobs ? `<section class="card register"><div class="cardhead registerTools">
       <input id="find" aria-label="Hledat ${offerView?'nabídku':'zakázku'}" type="search" value="${e(filters.query)}" placeholder="Zákazník, číslo nebo místo">
-      ${offerView ? '' : `<select id="filterPhase" aria-label="Stav zakázky">
+      ${offerView ? '<select id="offerFilter" aria-label="Zobrazení nabídek"><option value="latest">Koncepty a poslední verze</option><option value="drafts">Jen koncepty</option><option value="all">Všechny vydané verze</option><option value="converted">Propojené se zakázkou</option></select>' : `<select id="filterPhase" aria-label="Stav zakázky">
       <option value="">Všechny stavy</option>${Object.entries(states).filter(([id])=>id!=='offer').map(([id,label])=>'<option value="'+id+'">'+label+'</option>').join('')}
       ${evidenceEnabled?'<option value="pending">Čeká na uložení</option>':''}</select>`}
       <span id="entryCount" role="status"></span>${evidenceEnabled?btn('refresh-register','Obnovit','secondary small'):''}
-      </div>${offerView?'<div class="offerCols" aria-hidden="true"><span>Zákazník a místo</span><span>Nabídka</span><span>Rozsah</span><span>Cena s DPH</span></div>':''}<div id="entries"></div></section>
+      </div><div id="entries"${offerView ? ' class="offerEntries" role="list" aria-label="Koncepty a vydané nabídky"' : ''}></div></section>
       ${offerView?'<div id="offerExport">'+btn('ux-csv','Export nabídek pro Excel','link small','file')+'</div>':''}` :
 `<div class="calendarWorkspace"><section class="card calendar"><div class="calendarBar">
  <div class="orderActions"><button type="button" class="button secondary small" id="previousPeriod" data-act="previous-period">‹</button>
@@ -616,10 +817,12 @@
  </div><div class="calendarWeekdays" id="calendarWeekdays"></div><div class="calendarDays" id="calendarDays"></div></section>
  ${workerCalendar ? '' : '<aside id="visitPlanner" class="card visitPlanner" aria-labelledby="planHeading" hidden></aside>'}</div>
  ${!workerCalendar && unscheduled.length ? `<details class="card history orderExtras"><summary>Bez termínu (${unscheduled.length})</summary><div class="pad stack">${unscheduled.map(jobButton).join('')}</div></details>` : ''}`}`;
+    status(evidenceEnabled ? 'Ověřuji firemní evidenci…' : 'Místní přehled načten', false, evidenceEnabled ? 'pending' : 'saved');
     if (showAllJobs) {
       if(by('filterPhase')){by('filterPhase').value=filters.phase;by('filterPhase').onchange=jobRows;}
+      if(by('offerFilter')){by('offerFilter').value=offerFilter;by('offerFilter').onchange=jobRows;}
       by('find').oninput=jobRows;
-      await loadRegister();
+      loadRegister();
     } else {
       await refreshCalendar();
     }
@@ -629,6 +832,8 @@
 
   const evidencePath = '/api/evidence';
   async function evidenceRequest(path = '', options) {
+    backupContext?.assertCurrent();
+    if (backupContext?.localOnly) throw Error('Obnovená kopie je místní a neodesílá data do firmy.');
     let response;
     try {
       response = await fetch(evidencePath + path, {
@@ -648,33 +853,87 @@
     return response;
   }
   const evidenceJson = async (path, options) => (await evidenceRequest(path, options)).json();
+  let evidenceIndexRequest;
+  function readEvidenceIndex() {
+    // Moving between lists and the calendar can share an unfinished office read.
+    return (evidenceIndexRequest ??= evidenceJson('').finally(() => { evidenceIndexRequest = undefined; }));
+  }
+  async function ensureUnconverted(id) {
+    if (!evidenceEnabled) return;
+    const result = await readEvidenceIndex().catch(() => null);
+    if ((result?.items ?? summaries ?? []).some(item => item.archiveId === id))
+      throw Error('Tato nabídka už má smlouvu. Najdete ji v Zakázkách.');
+  }
   const evidenceRecordPath = (id) => '/' + encodeURIComponent(id);
   const evidenceFilePath = (id, fileId) => evidenceRecordPath(id) + '/files/' + encodeURIComponent(fileId);
 
   // Debounce edits, serialize uploads of the same job and keep the original
   // optimistic revision even when two devices change the job simultaneously.
   const scheduledWrites = new Map(), writes = new Map();
+  const pausedWrites = new Set();
+  let backupPauses = 0;
+  window.purOrders = {
+    get backupRepository() { return db; },
+    async prepareBackup({ requireSaved = false } = {}) {
+      backupContext?.assertCurrent();
+      if (working) throw Error('Počkejte na dokončení právě probíhající akce zakázky.');
+      backupPauses++;
+      const controls = [...root.querySelectorAll('button,input,textarea,select')].filter(element => !element.disabled);
+      controls.forEach(element => { element.disabled = true; });
+      for (const [id, timer] of scheduledWrites) { clearTimeout(timer); pausedWrites.add(id); }
+      scheduledWrites.clear();
+      let released = false;
+      const release = () => {
+        if (released) return;
+        released = true;
+        controls.forEach(element => { if (element.isConnected) element.disabled = false; });
+        backupPauses--;
+        if (backupPauses) return;
+        try { backupContext?.assertCurrent(); } catch { pausedWrites.clear(); return; }
+        const pending = [...pausedWrites]; pausedWrites.clear();
+        for (const id of pending) queueJob(id);
+      };
+      try {
+        await chain;
+        await Promise.allSettled([...writes.values()]);
+        backupContext?.assertCurrent();
+        if (requireSaved && saveError) throw saveError;
+        const currentRecord = rec ? structuredClone(rec) : null, captured = JSON.stringify(currentRecord);
+        return { repository: db, currentRecord, unchanged: () => JSON.stringify(rec || null) === captured, release };
+      } catch (error) { release(); throw error; }
+    },
+    hasUnsavedLocal: () => localWrites > 0 || !!saveError || inkReady ||
+      [...root.querySelectorAll('input[type=file]')].some(input => input.files?.length),
+    hasPending: () => window.purOrders.hasUnsavedLocal() || writes.size > 0 || scheduledWrites.size > 0 ||
+      [...jobSaveStates.values()].some(value => ['pending', 'error', 'conflict'].includes(value.state)) ||
+      (evidenceEnabled && data.cases.some(job => job.evidence?.localVersion !== job.version)),
+  };
   function queueJob(id, delay = 1400) {
     if (!evidenceEnabled) return;
+    try { backupContext?.assertCurrent(); } catch { return; }
+    if (backupPauses) { pausedWrites.add(id); return; }
     clearTimeout(scheduledWrites.get(id));
     scheduledWrites.set(id, setTimeout(() => {
       saveEvidence(id).catch(error => {
-        status('Změny jsou jen v prohlížeči. ' + error.message, true);
+        jobStatus(id, error.code === 'CONFLICT' ? 'conflict' : 'error', 'Uloženo jen v tomto zařízení. ' + error.message);
         if (rec?.id === id && by('retryJob')) by('retryJob').hidden = false;
       });
     }, delay));
   }
   async function retryLocalJobs() {
-    if (!evidenceEnabled) return;
+    if (!evidenceEnabled || backupPauses) return;
+    backupContext?.assertCurrent();
     const jobs = await db.all();
     for (const job of jobs) {
       if (job.evidence?.localVersion !== job.version && !writes.has(job.id) && !scheduledWrites.has(job.id)) {
         try { await saveEvidence(job.id); }
-        catch (error) { status('Část změn se neuložila do evidence. ' + error.message, true); }
+        catch (error) { jobStatus(job.id, 'error', 'Uloženo jen v tomto zařízení. ' + error.message); }
       }
     }
   }
   function saveEvidence(id = rec.id) {
+    backupContext?.assertCurrent();
+    if (backupPauses) { pausedWrites.add(id); return Promise.resolve(); }
     clearTimeout(scheduledWrites.get(id));
     scheduledWrites.delete(id);
     const previous = writes.get(id) || Promise.resolve();
@@ -685,11 +944,12 @@
     return next;
   }
   async function uploadJob(id) {
+    backupContext?.assertCurrent();
     const stored = await db.get(id);
     if (!stored) throw Error('Zakázku se nepodařilo načíst z prohlížeče.');
     const { evidence, ...record } = stored;
     if (evidence?.localVersion === record.version) {
-      status('Tato verze už je ve firemní evidenci');
+      jobStatus(id, 'saved', 'Uloženo ve firmě');
       return;
     }
     const expectedVersion = evidence?.version || 0;
@@ -706,14 +966,14 @@
       if (!file?.blob) throw Error('V prohlížeči chybí příloha „' + meta.name + '“.');
       const type = await attachmentMime(file.blob, meta.kind === 'photo');
       if (!type) throw Error('Formát přílohy „' + meta.name + '“ se nepodařilo rozpoznat.');
-      status('Ukládám přílohy do firemní evidence…');
+      jobStatus(id, 'pending', 'Ukládám přílohy ve firmě…');
       await evidenceRequest(evidenceFilePath(record.id, meta.id), {
         method: 'POST',
         headers: { 'Content-Type': type },
         body: file.blob,
       });
     }
-    status('Ukládám zakázku do firemní evidence…');
+    jobStatus(id, 'pending', 'Ukládám zakázku ve firmě…');
     const result = await evidenceJson(evidenceRecordPath(record.id), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -735,8 +995,8 @@
       if (summaries) summaries = [...summaries.filter(c => c.id !== id), { id, version: archived.version }];
       jobRows();
     }
-    status(rec?.id === id && rec.version > archived.localVersion
-      ? 'Další změny čekají na uložení' : 'Uloženo do firemní evidence');
+    const pending = rec?.id === id && rec.version > archived.localVersion;
+    jobStatus(id, pending ? 'pending' : 'saved', pending ? 'Další změny čekají na uložení' : 'Uloženo ve firmě');
   }
   async function publishChanges() {
     if (!evidenceEnabled) return '';
@@ -744,6 +1004,7 @@
       await saveEvidence();
       return '';
     } catch (error) {
+      jobStatus(rec.id, 'error', 'Uloženo jen v tomto zařízení. ' + error.message);
       return error.message || 'Připojení k firemní evidenci selhalo.';
     }
   }
@@ -757,7 +1018,7 @@
   }
 
   async function openEvidence(id, inOffice = true) {
-    status('Načítám zakázku a přílohy…');
+    status('Načítám zakázku a přílohy…', false, 'pending');
     const { record, version } = await evidenceJson(evidenceRecordPath(id));
     const local = await db.get(id);
     const sameOffer = data.cases.some((job) => job.id !== id && job.sourceKey === record.sourceKey);
@@ -786,7 +1047,7 @@
     }
     if (local && local.evidence.version >= version) {
       status('Načtena uložená zakázka');
-      return loadCase(local, inOffice);
+      return loadCase(local);
     }
     const files = [];
     const localFiles = new Set(local?.documents.map((doc) => doc.id));
@@ -807,7 +1068,7 @@
     };
     next.version = await db.commit(next, files, { fromEvidence: true });
     await refresh();
-    loadCase(next, inOffice);
+    loadCase(next);
     status('Otevřeno z firemní evidence');
   }
 
@@ -837,9 +1098,13 @@
     (val(rec.form.depth) > 0 && Math.abs(val(rec.form.depth) - rec.s.depth) > 0.00001);
   function agreedScope() {
     const { s, form: f } = rec;
+    const links = PUROrders.contactLinks(s.client, s.client.worksite);
+    const contactActions = '<div class="contactActions">' +
+      (links.map ? '<a class="button secondary small" href="' + e(links.map) + '" target="_blank" rel="noopener noreferrer">' + icon('map', 16) + 'Navigovat v Mapy.com</a>' : '') +
+      (links.tel ? '<a class="button secondary small" href="' + e(links.tel) + '">' + icon('phone', 16) + 'Zavolat</a>' : '') + '</div>';
     const acceptedOffer = office ? `<div class="jobOffer orderActions">
-      <div><small>Přijatá nabídka ${e(s.no)}</small><b>${e(cash(s.totals.total))} včetně DPH</b></div>
-      ${rec.documents.some((file) => file.kind === 'offer') ? '<div class="orderActions">' + btn('download-offer', 'Stáhnout nabídku (PDF)', 'secondary', 'file') + btn('email-offer', 'Nabídka e-mailem', 'link') + '</div>' : ''}
+      <div><small>Přijatá nabídka ${e(offerReference())}</small><b>${e(cash(s.totals.total))} včetně DPH</b></div>
+      ${rec.documents.some((file) => file.kind === 'offer') ? '<div class="orderActions">' + btn('download-offer', 'Stáhnout nabídku (PDF)', 'secondary', 'file') + btn('email-offer', 'Připravit e-mail s nabídkou', 'link') + '</div>' : ''}
     </div>` : '';
     return card('Zadání zakázky', 'layer',
       `<dl class="jobFacts">
@@ -847,38 +1112,77 @@
         <div><dt>Sjednaný rozsah</dt><dd>${e(join([qty(s), s.type === 'URSA' ? tech(s) : s.material]))}</dd><dd>${e(s.details)}</dd></div>
         <div><dt>Termín výjezdu</dt><dd>${e(isScheduled(rec) ? visitText(visit(rec)) : 'Bez termínu')}</dd>${visitTeam(rec) ? '<dd>' + e(visitTeam(rec)) + '</dd>' : ''}</div>
         ${f.extra && (!office || rec.phase > 1) ? '<div class="fullcol"><dt>Podmínky na místě</dt><dd>' + e(f.extra) + '</dd></div>' : ''}
-      </dl>${acceptedOffer}`,
-      office && rec.phase >= 2 && !rec.cancelled && !signedOff()
-        ? btn('reschedule', isScheduled(rec) ? 'Změnit termín v kalendáři' : 'Naplánovat v kalendáři', isScheduled(rec) ? 'secondary' : 'forest', 'date')
+      </dl>${contactActions}${acceptedOffer}`,
+      office && rec.phase >= 2 && isScheduled(rec) && !rec.cancelled && !signedOff()
+        ? btn('reschedule', 'Změnit termín v kalendáři', 'secondary', 'date')
         : ''
     );
   }
   const contractFile = () => rec.documents.findLast((file) => file.kind === 'contract') ||
     (rec.phase > 1 || rec.cancelled ? rec.documents.findLast((file) => file.kind === 'draft') : null);
+  const signatureNeedsReview = () => {
+    const review = rec.phase === 1 && PUROrders.signedContractReview(rec);
+    return Boolean(review && !review.confirmed);
+  };
+  function updateSignatureStatus() {
+    if (by('signedContractStatus')) by('signedContractStatus').hidden = !signatureNeedsReview();
+  }
+  function contractFinancialRows(t) {
+    const amount = value => Number.isFinite(value) ? cash(value) : 'Neuvedeno v podkladu';
+    const specialVat = ['Neplátce', 'Přenesení daňové povinnosti'].includes(t.vatMode);
+    const vatLabel = t.vatMode ? 'DPH ' + t.vatMode
+      : Number.isFinite(t.vatRate) ? 'DPH ' + n(t.vatRate * 100) + ' %' : 'DPH · režim neuveden';
+    const rows = [
+      ['Cena bez DPH', amount(t.price)],
+      [vatLabel, amount(t.vat)],
+      [specialVat ? 'Celkem k úhradě' : 'Celkem včetně DPH', amount(t.total)],
+    ];
+    if (t.advance != null) rows.push(
+      [Number.isFinite(t.advancePercent) ? 'Záloha ' + n(t.advancePercent) + ' %' : 'Záloha · procento neuvedeno', amount(t.advance)],
+      ['Doplatek po záloze', amount(t.balance)]
+    );
+    else rows.push(['Záloha', 'Není sjednána'], ['Doplatek', amount(t.balance ?? t.total)]);
+    return rows;
+  }
+  const contractBank = () => typeof rec.model?.bank === 'string' ? rec.model.bank.trim() : '';
+  function contractSummary() {
+    const { s, form: f } = rec;
+    const party = (label, person) => '<section class="contractParty"><h3>' + e(label) + '</h3><strong>' + e(person.name) + '</strong>' +
+      (person.address ? '<p>' + e(person.address) + '</p>' : '') +
+      (person.ico || person.dic ? '<p>' + e(join([person.ico && 'IČO ' + person.ico, person.dic && 'DIČ ' + person.dic])) + '</p>' : '') +
+      (person.contact ? '<p class="contractContact">' + e(person.contact) + '</p>' : '') + '</section>';
+    const offer = rec.documents.some(file => file.kind === 'offer')
+      ? btn('download-offer', e(offerReference()), 'link small', 'file') : '<strong>' + e(offerReference()) + '</strong>';
+    return '<div class="contractSummary" id="contractSummary"><div class="contractParties">' +
+      party('Objednatel', { ...s.client, address: f.billing }) + party('Zhotovitel', s.supplier) + '</div>' +
+      '<p class="contractSource">Smlouva <strong>' + e(f.no) + '</strong><span> · Přijatá nabídka ' + offer + ' ze dne ' + e(day(s.issued)) + '</span></p>' +
+      '<p class="contractTerm">Datum přijetí nabídky: ' + e(day(rec.accepted)) + '</p>' +
+      '<dl class="contractTotals" aria-label="Cena a platby podle přijaté nabídky">' + contractFinancialRows(s.totals)
+        .map(([label, value], index) => '<div' + (index === 2 ? ' class="contractGrandTotal"' : '') + '><dt>' + e(label) + '</dt><dd>' + e(value) + '</dd></div>').join('') + '</dl>' +
+      (contractBank() ? '<p class="contractTerm"><strong>Bankovní spojení:</strong> ' + e(contractBank()) + '</p>' : '') +
+      (f.contractTerm.trim() ? '<p class="contractTerm"><strong>Sjednaná lhůta:</strong> ' + e(f.contractTerm.trim()) + '</p>' : '') + '</div>';
+  }
   function contractView() {
     const { s, form: f } = rec,
       locked = rec.phase > 1 || rec.cancelled;
     const stored = contractFile();
-    const fields = locked ? `<dl class="jobFacts">
-      <div><dt>Číslo smlouvy</dt><dd>${e(f.no)}</dd></div>
-      ${f.contractTerm.trim() ? '<div><dt>Sjednaná lhůta</dt><dd>' + e(f.contractTerm.trim()) + '</dd></div>' : ''}
-    </dl>` : `<div class="form">
- ${s.client.address ? '' : field('billing', 'Adresa objednatele', 'text', { required: true, full: true })}
+    const fields = `<div class="form">
+ ${field('billing', 'Adresa objednatele', 'text', { required: true, full: true })}
  ${field('no', 'Číslo smlouvy', 'text', { required: true })}
- ${field('contractTerm', 'Sjednaná lhůta (nepovinná)', 'text', {
+ <label class="field"><span>Datum přijetí nabídky</span><input id="f-accepted" data-key="accepted" type="date" value="${e(rec.accepted)}" min="${e(offerIssuedDate())}" max="${localDate()}" required></label>
+ ${field('contractTerm', 'Sjednaná lhůta (nepovinné)', 'text', {
    placeholder: 'Např. do 30 dnů od připravenosti stavby',
  })}
  ${field('extra', 'Podmínky na místě', 'area', { full: true, placeholder: 'Například přístup do objektu nebo příprava podkladu' })}
  </div>`;
-    const tools=`<div class="orderActions contractActions">
-      ${stored ? btn('doc-'+stored.id,stored.kind==='contract'?'Podepsaná smlouva (PDF)':'Podklad smlouvy (PDF)','secondary','file') :
-        btn('contract',locked?'Podklad smlouvy (PDF)':'Stáhnout návrh smlouvy (PDF)','secondary','file')}
-      ${btn('email-contract','Smlouva e-mailem','link')}
-      ${locked?'':'<label class="button secondary uploadBtn">'+icon('document',17)+'Přiložit podepsané PDF<input id="signedContract" type="file" accept="application/pdf" aria-label="Přiložit podepsané PDF"></label>'+btn('confirm','Potvrdit uzavření smlouvy','forest','check')}
+    const tools = `<div class="orderActions contractActions">
+      ${btn('contract', stored?.kind === 'contract' ? 'Náhled podepsané smlouvy' : 'Náhled smlouvy', 'forest', 'document')}
+      ${btn('email-contract', 'Připravit e-mail se smlouvou', 'link')}
+      ${locked ? '' : '<label class="button secondary uploadBtn">' + icon('document', 17) + 'Přiložit podepsané PDF<input id="signedContract" type="file" accept="application/pdf" aria-label="Přiložit podepsané PDF"></label>' + btn('confirm', 'Potvrdit uzavření smlouvy', 'secondary', 'check')}
       </div>`;
-    return '<div id="officeContract">'+card('Smlouva','document',
-      locked?fields+tools:tools+'<details class="editContract" id="editContract"><summary>Upravit údaje smlouvy a podmínky na místě</summary>'+fields+'</details>',
-      locked?(rec.cancelled?'':'<small>Uzavřená</small>'):'<strong id="draftContractNo">'+e(f.no)+'</strong>')+'</div>';
+    return '<div id="officeContract">' + card('Smlouva', 'document', contractSummary() + tools +
+      (locked ? '' : '<p class="sub contractActionHint">Uzavření potvrďte po podpisu smlouvy.</p><p class="sub" id="signedContractStatus" role="status"' + (signatureNeedsReview() ? '' : ' hidden') + '>Údaje karty vyžadují kontrolu podle podepsaného PDF před uzavřením.</p><details class="editContract" id="editContract"' + (!f.billing.trim() || !f.no.trim() || !rec.accepted ? ' open' : '') + '><summary>Údaje smlouvy a podmínky na místě</summary>' + fields + '</details>'),
+      locked ? (rec.cancelled ? '' : '<small>Uzavřená</small>') : '<strong id="draftContractNo">' + e(f.no) + '</strong>') + '</div>';
   }
   const materialRows = (s) => {
     if (s.type === 'URSA') return [
@@ -923,17 +1227,22 @@
     const cyclesBilled = s.u === 'cyklů';
     const planCycles = cyclesBilled ? s.qty : Math.round(s.plan.cycles);
     const photos = rec.documents.filter((file) => file.kind === 'photo');
+    const confirmed = scopeConfirmed();
+    const actualScope = '<div class="actualScope" id="actualScope"><div><strong>Skutečný rozsah k předání</strong>' +
+      '<p id="actualScopeValue">' + e(join([qty(s, effective.done || s.qty), n(effective.depth) + ' mm', 'Dokončeno ' + day(effective.workDate)])) + '</p></div>' +
+      (signedOff() ? '' : btn('edit-scope', 'Změnit rozsah', 'link small', 'edit')) +
+      (!signedOff() && !rec.cancelled ? '<label class="scopeCheck"><input type="checkbox" id="f-scopeConfirmed"' + (confirmed ? ' checked' : '') + '>Potvrzuji uvedený skutečný rozsah a tloušťku.</label>' : '') + '</div>';
     return card(
         'Záznam realizace',
         'layer',
-        `<div class="workEntry">
+        `${actualScope}<div class="workEntry">
  ${s.type === 'PUR' ? `<div class="workMeasure">${field(cyclesBilled ? 'done' : 'cycles',
    'Skutečná spotřeba (cykly)', 'number', { required: true })}
  <small>Plán ${e(qty({ u: 'cyklů', qty: planCycles }))}</small></div>` : ''}
  ${field('by', 'Za zhotovitele', 'text', { required: true, placeholder: 'Jméno pracovníka' })}
  ${attachmentsView()}
  </div>${s.type === 'URSA' ? usage() : ''}
- ${photos.length ? '<div class="docs workPhotos">' + documentButtons(photos) + '</div>' : ''}
+ ${photos.length ? '<div class="photoGrid" aria-label="Fotografie ze stavby">' + photos.map(file => '<button type="button" class="photoPreview" data-act="doc-' + e(file.id) + '" data-photo-preview="' + e(file.id) + '"><span>' + e(file.name) + '</span></button>').join('') + '</div>' : ''}
  <details id="workNotes" class="workNotes" ${f.change || f.hours ? 'open' : ''}><summary>Upravit rozsah, datum nebo čas</summary>
    <div class="two">
    ${field('workDate', 'Den dokončení', 'date', { defaultValue: effective.workDate })}
@@ -942,6 +1251,7 @@
    ${field('hours', 'Hodiny posádky', 'number', { placeholder: 'Plán ' + n(s.plan.hours) + ' h' })}</div>
    ${field('change', 'Popis změny pro zákazníka', 'area')}
  </details><p id="changeBox" class="failure" hidden></p>`,
+        office && !signedOff() ? btn('job-pdf', 'Zakázkový list PDF', 'secondary small', 'file') :
         demo && !signedOff() ? btn('example', 'Vyplnit příklad', 'link', 'edit') : ''
       );
   }
@@ -958,6 +1268,12 @@
   function live() {
     if (!by('changeBox')) return;
     const { s, form: f } = rec;
+    const effective = actualForm();
+    if (by('actualScopeValue')) by('actualScopeValue').textContent = join([
+      s.u === 'cyklů' && !f.done ? 'Zadejte skutečné cykly' : qty(s, effective.done || s.qty),
+      n(effective.depth) + ' mm', 'Dokončeno ' + day(effective.workDate),
+    ]);
+    if (by('f-scopeConfirmed')) by('f-scopeConfirmed').checked = scopeConfirmed();
     if (s.type === 'URSA') {
       materialRows(s).forEach(([k, , u, amount]) => diff(k, val(f[k]), amount, u));
       let kg = val(f.packs) * 16.6 - val(f.rest);
@@ -972,6 +1288,10 @@
   function deliveryView() {
     const f = rec.form;
     const locked = signedOff();
+    const protocol = locked && latestProtocol();
+    const protocolButton = protocol ? btn(office ? 'latest-protocol' : 'again',
+      f.outcome === 'refused' ? 'Stáhnout záznam o nepřevzetí' :
+      office ? 'Stáhnout předávací protokol' : 'Stáhnout podepsané PDF', 'forest', 'file') : '';
     const statement = locked
       ? (f.customerStatement.trim()
           ? `<section class="customerStatement"><h3>${statementLabel}</h3><p>${e(f.customerStatement.trim())}</p></section>`
@@ -994,34 +1314,58 @@
  <div class="fullcol" id="remarks" ${!f.outcome || f.outcome === 'clean' ? 'hidden' : ''}>${field('remark', f.outcome === 'refused' ? 'Důvod nepřevzetí' : 'Výhrady a způsob nápravy', 'area')}${field('due', 'Dohodnutý termín nápravy', 'date')}</div></div>
  ${statement}
  <div class="orderActions deliveryActions">${locked
-        ? btn('again', 'Stáhnout podepsané PDF', 'forest', 'file') + btn('revision', 'Nové předání', 'link', 'edit')
+        ? protocolButton + btn('revision', 'Nové předání', 'link', 'edit')
         : btn('sign', 'Předat k podpisu', 'forest', 'pen') + btn('unsigned', 'Náhled protokolu', 'link', 'document')}</div>`
     );
   }
+  function nextJobAction() {
+    if (rec.cancelled) return '';
+    if (signedOff()) return '';
+    if (office && rec.phase === 1) return '';
+    if (office && !isScheduled(rec)) return btn('reschedule', 'Naplánovat výjezd', 'forest', 'date');
+    if (rec.phase === 3) return ''; // The handover card owns the signature action.
+    return btn('jump-work', 'Zapsat realizaci', 'forest', 'edit');
+  }
+  function completedSummary() {
+    const f = rec.form, protocol = latestProtocol();
+    return '<section class="card completionSummary ' + PUROrders.stateStyle(rec) + '"><div class="pad">' +
+      '<h2>' + icon(f.outcome === 'clean' ? 'check' : 'info') + e(labelFor(f.outcome)) + '</h2>' +
+      '<p class="completionScope">' + e(join([qty(rec.s, f.done), n(f.depth) + ' mm', day(f.delivery)])) + '</p>' +
+      '<p>' + e(join([rec.s.client.worksite, 'Převzal/a ' + f.person])) + '</p>' +
+      (f.remark ? '<p><strong>' + (f.outcome === 'refused' ? 'Důvod nepřevzetí: ' : 'Výhrady: ') + '</strong>' + e(f.remark) + '</p>' : '') +
+      (f.due ? '<p><strong>Termín nápravy:</strong> ' + e(day(f.due)) + '</p>' : '') +
+      (f.customerStatement ? '<p><strong>Vyjádření zákazníka:</strong> ' + e(f.customerStatement) + '</p>' : '') +
+      '<div class="orderActions">' + (protocol ? btn('latest-protocol', f.outcome === 'refused' ? 'Stáhnout záznam o nepřevzetí' : 'Stáhnout předávací protokol', 'forest', 'file') : '') +
+      btn('revision', 'Nové předání', 'link', 'edit') + '</div></div></section>';
+  }
   function render(reset = true) {
+    releasePhotoUrls();
     by('stage').removeAttribute('data-offers');
     const { s } = rec;
     const expanded = reset ? [] : [...by('stage').querySelectorAll('details[id][open]')].map((el) => el.id);
     remember(rec.id);
     const scope = `<div class="jobScope">${agreedScope()}</div>`;
-    let layout;
-    if (office) {
-      layout = scope + (signedOff() ? '<div class="completedGrid">' + economy() + contractView() + '</div>' : contractView());
-    } else {
-      layout = `<div class="stack applicatorStack">${scope}<div id="work">${workView()}</div><div id="handover">${deliveryView()}</div></div>`;
-    }
+    const realization = showRealization()
+      ? `<div id="work">${workView()}</div>${signedOff() ? '' : '<div id="handover">' + deliveryView() + '</div>'}`
+      : '';
+    const officeDetails = office
+      ? contractView()
+      : '';
+    let layout = office
+      ? scope + officeDetails + (realization ? '<div class="stack officeRealization">' + realization + '</div>' : '')
+      : '<div class="stack applicatorStack">' + scope + realization + '</div>';
+    if (signedOff()) layout = completedSummary() + (office ? '<div class="completedEconomy">' + economy() + '</div>' : '') +
+      '<details id="completedDetails" class="completedDetails"><summary>Podrobnosti zadání a realizace</summary>' + layout + '</details>';
     setNavigation();
     by('stage').innerHTML =
       `${btn('back-overview', showAllJobs ? 'Zpět na seznam' : 'Zpět do kalendáře', 'link backOverview', 'back')}
- <div class="titlebar orderHeading"><div><h1 id="pageHeading" tabindex="-1">${e(s.client.name)}</h1><p class="sub">${office ? 'Zakázka' : 'Zakázkový list'} · ${e(rec.reference)}</p></div>
- <div class="orderActions"><span class="state ${rec.phase === 1 ? 'draft' : ''}">${stateName(rec)}</span>
- ${office && signedOff() && rec.documents.some(f => f.kind === 'protocol') ? btn('latest-protocol', rec.form.outcome === 'refused' ? 'Stáhnout záznam o nepřevzetí' : 'Stáhnout předávací protokol', 'forest', 'file') : ''}
-  ${office && isScheduled(rec) ? btn('work-view', 'Otevřít zakázkový list', signedOff() ? 'secondary' : 'forest', 'next') : ''}
+ <div class="titlebar orderHeading"><div class="jobIdentity"><h1 id="pageHeading" tabindex="-1">${e(s.client.name)}</h1><div class="jobMeta"><p class="sub">${office ? 'Zakázka' : 'Zakázkový list'} · ${e(rec.reference)}</p>
+ <div id="recordSaveLine" class="recordSaveLine" data-state="saved"><span id="recordSaveMessage" role="status" aria-live="polite"></span><button type="button" class="button secondary small" id="recordRetry" data-act="retry-job" hidden>Zopakovat uložení</button></div></div></div>
+ <div class="orderActions"><span class="state ${PUROrders.stateStyle(rec)}">${stateName(rec)}</span><span id="nextJobAction">${nextJobAction()}</span>
  ${!office && !signedOff() ? btn('job-pdf', 'Zakázkový list PDF', 'secondary', 'file') : ''}</div></div>
  <div id="problem" role="alert" class="failure" tabindex="-1" hidden></div>
  ${layout}
- ${documentsView()}
- ${evidenceEnabled ? '<div id="retryJob" hidden>' + btn('retry-job', 'Zopakovat uložení změn', 'secondary') + '</div>' : ''}`;
+ ${documentsView()}`;
     for (const id of expanded) {
       if (by(id)) by(id).open = true;
     }
@@ -1032,6 +1376,8 @@
         )
         .forEach((el) => (el.disabled = true));
     live();
+    updateRecordStatus();
+    void loadPhotoPreviews();
     if (office && signedOff()) updateResult();
     if (reset) {
       window.scrollTo(0, 0);
@@ -1042,14 +1388,17 @@
   const documentButtons = (files) => files.map((f) => btn('doc-' + f.id, e(f.name), 'link', 'file')).join('');
   function documentsView() {
     const mainContract = office ? contractFile() : null;
+    const protocol = signedOff() ? latestProtocol() : null;
+    const inline = showRealization();
     const docs = documentButtons(rec.documents.filter((f) => office
-      ? f.kind !== 'offer' && f.id !== mainContract?.id
-      : f.kind === 'protocol'));
+      ? f.kind !== 'offer' && f.id !== mainContract?.id &&
+        (!inline || (f.kind !== 'photo' && f.id !== protocol?.id))
+      : f.kind === 'protocol' && f.id !== protocol?.id));
     const pending = evidenceEnabled && rec.evidence?.localVersion !== rec.version;
     if (!office) return docs || pending
       ? `<details id="jobExtras" class="card history orderExtras"><summary>Přílohy realizace</summary><div class="pad docs">${docs}${pending ? btn('evidence-save', 'Uložit do firemní evidence', 'secondary', 'check') : ''}</div></details>`
       : '';
-    return `<details id="jobExtras" class="card history orderExtras"><summary>Přílohy a historie${evidenceEnabled ? ' · firemní evidence' : ''}</summary>
+    return `<details id="jobExtras" class="card history orderExtras"><summary>Přílohy a historie</summary>
  <div class="pad stack"><div class="docs">${docs}</div>${officeDocuments()}${
    evidenceEnabled
      ? card(
@@ -1067,7 +1416,7 @@
   function attachmentsView() {
     return signedOff() || rec.cancelled
       ? ''
-      : `<label class="field upload"><span>Fotografie ze stavby</span><input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>`;
+      : `<div class="field upload"><span>Fotografie ze stavby</span><label class="button secondary photoUpload">${icon('file', 17)}Přidat fotografie<input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-label="Přidat fotografie ze stavby"></label><small>Počet fotografií: ${rec.documents.filter(file => file.kind === 'photo').length} · JPG, PNG nebo WebP</small></div>`;
   }
   function officeDocuments() {
     return (
@@ -1093,8 +1442,7 @@
         field('actualCost', 'Skutečné náklady celkem včetně provize (Kč bez DPH)', 'number', {
           placeholder: 'Plán ' + cash(est.cost + est.commission),
         }) +
-        '<div id="result"></div>',
-      '<small>Jen pro firmu</small>'
+        '<div id="result"></div>'
     );
   }
   function updateResult() {
@@ -1127,12 +1475,18 @@
   function valid(stage, f = rec.form) {
     const { s } = rec;
     if (stage === 1) {
+      const accepted = String(rec.accepted || ''), parsed = new Date(accepted + 'T12:00:00Z');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(accepted) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== accepted)
+        return warn('Doplňte platné datum přijetí nabídky.', 'accepted');
+      if (accepted < offerIssuedDate() || accepted > localDate())
+        return warn('Datum přijetí musí být od vystavení nabídky do dneška.', 'accepted');
       if (!f.billing.trim()) return warn('Doplňte adresu objednatele do podkladů smlouvy.', 'billing');
       if (!f.no.trim()) return warn('Zadejte číslo smlouvy.', 'no');
       if (data.cases.some((c) => c.id !== rec.id && c.form.no.trim() === f.no.trim()))
         return warn('Číslo používá jiná zakázka. Zvolte prosím jiné číslo.', 'no');
     }
     if (stage === 2) {
+      if (!scopeConfirmed()) return warn('Potvrďte skutečný rozsah a tloušťku v záznamu realizace.', 'scopeConfirmed');
       if (f.hours !== '' && !(val(f.hours) >= 0)) return warn('Zkontrolujte hodiny posádky.', 'hours');
       if (!f.workDate) return warn('Doplňte skutečný den dokončení.', 'workDate');
       if (f.workDate > localDate()) return warn('Skutečné dokončení nemůže být v budoucnu.', 'workDate');
@@ -1183,6 +1537,8 @@
     inkPad = null;
     inkReady = false;
     currentPreview = '';
+    contractClosure = null;
+    clearContractReview();
     mailDraft = null;
   }
   const personLine = (p) =>
@@ -1273,7 +1629,7 @@
         templateParagraphs = text.split(/\n(?:[ \t]*\n)+/).filter(Boolean);
       }
       dataLines.push(
-        ['Příloha', 'Odsouhlasená nabídka ' + s.no + ' ze dne ' + s.issued],
+        ['Příloha', 'Odsouhlasená nabídka ' + offerReference(rec, true) + ' ze dne ' + s.issued + '\nDatum přijetí nabídky: ' + day(rec.accepted)],
         ['Předmět díla', tech(s) + '\n' + s.details],
         [
           'Sjednaný rozsah',
@@ -1286,19 +1642,10 @@
         ...(f.contractTerm.trim() ? [['Sjednaná lhůta', f.contractTerm.trim()]] : []),
         [
           'Cena podle nabídky',
-          join([cash(t.price) + ' bez DPH', 'DPH ' + t.vatMode + ' · ' + cash(t.vat)]) +
-            '\nCelkem včetně DPH ' +
-            cash(t.total) +
-            (t.advance > 0
-              ? '\nZáloha ' +
-                n(t.advancePercent) +
-                ' % ve výši ' +
-                cash(t.advance) +
-                ' · doplatek po záloze ' +
-                cash(t.balance)
-              : ''),
+          contractFinancialRows(t).map(([label, value]) => label + ' ' + value).join('\n'),
         ]
       );
+      if (contractBank()) dataLines.push(['Bankovní spojení', contractBank()]);
       if (s.surcharge || s.adjustment)
         dataLines.push([
           'Součást ceny bez DPH',
@@ -1347,7 +1694,7 @@
         rec.reference,
         contract ? 'Návrh' : 'Protokol č. ' + serial(),
         'smlouva ' + f.no,
-        s.no && 'nabídka ' + s.no,
+        s.no && 'nabídka ' + offerReference(rec, true),
         s.issued,
       ]),
       lines: dataLines,
@@ -1361,10 +1708,49 @@
           : 'Předání se vztahuje k uvedenému rozsahu a výsledku převzetí.',
     };
   }
-  function preview(kind) {
+  function clearContractReview() {
+    if (contractReview?.url) URL.revokeObjectURL(contractReview.url);
+    contractReview = null;
+  }
+  function reviewedContract(expected = contractReview) {
+    if (!expected || expected !== contractReview || currentPreview !== 'contract' || rec?.id !== expected.recordId)
+      throw Error('Náhled smlouvy už nepatří k otevřené zakázce. Otevřete jej znovu.');
+    const stored = contractFile();
+    if (expected.storedId ? stored?.id !== expected.storedId : stored || JSON.stringify(documentInfo('contract')) !== expected.content)
+      throw Error('Údaje smlouvy se od otevření náhledu změnily. Zavřete náhled a zkontrolujte aktuální znění.');
+    return expected;
+  }
+  function contractReviewDialog(paper, purpose) {
+    dialog('Náhled smlouvy', paper + '<div class="footact">' + btn('close', 'Zpět', 'secondary') +
+      btn('pdf', 'Stáhnout PDF', purpose === 'email' ? 'secondary' : 'forest', 'file') +
+      btn('contract-review-email', 'Připravit e-mail', purpose === 'email' ? 'forest' : 'secondary') + '</div>');
+    by('modal').querySelector('[data-act="' + (purpose === 'email' ? 'contract-review-email' : 'pdf') + '"]')?.focus();
+  }
+  async function openContractReview(purpose = 'download') {
+    const stored = contractFile(), recordId = rec.id;
+    if (!stored && rec.phase === 1 && !valid(1)) return;
+    clearContractReview();
+    if (stored) {
+      const file = await storedFile(stored.id);
+      if (rec?.id !== recordId || contractFile()?.id !== stored.id)
+        throw Error('Uložená smlouva se mezitím změnila. Otevřete náhled znovu.');
+      const url = URL.createObjectURL(file.blob);
+      contractReview = { recordId, storedId: stored.id, file, url };
+      currentPreview = 'contract';
+      contractReviewDialog('<p class="sub">' + e(stored.kind === 'contract' ? 'Uložená podepsaná smlouva' : 'Uložený podklad smlouvy') + ' · ' + e(file.name) + '</p>' +
+        (signatureNeedsReview() ? '<p class="sub">Údaje karty vyžadují kontrolu podle tohoto PDF před potvrzením uzavření.</p>' : '') +
+        '<iframe class="contractPdfPreview" src="' + e(url) + '" title="Náhled původního PDF smlouvy"></iframe><p class="sub">Pokud prohlížeč náhled nezobrazí, použijte Stáhnout PDF.</p>', purpose);
+      return;
+    }
+    const info = structuredClone(documentInfo('contract'));
+    const prepared = { recordId, info, record: structuredClone(rec), content: JSON.stringify(info) };
+    contractReview = prepared;
+    preview('contract', prepared, purpose);
+  }
+  function preview(kind, prepared = null, purpose = 'download') {
     currentPreview = kind;
     const signing = kind === 'sign',
-      d = documentInfo(kind, !signing);
+      d = prepared?.info || documentInfo(kind, !signing);
     const statement = signing
       ? `<div class="customerStatement">${field('customerStatement', statementLabel + ' (nepovinné)', 'area', { id: 'statementAtSigning' })}<p class="sub" id="statementNotice" role="status"></p></div>`
       : '';
@@ -1372,6 +1758,7 @@
       ? '<section><h3>Smluvní ujednání</h3>' + d.templateParagraphs.map((text) => '<p>' + e(text) + '</p>').join('') + '</section>'
       : '';
     const paper = `<article class="paper"><div class="cap">PUR · ${kind === 'contract' ? 'Návrh smlouvy' : 'Předání díla'}</div><h2>${e(d.heading)}</h2><p class="sub">${e(d.ref)}</p>${d.lines.map(([a, b]) => `<section><h3>${e(a)}</h3><p>${e(b)}</p></section>`).join('')}${template}${statement}<span class="mark">${e(d.notice)}</span></article>`;
+    if (kind === 'contract') return contractReviewDialog(paper, purpose);
     const sign = signing
       ? `<div class="card"><div class="pad"><div class="mini"><h3>Podpis zákazníka</h3>${btn('clear', 'Smazat podpis', 'link')}</div>
  <div class="signarea"><canvas id="ink" aria-label="Plocha pro podpis"></canvas><span id="signHint">Zde se podepište prstem nebo myší</span></div>
@@ -1469,11 +1856,11 @@
   }
 
   const serial = () => rec.documents.filter((d) => d.kind === 'protocol').length + (signedOff() ? 0 : 1);
-  async function makeDocument(kind, pic = null, stamp = null) {
+  async function makeDocument(kind, pic = null, stamp = null, prepared = null) {
     const job = kind === 'job';
-    const d = job ? jobDocumentInfo() : documentInfo(kind),
+    const d = prepared?.info || (job ? jobDocumentInfo() : documentInfo(kind)),
       contract = kind === 'contract',
-      c = rec;
+      c = prepared?.record || structuredClone(rec);
     await pdfReady();
     const green = '#173e2e',
       sub = '#506e5f';
@@ -1628,13 +2015,13 @@
     close();
     render();
     const receipt = archiveError
-      ? 'Protokol je uložený v tomto prohlížeči. ' + archiveError + ' Uložení můžete zopakovat v Přílohách realizace.'
+      ? 'Protokol je uložený v tomto prohlížeči. ' + archiveError + ' Uložení můžete zopakovat na kartě zakázky.'
       : evidenceEnabled ? 'Podepsaný dokument je uložený i ve firemní evidenci.' : 'Podepsaný dokument je uložený v tomto prohlížeči.';
     dialog(
       'Protokol uložen',
       card(
         labelFor(rec.form.outcome),
-        'check',
+        rec.form.outcome === 'clean' ? 'check' : 'info',
         '<p>' +
           e(join([rec.s.client.name, rec.s.client.worksite])) +
           '</p><p class="sub">' + e(receipt) + ' Vraťte zařízení pracovníkovi.</p>'
@@ -1654,31 +2041,45 @@
   async function fileFor(id) {
     download(await storedFile(id));
   }
-  async function contractPdf() {
+  async function contractPdf(review = null) {
+    if (review) {
+      reviewedContract(review);
+      if (review.file) return review.file;
+      const file = await makeDocument('contract', null, null, review);
+      reviewedContract(review);
+      review.file = file;
+      return file;
+    }
     const stored = contractFile();
     if (stored) return storedFile(stored.id);
     if (rec.phase === 1 && !valid(1)) return null;
     return makeDocument('contract');
   }
-  async function prepareEmail(kind) {
+  async function prepareEmail(kind, review = null) {
     const contract = kind === 'contract';
-    const offer = rec.documents.find((f) => f.kind === 'offer');
-    const first = contract ? await contractPdf() : await storedFile(offer.id);
+    if (contract && !review) return openContractReview('email');
+    const source = structuredClone(rec), savedContract = contractFile();
+    const offer = source.documents.find((f) => f.kind === 'offer');
+    const first = contract ? await contractPdf(review) : await storedFile(offer.id);
     if (!first) return;
     const attachments = [first];
     if (contract && offer) attachments.push(await storedFile(offer.id));
-    const title = contract ? (contractFile()?.kind === 'contract' ? 'Smlouva ' :
-      rec.phase === 1 ? 'Návrh smlouvy ' : 'Podklad smlouvy ') + rec.form.no : 'Nabídka ' + rec.s.no;
-    const body = 'Dobrý den,\n\nv příloze posíláme dokumenty k zakázce ' + rec.reference + '.\n\nS pozdravem\n' + rec.s.supplier.name;
-    const email = rec.s.client.contact?.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i)?.[0] || '';
+    if (rec?.id !== source.id) throw Error('Otevřená zakázka se změnila. Připravte e-mail znovu.');
+    if (review) reviewedContract(review);
+    const title = contract ? (savedContract?.kind === 'contract' ? 'Smlouva ' :
+      source.phase === 1 ? 'Návrh smlouvy ' : 'Podklad smlouvy ') + source.form.no : 'Nabídka ' + source.s.no;
+    const body = 'Dobrý den,\n\nv příloze posíláme dokumenty k zakázce ' + source.reference + '.\n\nS pozdravem\n' + source.s.supplier.name;
+    const email = PUROrders.contactLinks(source.s.client, source.s.client.worksite).email;
     const shareData = { title, text: body, files: attachments.map((f) => new File([f.blob], f.name, { type: 'application/pdf' })) };
     const canShare = typeof navigator.share === 'function' && navigator.canShare?.(shareData);
-    mailDraft = { attachments, shareData, downloaded: new Set() };
-    dialog(contract ? 'Smlouva e-mailem' : 'Nabídka e-mailem',
+    clearContractReview();
+    currentPreview = '';
+    mailDraft = { recordId: source.id, attachments, shareData, downloaded: new Set() };
+    dialog(contract ? 'Připravit e-mail se smlouvou' : 'Připravit e-mail s nabídkou',
       `<label class="field"><span>Příjemce</span><input id="mailTo" type="email" value="${e(email)}" autocomplete="email"></label>
  <div class="docs">${attachments.map((file, i) => btn('mail-attachment-' + i, e(file.name), 'link', 'file')).join('')}</div>
  <div class="footact">${canShare ? btn('mail-share', 'Sdílet přílohy', 'secondary') : ''}${btn('mail-open', 'Otevřít e-mail', 'forest')}</div>
- <p id="mailHint" class="sub" role="status">${canShare ? 'Při sdílení vyberte poštovní aplikaci.' : 'Přílohy přidejte do rozepsaného e-mailu.'}</p>`);
+ <p id="mailHint" class="sub" role="status">${canShare ? 'Při sdílení vyberte poštovní aplikaci.' : 'Přílohy přidejte do rozepsaného e-mailu.'} Aplikace e-mail neodesílá; odeslání potvrdíte ve své poště.</p>`);
   }
   function mailAttachment(index) {
     const file = mailDraft.attachments[index];
@@ -1688,6 +2089,7 @@
     }
   }
   function openMail() {
+    if (mailDraft?.recordId !== rec?.id) throw Error('Otevřená zakázka se změnila. Připravte e-mail znovu.');
     const recipient = by('mailTo');
     if (!recipient.reportValidity()) return;
     if (!mailDraft.downloaded.has(0)) mailAttachment(0);
@@ -1710,20 +2112,54 @@
         by('mailHint').textContent = 'Sdílení se nepodařilo. Použijte Otevřít e-mail a přiložte PDF.';
     }
   }
-  function confirmContract() {
+  async function confirmContract() {
     if (rec.phase !== 1 || !valid(1)) return;
-    dialog(
-      'Potvrzení uzavření smlouvy',
-      `<p>Byla smlouva <b>${e(rec.form.no)}</b> se zákazníkem <b>${e(rec.s.client.name)}</b> skutečně uzavřena?</p>
- <div class="footact">${btn('close', 'Zpět')}${btn('record-contract', 'Ano, smlouva uzavřena', 'forest', 'check')}</div>`
-    );
+    const review = PUROrders.signedContractReview(rec);
+    const closure = { recordId: rec.id, snapshot: PUROrders.contractSnapshot(rec),
+      documentId: review?.document.id || null, reconcile: Boolean(review && !review.confirmed) };
+    clearContractReview();
+    let content = `<p>Byla smlouva <b>${e(rec.form.no)}</b> se zákazníkem <b>${e(rec.s.client.name)}</b> skutečně uzavřena?</p>`;
+    if (closure.reconcile) {
+      const file = await storedFile(review.document.id);
+      if (rec.id !== closure.recordId || JSON.stringify(PUROrders.contractSnapshot(rec)) !== JSON.stringify(closure.snapshot))
+        throw Error('Údaje smlouvy se změnily. Zkontrolujte je a potvrzení otevřete znovu.');
+      const url = URL.createObjectURL(file.blob);
+      contractReview = { url };
+      const labels = { no: 'Číslo smlouvy', accepted: 'Datum přijetí', billing: 'Adresa objednatele',
+        contractTerm: 'Sjednaná lhůta', extra: 'Podmínky na místě', template: 'Znění smlouvy', bank: 'Bankovní spojení' };
+      const changes = review.snapshot ? Object.entries(labels).filter(([key]) => review.snapshot[key] !== closure.snapshot[key])
+        .map(([key, label]) => row(label, (review.snapshot[key] || '—') + ' → ' + (closure.snapshot[key] || '—'))).join('') : '';
+      content = '<p>Údaje karty se změnily po přiložení podpisu nebo u staršího PDF nebyly zaznamenané. Původní PDF zůstalo beze změny.</p>' + changes +
+        '<iframe class="contractPdfPreview" src="' + e(url) + '" title="Podepsané PDF ke kontrole údajů"></iframe>' +
+        '<p class="sub">Pokud PDF aktuálním údajům neodpovídá, vraťte se a opravte údaje nebo přiložte správné podepsané PDF. Původní soubor zůstane v historii.</p>' +
+        '<label class="check"><input type="checkbox" id="contractMatchesPdf">Zkontroloval(a) jsem podepsané PDF. Aktuální údaje karty odpovídají uzavřené smlouvě.</label>';
+    }
+    contractClosure = closure;
+    currentPreview = 'contract-closure';
+    dialog(closure.reconcile ? 'Zkontrolovat podepsanou smlouvu' : 'Potvrzení uzavření smlouvy', content +
+      '<div class="footact">' + btn('close', 'Zpět') + btn('record-contract', closure.reconcile ? 'Potvrdit shodu a uzavření' : 'Ano, smlouva uzavřena', 'forest', 'check') + '</div>');
+    if (closure.reconcile) {
+      const button = by('modal').querySelector('[data-act="record-contract"]');
+      button.disabled = true;
+      by('contractMatchesPdf').oninput = by('contractMatchesPdf').onchange = () => { button.disabled = !by('contractMatchesPdf').checked; };
+    }
   }
   async function recordContract() {
     if (rec.phase !== 1 || !valid(1)) return;
+    const closure = contractClosure;
+    const unchanged = () => closure && rec.id === closure.recordId &&
+      JSON.stringify(PUROrders.contractSnapshot(rec)) === JSON.stringify(closure.snapshot) &&
+      (PUROrders.signedContractReview(rec)?.document.id || null) === closure.documentId;
+    if (!unchanged()) throw Error('Údaje smlouvy se od otevření potvrzení změnily. Zkontrolujte je znovu.');
+    if (closure.reconcile && !by('contractMatchesPdf')?.checked) return issue('Nejdřív potvrďte kontrolu podepsaného PDF a aktuálních údajů.');
     const next = structuredClone(rec);
     next.phase = 2;
-    const draft = await makeDocument('contract');
-    await commit(next, 'Potvrzeno uzavření smlouvy', [draft]);
+    if (closure.reconcile) next.contractReconciliations = [...(next.contractReconciliations || []),
+      { documentId: closure.documentId, at: new Date().toISOString(), snapshot: structuredClone(closure.snapshot) }];
+    const prepared = { info: structuredClone(documentInfo('contract')), record: structuredClone(rec) };
+    const draft = await makeDocument('contract', null, null, prepared);
+    if (!unchanged()) throw Error('Údaje smlouvy se během přípravy změnily. Uzavření nebylo potvrzeno; zkontrolujte je znovu.');
+    await commit(next, closure.reconcile ? 'Po kontrole podepsaného PDF potvrzena shoda údajů a uzavření smlouvy' : 'Potvrzeno uzavření smlouvy', [draft]);
     close();
     if (isScheduled(rec)) calendarDate = visit(rec).from;
     render();
@@ -1802,7 +2238,8 @@
         by('planHeading').textContent = isScheduled(job) ? 'Změnit termín výjezdu' : 'Naplánovat výjezd';
         updatePlanner();
       };
-      by('start').oninput = by('end').oninput = updatePlanner;
+      by('start').oninput = by('end').oninput = by('team').oninput = updatePlanner;
+      if (by('workerId')) by('workerId').onchange = updatePlanner;
       updatePlanner();
     }
     renderCalendar();
@@ -1819,9 +2256,12 @@
     const v = readVisit();
     by('planningError').hidden = true;
     markPlanningDate(v.from);
-    const others = PUROrders.conflict(data.cases, { id: planningJob().id, visit: v });
-    by('collision').innerHTML = others.length ? note('Překryv výjezdů',
-      others.map((c) => c.s.client.name + ' · ' + visitText(visit(c))).join(', '), true) : '';
+    const overlaps = PUROrders.scheduleOverlaps(data.cases, { id: planningJob().id, visit: v });
+    const conflicts = overlaps.filter(item => item.collision);
+    const parallel = overlaps.filter(item => !item.collision);
+    const describe = ({job, unassigned}) => job.s.client.name + ' · ' + visitText(visit(job)) + (unassigned ? ' · posádka není úplně přiřazena' : '');
+    by('collision').innerHTML = (conflicts.length ? note('Stejná posádka nebo aplikátor už má výjezd', conflicts.map(describe).join(', '), true) : '') +
+      (parallel.length ? note('Souběžné zakázky', parallel.map(describe).join(', ')) : '');
   }
   function closePlanner() {
     const date = by('start')?.value;
@@ -1862,22 +2302,43 @@
     const next = structuredClone(rec);
     next.phase = 2;
     Object.assign(next.form, {
-      outcome: '', remark: '', customerStatement: '', due: '', delivery: '', person: next.s.client.name,
+      outcome: '', remark: '', customerStatement: '', due: '', delivery: '', person: next.s.client.name, scopeConfirmation: '',
     });
     await commit(next, 'Založeno další předání');
     render();
   }
-  async function upload(batch, agreement) {
+  async function upload(batch, agreement, selection) {
     if (!batch.length || signedOff() || rec.cancelled) return;
-    const files = [];
-    for (const file of batch) {
-      if (!file.size || file.size > 12 * 1024 * 1024) throw Error('Soubor musí mít velikost do 12 MB.');
-      const type = await attachmentMime(file, !agreement);
-      if (!type) throw Error(agreement ? 'Vyberte soubor PDF.' : 'Vyberte fotografii JPG, PNG nebo WebP.');
-      files.push(attachment(agreement ? 'contract' : 'photo', file, file.name));
+    if (rec.id !== selection.recordId) throw Error('Otevřená zakázka se změnila. Vyberte soubor znovu u správné zakázky.');
+    uploading = true;
+    updateRecordStatus();
+    try {
+      const files = [];
+      for (const file of batch) {
+        if (!file.size || file.size > 12 * 1024 * 1024) throw Error('Soubor musí mít velikost do 12 MB.');
+        const type = await attachmentMime(file, !agreement);
+        if (!type) throw Error(agreement ? 'Vyberte soubor PDF.' : 'Vyberte fotografii JPG, PNG nebo WebP.');
+        const attached = attachment(agreement ? 'contract' : 'photo', file, file.name);
+        if (agreement) attached.contractSnapshot = structuredClone(selection.snapshot);
+        files.push(attached);
+      }
+      // Reading files may take time, so allow edits until their final transaction.
+      // Lock before flushing so no later input can append an unawaited autosave.
+      const controls = [...by('stage').querySelectorAll('input,textarea,select')].filter(input => !input.disabled);
+      controls.forEach(input => { input.disabled = true; });
+      try {
+        await flushed();
+        if (rec.id !== selection.recordId || signedOff() || rec.cancelled)
+          throw Error('Otevřená zakázka se změnila. Vyberte soubor znovu u správné zakázky.');
+        await commit(structuredClone(rec), agreement ? 'Přiložena smlouva' : 'Přiloženy fotografie', files);
+        render(false);
+      } finally {
+        controls.forEach(input => { if (input.isConnected) input.disabled = false; });
+      }
+    } finally {
+      uploading = false;
+      updateRecordStatus();
     }
-    await commit(structuredClone(rec), agreement ? 'Přiložena smlouva' : 'Přiloženy fotografie', files);
-    render(false);
   }
 
   async function attachmentMime(blob, photo) {
@@ -1904,6 +2365,7 @@
       depth: String(s.depth),
       workDate: plannedEnd && plannedEnd <= localDate() ? plannedEnd : localDate(),
       change: '',
+      scopeConfirmation: '',
     });
     if (s.type === 'URSA') {
       f.packs = String(s.plan.packs);
@@ -1924,34 +2386,63 @@
       inkPad?.clear();
       return;
     }
+    if (a === 'retry-job' && rec) {
+      if (saveError) await save();
+      await flushed();
+      if (evidenceEnabled) {
+        try { await saveEvidence(); }
+        catch (error) { jobStatus(rec.id, 'error', 'Uloženo jen v tomto zařízení. ' + error.message); }
+      }
+      return;
+    }
     await flushed();
     if (fieldId && ['quote', 'offer-editor', 'all-jobs', 'jobs-home', 'worker-calendar'].includes(a)) return;
+    if (['quote', 'offer-editor', 'ux-exit', 'jobs-home', 'back-overview', 'list', 'all-jobs', 'worker-calendar', 'reschedule'].includes(a)
+        && !confirmAttachmentDiscard()) return;
     if (!fieldId && a==='ux-exit') {workerCalendar=false; return listCases();}
     if (offerView && a.startsWith('ux-info-')) return offerDetails(a.slice('ux-info-'.length));
     if (offerView && a.startsWith('ux-saved-pdf-')) return offerDownload(a.slice('ux-saved-pdf-'.length));
     if (offerView && a.startsWith('ux-complete-')) {
       const row=selectedVersion(a.slice('ux-complete-'.length));
-      const value=PURStorage.normalize(row.state,DEFAULT,{snapshot:true});
-      for (const input of by('modal').querySelectorAll('[data-complete]')) {
-        if(!input.value.trim()) {input.focus();return issue('Vyplňte prosím všechna pole.');}
-        value.job[input.dataset.complete]=input.value.trim();
+      if (await window.purDrafts.newRevision(row)) {
+        showQuote();
+        showWorkspaceTab('customer');
+        notify('Doplňte chybějící údaje a uložte novou verzi nabídky. Původní PDF zůstalo zachované.');
       }
-      return beginContract(row,value);
+      return;
+    }
+    if (offerView && a === 'new-offer') {
+      if (await window.purDrafts.create()) showQuote();
+      return;
+    }
+    if (offerView && a.startsWith('draft-open-')) {
+      if (await window.purDrafts.open(a.slice('draft-open-'.length))) showQuote();
+      return;
+    }
+    if (offerView && a.startsWith('offer-job-')) {
+      const id = a.slice('offer-job-'.length);
+      await refresh();
+      selectBook(false);
+      const local = data.cases.find(job => job.id === id);
+      const remote = summaries?.find(job => job.id === id);
+      if (remote && local?.evidence && local.evidence.localVersion === local.version && remote.version > local.evidence.version) return openEvidence(id);
+      return local ? loadCase(local) : openEvidence(id);
     }
     if (offerView && a==='ux-csv') {
-      const ids=new Set(PUROrders.registerRows(data.cases,summaries,savedOffers).filter(r=>!r.phase).map(r=>r.id));
-      const records=savedOffers.filter(x=>ids.has(x.id));
+      const records=savedOffers;
       if(records.length)downloadOfferPdf(new File([PURStorage.archiveCsv(records)],'PUR-nabidky-'+localDate()+'.csv',{type:'text/csv;charset=utf-8'}));
       return;
     }
     if (offerView && a.startsWith('ux-remove-')) {
       const id=a.slice('ux-remove-'.length);
       if(!confirm(evidenceEnabled ? 'Smazat tuto nabídku i z firemního seznamu?' : 'Smazat tuto uloženou nabídku? Rozpracovaná kalkulace zůstane beze změny.'))return;
+      await ensureUnconverted(id);
       PURStorage.removeFromArchive(storage,id);
       workspaceChanged();
       renderArchive();close();return loadRegister();
     }
     if (a === 'worker-calendar') {
+      if (protectedView) return;
       workerCalendar = true;
       showAllJobs = false;
       return listCases();
@@ -1982,14 +2473,15 @@
     if (!workerCalendar && a === 'close-planner') return closePlanner();
     if (!workerCalendar && a === 'move' && by('scheduleJob')) return moveVisit();
     if (offerView && !workerCalendar && a.startsWith('quote-accept-')) return pick(a.slice('quote-accept-'.length));
-    if (offerView && !workerCalendar && a.startsWith('quote-open-')) {
-      const id = a.slice('quote-open-'.length);
+    if (offerView && !workerCalendar && ['quote-open-', 'quote-revise-', 'quote-duplicate-'].some(prefix => a.startsWith(prefix))) {
+      const prefix = ['quote-open-', 'quote-revise-', 'quote-duplicate-'].find(prefix => a.startsWith(prefix));
+      const id = a.slice(prefix.length);
       const saved = PURStorage.readArchive(storage).find(row => row.id === id);
       if (!saved) throw Error('Tato nabídka už není v seznamu.');
-      if (openSavedQuote(saved)) showQuote();
+      const opened = prefix === 'quote-duplicate-' ? await window.purDrafts.duplicate(saved) : await window.purDrafts.newRevision(saved);
+      if (opened) showQuote();
       return;
     }
-    if (a === 'accept') return accept();
     if (mailDraft) {
       if (a === 'mail-open') return openMail();
       if (a === 'mail-share') return shareMail();
@@ -1999,9 +2491,8 @@
       if (a === 'refresh-register' && by('entries')) {
         await retryLocalJobs();
         await refresh();
-        return loadRegister();
+        return loadRegister({ refreshWorkspace: true });
       }
-      if (a === 'retry-job' && rec) return saveEvidence();
       if (a === 'evidence-save' && rec) {
         await saveEvidence();
         if (!office) render(false);
@@ -2026,25 +2517,39 @@
       if (fieldId && !shared && !local) return;
       if (shared && (!local || (local.version === local.evidence?.localVersion && shared.version > local.evidence.version)))
         return openEvidence(id, officeEntry);
-      return loadCase(local, officeEntry);
+      return loadCase(local);
     }
     if (!rec) return;
+    if (a === 'jump-work' || a === 'jump-contract' || a === 'edit-scope') {
+      const target = by(a === 'jump-work' ? 'work' : a === 'jump-contract' ? 'officeContract' : 'workNotes');
+      if (target) {
+        const parent = target.closest('details');
+        if (parent) parent.open = true;
+        if (a === 'edit-scope') target.open = true;
+        target.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        (target.querySelector('input:not([disabled]),button:not([disabled]),summary') || target).focus({ preventScroll: true });
+      }
+      return;
+    }
     if (a.startsWith('doc-')) {
       const file = rec.documents.find((f) => f.id === a.slice(4));
       if (file && (office || fieldDocument(file))) return fileFor(file.id);
       return;
     }
-    if (a === 'pdf') return download(await makeDocument(currentPreview));
-    if (office) {
-      if (a === 'latest-protocol' && signedOff()) return fileFor(rec.documents.findLast(f => f.kind === 'protocol').id);
-      if (a === 'download-offer') return fileFor(rec.documents.find((f) => f.kind === 'offer').id);
-      if (a === 'contract') {
-        const file = await contractPdf();
-        if (file) download(file);
-        return;
+    if (a === 'pdf') {
+      if (currentPreview === 'contract') {
+        const review = reviewedContract();
+        const file = await contractPdf(review);
+        reviewedContract(review);
+        return download(file);
       }
+      return download(await makeDocument(currentPreview));
+    }
+    if (a === 'contract-review-email' && office) return prepareEmail('contract', reviewedContract());
+    if (office) {
+      if (a === 'download-offer') return fileFor(rec.documents.find((f) => f.kind === 'offer').id);
+      if (a === 'contract') return openContractReview();
       if (a === 'email-offer' || a === 'email-contract') return prepareEmail(a.slice('email-'.length));
-      if (a === 'work-view' && isScheduled(rec)) return loadCase(rec);
       if (rec.cancelled) return;
       if (a === 'confirm') return confirmContract();
       if (a === 'record-contract') return recordContract();
@@ -2055,10 +2560,10 @@
         await commit(next, 'Zakázka zrušena');
         render();
       }
-      return;
     }
-    if (rec.cancelled) return;
-    if (a === 'again') return fileFor(rec.documents.filter((f) => f.kind === 'protocol').at(-1).id);
+    if (rec.cancelled || !showRealization()) return;
+    if ((a === 'again' || a === 'latest-protocol') && signedOff() && latestProtocol())
+      return fileFor(latestProtocol().id);
     if (a === 'revision') return revision();
     if (signedOff()) return;
     switch (a) {
@@ -2099,6 +2604,31 @@
   by('stage').addEventListener('input', (ev) => {
     const el = ev.target,
       k = el.dataset.key;
+    if (k === 'accepted' && rec?.phase === 1 && !rec.cancelled && !el.disabled) {
+      rec.accepted = el.value;
+      if (by('contractSummary')) by('contractSummary').outerHTML = contractSummary();
+      updateSignatureStatus();
+      by('problem').hidden = true;
+      save();
+      return;
+    }
+    if (el.id === 'f-scopeConfirmed' && rec && !signedOff() && !rec.cancelled) {
+      if (!el.checked && rec.phase === 3) rec.phase = 2;
+      if (el.checked) {
+        if (rec.s.u !== 'cyklů') rec.form.done ||= String(rec.s.qty);
+        rec.form.depth ||= String(rec.s.depth);
+        const effective = actualForm();
+        rec.form.workDate ||= effective.workDate;
+      }
+      rec.form.scopeConfirmation = el.checked ? PUROrders.scopeConfirmation(rec.form) : '';
+      save();
+      for (const key of ['done', 'depth', 'workDate']) if (by('f-' + key)) by('f-' + key).value = rec.form[key];
+      const badge = by('stage').querySelector('.titlebar .state');
+      if (badge) { badge.textContent = stateName(rec); badge.className = 'state ' + PUROrders.stateStyle(rec); }
+      if (by('nextJobAction')) by('nextJobAction').innerHTML = nextJobAction();
+      live();
+      return;
+    }
     if (
       !k ||
       el.disabled ||
@@ -2110,13 +2640,18 @@
       return;
     const previous = rec.form[k];
     rec.form[k] = el.value;
+    if (['done', 'depth', 'workDate'].includes(k)) rec.form.scopeConfirmation = '';
     if(k==='no'&&by('draftContractNo')) by('draftContractNo').textContent=el.value;
+    if (['no', 'billing', 'contractTerm'].includes(k) && by('contractSummary'))
+      by('contractSummary').outerHTML = contractSummary();
+    updateSignatureStatus();
     by('problem').hidden = true;
     if (el.closest('#work') && rec.phase === 3) rec.phase = 2;
     if (k === 'workDate' && (!rec.form.delivery || rec.form.delivery === previous))
       by('f-delivery').value = rec.form.delivery = el.value;
     const badge = by('stage').querySelector('.titlebar .state');
-    if (badge) badge.textContent = stateName(rec);
+    if (badge) { badge.textContent = stateName(rec); badge.className = 'state ' + PUROrders.stateStyle(rec); }
+    if (by('nextJobAction')) by('nextJobAction').innerHTML = nextJobAction();
     save();
     if (k === 'outcome') {
       render(false);
@@ -2131,9 +2666,10 @@
     if (target.type !== 'file') return;
     const batch = Array.from(target.files);
     const agreement = target.id === 'signedContract';
+    const selection = { recordId: rec?.id, snapshot: agreement ? PUROrders.contractSnapshot(rec) : null };
     run(async () => {
       await flushed();
-      await upload(batch, agreement);
+      await upload(batch, agreement, selection);
     });
   });
   sheet.addEventListener('input', (ev) => {
@@ -2154,35 +2690,46 @@
   function restoreContext(saved) {
     if (!saved) return;
     ({ calendarMode, calendarDate, showAllJobs, workerCalendar, filters } = saved);
-    offerView=!!saved.offerView; offerSearch=saved.offerSearch||''; lastJobsList=saved.lastJobsList??true;
+    offerView=!!saved.offerView; offerSearch=saved.offerSearch||''; offerFilter=saved.offerFilter||'latest'; lastJobsList=saved.lastJobsList??true;
     jobsFilter=saved.jobsFilter||{query:'',phase:''};
     if (fieldId) { workerCalendar = true; showAllJobs = false; offerView = false; }
+    else if (protectedView && workerCalendar) { workerCalendar = false; showAllJobs = true; }
   }
   window.addEventListener('popstate', (ev) => {
     if(clientView())return;
-    if(!ev.state?.purView) {
-      if(!fieldId && location.hash==='#nabidky')return run(()=>changeBook(true));
-      if(!fieldId&&!location.hash&&!host.hidden)return run(()=>action('quote'));
-      return;
-    }
+    const offersHash = !fieldId && location.hash === '#nabidky';
+    const editorHash = !fieldId && !location.hash && !host.hidden;
+    if (!ev.state?.purView && !offersHash && !editorHash) return;
     run(async () => {
       await flushed();
+      if (!confirmAttachmentDiscard()) return remember(rec.id);
+      if (!ev.state?.purView) return offersHash ? changeBook(true) : action('quote');
       if (inkReady && !confirm('Zavřením se rozepsaný podpis smaže. Zavřít?')) return remember(rec.id);
       close();
       restoreContext(ev.state.purView);
-      const [, id, view] = location.hash.split('/');
+      const [, id] = location.hash.split('/');
       const job = id && !['aplikator', 'seznam'].includes(id) && await db.get(id);
       if (fieldId && job) {
         const { items } = await evidenceJson('');
         if (!items.some(item => item.id === job.id)) return listCases();
       }
-      if (job && (!workerCalendar || isScheduled(job))) return loadCase(job, view === 'detail');
+      if (job && (!workerCalendar || isScheduled(job))) return loadCase(job);
       return listCases();
     });
+  });
+  let blockedEditorMessage = '';
+  window.addEventListener('pur-editor-blocked', (event) => {
+    if (host.hidden || !event.detail?.message) return;
+    blockedEditorMessage = event.detail.error ? '' : event.detail.message;
+    report(Error(event.detail.message));
   });
   window.addEventListener('pur-sync', () => {
     if (host.hidden || !by('entries') || workerCalendar) return;
     try { savedOffers = PURStorage.readArchive(storage); jobRows(); } catch { /* loadRegister reports damaged lists. */ }
+    if (blockedEditorMessage && !window.purDrafts?.hasPending() && by('problem')?.textContent === blockedEditorMessage) {
+      by('problem').hidden = true;
+      blockedEditorMessage = '';
+    }
   });
   wideCalendar.addEventListener('change', () => {
     if (!calendarMode && !host.hidden && by('calendarDays')) renderCalendar();
@@ -2195,7 +2742,14 @@
   if (!fieldId) document.getElementById('orderList').onclick=()=>run(()=>changeBook(false));
   if (!fieldId) document.addEventListener('pur-saved-offer',ev=>run(()=>changeBook(true,ev.detail)));
   window.addEventListener('storage',ev=>{
-    if(!fieldId&&ev.key===PURStorage.KEYS.archive&&offerView&&!host.hidden&&!sheet.open)run(()=>listCases());
+    if(!fieldId&&[PURStorage.KEYS.archive,PURStorage.KEYS.drafts].includes(storage?.logicalKey ? storage.logicalKey(ev.key) : ev.key)&&offerView&&!host.hidden&&!sheet.open)run(()=>listCases());
+  });
+  window.addEventListener('pagehide', () => { releasePhotoUrls(); clearContractReview(); });
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted || host.hidden || !by('recordSaveMessage')) return;
+    releasePhotoUrls();
+    root.querySelectorAll('.photoPreview img').forEach(image => image.remove());
+    void loadPhotoPreviews();
   });
   if (evidenceEnabled) {
     const retry = () => retryLocalJobs().catch(report);
@@ -2238,10 +2792,11 @@
         const [, id, view] = location.hash.split('/');
         restoreContext(history.state?.purView);
         offerView=false;
-        workerCalendar = applicatorDemo || id === 'aplikator' || view === 'aplikator';
-        showAllJobs = !workerCalendar && (id === 'seznam' || (view === 'detail' && showAllJobs));
+        workerCalendar = applicatorDemo || (!protectedView && (id === 'aplikator' || view === 'aplikator'));
+        const oldPreview = protectedView && (id === 'aplikator' || view === 'aplikator');
+        showAllJobs = !workerCalendar && (oldPreview || id === 'seznam' || (view === 'detail' && showAllJobs));
         const c = data.cases.find((c) => c.id === id);
-        if (c && (!workerCalendar || isScheduled(c))) loadCase(c, view === 'detail' || view === 'kancelar');
+        if (c && (!workerCalendar || isScheduled(c))) loadCase(c);
         else await listCases();
       } else if (demo) {
         showWorkspaceTab('customer');
