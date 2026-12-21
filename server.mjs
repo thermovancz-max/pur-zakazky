@@ -1,4 +1,8 @@
-import {mailbox,clientPage,clientScript} from './mail/client.mjs';
+import {businessMail,directory} from './mail/business.mjs';
+import {businessPage,businessScript} from './mail/business-ui.mjs';
+import {composeAction} from './mail/compose.mjs';
+import {composePage,composeScript} from './mail/compose-ui.mjs';
+import {mailbox,mailboxLabels,mailboxAction,clientPage,clientScript} from './mail/client.mjs';
 import {microsoftOAuth,microsoftInbox} from './mail/microsoft.mjs';
 import {msPage,msScript} from './mail/microsoft-ui.mjs';
 import {offerMail} from './mail/offer-mail.mjs';
@@ -213,7 +217,7 @@ async function sync(){if(busy)return;busy=true;button.disabled=true;status.textC
 button.addEventListener('click',sync);auto.addEventListener('change',()=>{if(auto.checked&&!document.hidden)sync();});setInterval(()=>{if(auto.checked&&!document.hidden)sync();},120000);
 })();`;
 
-export function preview(worker, { password, origin, mapKey, archive, applicators = [], gmailOAuth, gmailAdminSecret, inbox, offersMail, msOAuth, msInbox, msAdminSecret }) {
+export function preview(worker, { password, origin, mapKey, archive, applicators = [], gmailOAuth, gmailAdminSecret, inbox, offersMail, msOAuth, msInbox, msAdminSecret, gmailGeneralSend = false }) {
   if (!password || password.trim().length < 20) throw Error('Nastavte PUR_TEST_PASSWORD (alespoň 20 znaků).');
   if (!origin || new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin) {
     throw Error('Chybí HTTPS adresa služby.');
@@ -336,13 +340,28 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         if (url.pathname === '/mail-hub.js') return send(200, mailHubScript, {'Content-Type':'text/javascript; charset=utf-8'});
         return send(200, mailHubPage({inbox: !!inbox, offers: !!offersMail, microsoft: !!msOAuth}), {'Content-Type':'text/html; charset=utf-8'});
       }
-      if (['/mail-client','/mail-client.js','/api/mail/client'].includes(url.pathname)) {
-        if (!session || session.workerId || !gmailOAuth) return send(403);
-        if (req.method !== 'GET') return send(405);
+      if (['/mail-business','/mail-business.js'].includes(url.pathname)||url.pathname.startsWith('/api/mail/business/')) {
+        if(!session||session.workerId||!gmailOAuth||!archive)return send(403);
         const headers={'Cache-Control':'no-store'};
+        if(url.pathname==='/mail-business'||url.pathname==='/mail-business.js'){if(req.method!=='GET')return send(405);return send(200,url.pathname.endsWith('.js')?businessScript:businessPage,{...headers,'Content-Type':url.pathname.endsWith('.js')?'text/javascript; charset=utf-8':'text/html; charset=utf-8'});}
+        try{const service=businessMail({archive,oauth:gmailOAuth}),action=url.pathname.split('/').pop();let data;if(req.method==='GET'&&action==='directory')data=await directory(archive);else if(req.method==='GET'&&action==='list')data=await service.list(Number(url.searchParams.get('offset')||0));else if(post&&['capture','complete'].includes(action)){const body=await bodyOf(req,4096);if(!body)return send(413);data=await service[action](JSON.parse(body.toString()));}else return send(405);return send(200,JSON.stringify(data),{...headers,'Content-Type':'application/json'});}catch(e){return send(e.code==='CONFLICT'?409:400,'',headers);}
+      }
+      if (['/mail-compose','/mail-compose.js'].includes(url.pathname)||url.pathname.startsWith('/api/mail/compose/')) {
+        if(!session||session.workerId||!gmailOAuth)return send(403);
+        const headers={'Cache-Control':'no-store'};
+        if(url.pathname==='/mail-compose'||url.pathname==='/mail-compose.js'){if(req.method!=='GET')return send(405);return send(200,url.pathname.endsWith('.js')?composeScript:composePage,{...headers,'Content-Type':url.pathname.endsWith('.js')?'text/javascript; charset=utf-8':'text/html; charset=utf-8'});}
+        if(!post)return send(405);
+        try{const body=await bodyOf(req,12*1024*1024);if(!body)return send(413);const result=await composeAction({oauth:gmailOAuth,action:url.pathname.split('/').pop(),data:JSON.parse(body.toString()),allowSend:gmailGeneralSend});return send(200,JSON.stringify(result),{...headers,'Content-Type':'application/json'});}catch{return send(400,'',headers);}
+      }
+      if (['/mail-client','/mail-client.js','/api/mail/client','/api/mail/client/labels','/api/mail/client/action'].includes(url.pathname)) {
+        if (!session || session.workerId || !gmailOAuth) return send(403);
+        const headers={'Cache-Control':'no-store'};
+        if(url.pathname==='/api/mail/client/action'){if(!post)return send(405);try{const body=await bodyOf(req,16384);if(!body)return send(413);const {ids,action,label}=JSON.parse(body.toString());const data=await mailboxAction({oauth:gmailOAuth,ids,action,label});return send(200,JSON.stringify(data),{...headers,'Content-Type':'application/json'});}catch{return send(400,'',headers);}}
+        if (req.method !== 'GET') return send(405);
+        if(url.pathname==='/api/mail/client/labels'){try{return send(200,JSON.stringify(await mailboxLabels({oauth:gmailOAuth})),{...headers,'Content-Type':'application/json'});}catch{return send(400,'',headers);}}
         if(url.pathname==='/mail-client') return send(200,clientPage,{...headers,'Content-Type':'text/html; charset=utf-8'});
         if(url.pathname==='/mail-client.js') return send(200,clientScript,{...headers,'Content-Type':'text/javascript; charset=utf-8'});
-        try { const data=await mailbox({oauth:gmailOAuth,folder:url.searchParams.get('folder'),pageToken:url.searchParams.get('pageToken')});return send(200,JSON.stringify(data),{...headers,'Content-Type':'application/json'}); } catch {return send(400,'',{...headers});}
+        try { const data=await mailbox({oauth:gmailOAuth,folder:url.searchParams.get('folder'),pageToken:url.searchParams.get('pageToken'),q:url.searchParams.get('q')||''});return send(200,JSON.stringify(data),{...headers,'Content-Type':'application/json'}); } catch {return send(400,'',{...headers});}
       }
       if (url.pathname === '/mail-inbox' || url.pathname === '/mail-inbox.js' || url.pathname.startsWith('/api/mail/inbox/')) {
         if (!session || session.workerId || !inbox) return send(403);
@@ -474,6 +493,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         redirectUri: `${process.env.RENDER_EXTERNAL_URL}/api/mail/google/callback`,
         expectedEmail: process.env.PUR_GMAIL_EXPECTED_EMAIL,
         enableSend: Boolean(process.env.PUR_GMAIL_PILOT_RECIPIENT),
+        enableModify: process.env.PUR_GMAIL_ENABLE_MODIFY === '1',
         vault: cloudVault({ archive, key: process.env.PUR_GMAIL_VAULT_KEY }),
       }) : undefined;
   const msOAuth = archive && process.env.PUR_MS_TENANT_ID && process.env.PUR_MS_CLIENT_ID && process.env.PUR_MS_CLIENT_SECRET && process.env.PUR_MS_EXPECTED_EMAIL && process.env.PUR_MS_ADMIN_SECRET && process.env.PUR_MS_VAULT_KEY ? microsoftOAuth({tenant:process.env.PUR_MS_TENANT_ID,clientId:process.env.PUR_MS_CLIENT_ID,clientSecret:process.env.PUR_MS_CLIENT_SECRET,expectedEmail:process.env.PUR_MS_EXPECTED_EMAIL,redirectUri:process.env.RENDER_EXTERNAL_URL+'/api/mail/microsoft/callback',vault:cloudVault({archive,key:process.env.PUR_MS_VAULT_KEY,provider:'microsoft'})}) : undefined;
@@ -487,6 +507,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     gmailOAuth,
     msOAuth, msAdminSecret:process.env.PUR_MS_ADMIN_SECRET,
     msInbox: msOAuth && process.env.PUR_MS_FOLDER_ID ? microsoftInbox({archive,oauth:msOAuth,account:process.env.PUR_MS_EXPECTED_EMAIL,folderId:process.env.PUR_MS_FOLDER_ID}) : undefined,
+    gmailGeneralSend: process.env.PUR_GMAIL_ENABLE_GENERAL_SEND === '1',
     offersMail: gmailOAuth && process.env.PUR_GMAIL_PILOT_RECIPIENT ? offerMail({archive,oauth:gmailOAuth,account:process.env.PUR_GMAIL_EXPECTED_EMAIL,allowedRecipient:process.env.PUR_GMAIL_PILOT_RECIPIENT}) : undefined,
     inbox: gmailOAuth && process.env.PUR_GMAIL_LABEL_ID ? createInbox({archive,oauth:gmailOAuth,labelId:process.env.PUR_GMAIL_LABEL_ID,account:process.env.PUR_GMAIL_EXPECTED_EMAIL}) : undefined,
   });

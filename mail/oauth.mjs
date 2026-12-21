@@ -39,7 +39,7 @@ export function encryptedTokenVault({ file, key }) {
   };
 }
 
-export function createGmailOAuth({ clientId, clientSecret, redirectUri, vault, fetchImpl = globalThis.fetch, clock = Date.now, expectedEmail, isSessionActive = () => true, enableSend = false }) {
+export function createGmailOAuth({ clientId, clientSecret, redirectUri, vault, fetchImpl = globalThis.fetch, clock = Date.now, expectedEmail, isSessionActive = () => true, enableSend = false, enableModify = false }) {
   if (!clientId || !clientSecret || !redirectUri || !vault) throw Error('Incomplete Google OAuth configuration');
   const redirect = new URL(redirectUri);
   if (redirect.protocol !== 'https:' && !(redirect.protocol === 'http:' && ['localhost','127.0.0.1'].includes(redirect.hostname))) throw Error('HTTPS callback required');
@@ -53,7 +53,7 @@ export function createGmailOAuth({ clientId, clientSecret, redirectUri, vault, f
     pending.set(state, { sessionId, verifier, until: clock() + TTL });
     const url = new URL(AUTH);
     for (const [key, value] of Object.entries({ client_id: clientId, redirect_uri: redirectUri,
-      response_type: 'code', scope: SCOPE + (enableSend ? ' https://www.googleapis.com/auth/gmail.send' : ''), access_type: 'offline', prompt: 'consent',
+      response_type: 'code', scope: (enableModify ? 'https://www.googleapis.com/auth/gmail.modify' : SCOPE) + (enableSend ? ' https://www.googleapis.com/auth/gmail.send' : ''), access_type: 'offline', prompt: 'consent',
       state, code_challenge: sha(verifier), code_challenge_method: 'S256' })) url.searchParams.set(key, value);
     return url.toString();
   }
@@ -66,7 +66,8 @@ export function createGmailOAuth({ clientId, clientSecret, redirectUri, vault, f
         code, code_verifier: item.verifier, redirect_uri: redirectUri, grant_type:'authorization_code' }) });
     if (!response.ok) throw Error('Google token exchange failed');
     const tokens = await response.json();
-    if (!tokens.access_token || !tokens.refresh_token || !tokens.scope?.split(' ').includes(SCOPE)) throw Error('Google did not grant required access');
+    if (!tokens.access_token || !tokens.refresh_token || !tokens.scope?.split(' ').some(s=>s===SCOPE||s==='https://www.googleapis.com/auth/gmail.modify')) throw Error('Google did not grant required access');
+    if (enableModify && !tokens.scope.split(' ').includes('https://www.googleapis.com/auth/gmail.modify')) throw Error('Modify permission missing');
     if (enableSend && !tokens.scope.split(' ').includes('https://www.googleapis.com/auth/gmail.send')) throw Error('Send permission missing');
     const profileResponse = await fetchImpl(PROFILE, { headers: { Authorization: `Bearer ${tokens.access_token}` } });
     if (!profileResponse.ok) throw Error('Gmail account verification failed');
@@ -77,8 +78,9 @@ export function createGmailOAuth({ clientId, clientSecret, redirectUri, vault, f
     return { connected: true, email: profile.emailAddress };
   }
   return { start, finish,
-    async accessToken() {
+    async accessToken(permission) {
       const record=await vault.load(); if(!record) throw Error('Gmail not connected');
+      if(permission==='modify'&&(!enableModify||!record.scope?.split(' ').includes('https://www.googleapis.com/auth/gmail.modify')))throw Error('Modify permission missing');
       if(expectedEmail && record.email?.toLowerCase()!==expectedEmail.toLowerCase())throw Error('Configured Gmail account changed');
       if(enableSend && !record.scope?.split(' ').includes('https://www.googleapis.com/auth/gmail.send'))throw Error('Reconnect Gmail with send permission');
       const r=await fetchImpl(TOKEN,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:clientId,client_secret:clientSecret,refresh_token:record.refreshToken,grant_type:'refresh_token'})});

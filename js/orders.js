@@ -1393,7 +1393,7 @@
       ? `<div id="work">${workView()}</div>${signedOff() ? '' : '<div id="handover">' + deliveryView() + '</div>'}`
       : '';
     const officeDetails = office
-      ? contractView() + paymentReadinessView() + settlementView() + (document.getElementById('purMailNav')?card('Komunikace','document','<a class="button secondary" href="/mail-inbox?case='+encodeURIComponent(rec.id)+'&amp;quote='+encodeURIComponent(rec.archiveId||rec.s?.offerVersion?.archiveId||'')+'&amp;reference='+encodeURIComponent(rec.reference||'')+'">Zobrazit přiřazené příchozí zprávy</a>'):'')
+      ? contractView() + paymentReadinessView() + settlementView() + (document.getElementById('purMailNav')?card('Komunikace','document','<a class="button secondary" href="/mail-inbox?case='+encodeURIComponent(rec.id)+'&amp;quote='+encodeURIComponent(rec.archiveId||rec.s?.offerVersion?.archiveId||'')+'&amp;reference='+encodeURIComponent(rec.reference||'')+'">Zobrazit přiřazené příchozí zprávy</a><p><a class="button secondary" href="/mail-business?case='+encodeURIComponent(rec.id)+'&amp;quote='+encodeURIComponent(rec.archiveId||rec.s?.offerVersion?.archiveId||'')+'&amp;reference='+encodeURIComponent(rec.reference||'')+'">Historie a obchodní úkoly</a></p>'):'')
       : '';
     let layout = office
       ? scope + officeDetails + (realization ? '<div class="stack officeRealization">' + realization + '</div>' : '')

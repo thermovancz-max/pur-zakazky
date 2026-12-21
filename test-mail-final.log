@@ -1,0 +1,35 @@
+✔ persistent mail ledger keeps revisions and claims only once (102.232753ms)
+✔ business capture requires confirmation, stable link and account isolation (80.492752ms)
+✔ directory uses actual quote and draft records, deduplicates contacts (0.933397ms)
+✔ live folders, pagination and label isolation (86.328279ms)
+✔ folders, search and custom labels (2.932429ms)
+✔ bulk changes, validation and partial trash result (1.976004ms)
+✔ cloud vault persists encrypted data across adapter instances and clears (108.369617ms)
+✔ settings script compiles and controls exist (20.006057ms)
+✔ MIME addresses, Unicode, attachment, formatting and injection (59.638818ms)
+✔ draft create, update, send and permission gate (4.382041ms)
+✔ reply all excludes own address and supports threading (2.618343ms)
+✔ imports are idempotent and mailbox-specific (15.292946ms)
+✔ draft revision conflict, exact PDF binding, duplicate send intent (1.541058ms)
+✔ Gmail reader enforces label and OAuth state (5.310572ms)
+✔ label-scoped inbox import, replay, explicit case assignment (123.575745ms)
+✔ UI script parses (6.008905ms)
+✔ three panels, unique identifiers and script order (81.973803ms)
+✔ embedded editor sends, unlocks close and removes unload guard (1.345954ms)
+✔ Microsoft OAuth checks state and account, renews and disconnects (13.44681ms)
+✔ Microsoft folder delta imports only allowed folder, persists cursor and deduplicates (98.795185ms)
+✔ Microsoft page script syntax (7.156699ms)
+✔ OAuth uses one-time state, PKCE, and encrypted refresh token vault (61.014565ms)
+✔ OAuth refuses missing refresh token and expired state (1.93888ms)
+✔ offer pilot sends exact PDF once per revision and rejects changed PDF (119.154229ms)
+✔ offer MIME prevents header injection and script parses (5.395048ms)
+✔ pilot HTTP routes require office session and same-origin mutations (249.842239ms)
+✔ thread mapping is account-specific and refuses ambiguous quotes (58.212903ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3030.528215
