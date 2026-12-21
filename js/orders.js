@@ -287,6 +287,7 @@
     const source=PUROrders.snapshot(value,archive.quote);
     source.archiveId=archive.id;
     await refresh();
+    await ensureUnconverted(archive.id);
     intake(source);
   }
   async function accept() {
@@ -324,6 +325,7 @@
  <span><b>${e(c.phase >= 2 && visit(c).from ? visitText(visit(c)) : 'Bez termínu')}</b></span>
  <span class="state${c.phase === 1 ? ' draft' : ''}">${e(stateName(c))}</span></button>`;
   let filters = { query: '', phase: '' }, summaries = null, savedOffers = [];
+  let registerLoading = null, lastWorkspaceRefresh = -Infinity;
   const fold = (str) => String(str || '').toLocaleLowerCase('cs').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const states = {
     offer: 'Nabídka', contract: 'Návrh smlouvy', waiting: 'Bez termínu', planned: 'Naplánováno',
@@ -434,35 +436,48 @@
           ${evidenceEnabled?'<small class="'+(sync.pending?'notSent':'')+'">'+e(sync.text)+'</small>':''}</span>
           ${icon('next',16)}
         </button>${secondary}</div>`;
-    }).join('') || '<p class="empty">' + (rows.length ? 'Zadanému hledání nic neodpovídá.' : offerView ? 'Zatím tu nejsou žádné uložené nabídky.' : 'Zakázka vznikne po vytvoření smlouvy z nabídky.') + '</p>';
+    }).join('') || '<p class="empty">' + (rows.length ? 'Zadanému hledání nic neodpovídá.' :
+      registerLoading === by('entries') ? 'Načítám firemní evidenci…' :
+      offerView ? 'Zatím tu nejsou žádné uložené nabídky.' : 'Zakázka vznikne po vytvoření smlouvy z nabídky.') + '</p>';
     by('entryCount').textContent = count + ' / ' + rows.length;
     if(by('offerExport'))by('offerExport').hidden=!rows.length;
   }
-  async function loadRegister() {
+  function loadRegister({ refreshWorkspace = false } = {}) {
     const target = by('entries');
-    window.purCloud?.flush();
+    if (window.purCloud && (refreshWorkspace || performance.now() - lastWorkspaceRefresh >= 15000)) {
+      lastWorkspaceRefresh = performance.now();
+      window.purCloud.flush();
+    }
     let warning = '';
     try { savedOffers = PURStorage.readArchive(storage); }
     catch { savedOffers = []; warning = 'Uložené nabídky nelze načíst. Původní data zůstala zachována.'; }
-    summaries = null;
+    registerLoading = evidenceEnabled ? target : null;
     jobRows();
-    if (evidenceEnabled) {
-      status('Ověřuji firemní evidenci…');
-      try {
-        const result = await evidenceJson('');
-        if (target !== by('entries')) return;
-        summaries = result.items;
-        status('Firemní evidence načtena');
-        jobRows();
-      } catch (err) {
-        warning = join([warning, err.message, 'Zobrazuji místní záznamy.']);
-        status('Nepodařilo se ověřit firemní verze.', true);
-      }
-    }
-    if (warning && target === by('entries')) {
+    const showWarning = (message) => {
+      if (!message) return;
       by('problem').hidden = false;
-      by('problem').textContent = warning;
-    }
+      by('problem').textContent = message;
+    };
+    showWarning(warning);
+    if (!evidenceEnabled) return;
+    status('Ověřuji firemní evidenci…');
+    const stillVisible = () => !host.hidden && target === by('entries');
+    void (async () => {
+      try {
+        const { items } = await readEvidenceIndex();
+        if (!stillVisible()) return;
+        summaries = items;
+        status('Firemní evidence načtena');
+      } catch (err) {
+        if (!stillVisible()) return;
+        summaries = null;
+        showWarning(join([warning, err.message, 'Zobrazuji místní záznamy.']));
+        status('Nepodařilo se ověřit firemní verze.', true);
+      } finally {
+        if (registerLoading === target) registerLoading = null;
+        if (stillVisible()) jobRows();
+      }
+    })().catch(report);
   }
   function calendarJob(c, date, monthly) {
     const v = visit(c);
@@ -551,12 +566,23 @@
       `<div class="calendarWeek">${days.slice(week * 7, week * 7 + 7).join('')}</div>`
     ).join('') : days.join('');
   }
-  async function refreshCalendar() {
+  let calendarRead = 0;
+  function refreshCalendar() {
     if (!fieldId) renderCalendar();
     remember();
     if (!evidenceEnabled) return;
+    const target = by('calendarDays');
+    const request = ++calendarRead;
+    const current = () => !host.hidden && by('calendarDays') === target && request === calendarRead;
+    const update = loadCalendar(current);
+    // Staff still wait for the server to confirm which assignments are visible.
+    if (fieldId) return update;
+    void update.catch(err => { if (current()) report(err); });
+  }
+  async function loadCalendar(current) {
     const { monthly, monthStart, monthEnd, first, last } = calendarDates();
-    const { items } = await evidenceJson('');
+    const { items } = await (fieldId ? evidenceJson('') : readEvidenceIndex());
+    if (!current()) return;
     if (fieldId) {
       const allowed = new Set(items.map(item => item.id));
       data.cases = data.cases.filter(c => allowed.has(c.id));
@@ -576,6 +602,7 @@
       const cached = calendarEvidence.get(item.id);
       return cached?.version === item.version ? cached : evidenceJson(evidenceRecordPath(item.id));
     }));
+    if (!current()) return;
     calendarEvidence.clear();
     for (const entry of found) calendarEvidence.set(entry.record.id, entry);
     renderCalendar();
@@ -619,7 +646,7 @@
     if (showAllJobs) {
       if(by('filterPhase')){by('filterPhase').value=filters.phase;by('filterPhase').onchange=jobRows;}
       by('find').oninput=jobRows;
-      await loadRegister();
+      loadRegister();
     } else {
       await refreshCalendar();
     }
@@ -648,6 +675,17 @@
     return response;
   }
   const evidenceJson = async (path, options) => (await evidenceRequest(path, options)).json();
+  let evidenceIndexRequest;
+  function readEvidenceIndex() {
+    // Moving between lists and the calendar can share an unfinished office read.
+    return (evidenceIndexRequest ??= evidenceJson('').finally(() => { evidenceIndexRequest = undefined; }));
+  }
+  async function ensureUnconverted(id) {
+    if (!evidenceEnabled) return;
+    const result = await readEvidenceIndex().catch(() => null);
+    if ((result?.items ?? summaries ?? []).some(item => item.archiveId === id))
+      throw Error('Tato nabídka už má smlouvu. Najdete ji v Zakázkách.');
+  }
   const evidenceRecordPath = (id) => '/' + encodeURIComponent(id);
   const evidenceFilePath = (id, fileId) => evidenceRecordPath(id) + '/files/' + encodeURIComponent(fileId);
 
@@ -1947,6 +1985,7 @@
     if (offerView && a.startsWith('ux-remove-')) {
       const id=a.slice('ux-remove-'.length);
       if(!confirm(evidenceEnabled ? 'Smazat tuto nabídku i z firemního seznamu?' : 'Smazat tuto uloženou nabídku? Rozpracovaná kalkulace zůstane beze změny.'))return;
+      await ensureUnconverted(id);
       PURStorage.removeFromArchive(storage,id);
       workspaceChanged();
       renderArchive();close();return loadRegister();
@@ -1999,7 +2038,7 @@
       if (a === 'refresh-register' && by('entries')) {
         await retryLocalJobs();
         await refresh();
-        return loadRegister();
+        return loadRegister({ refreshWorkspace: true });
       }
       if (a === 'retry-job' && rec) return saveEvidence();
       if (a === 'evidence-save' && rec) {

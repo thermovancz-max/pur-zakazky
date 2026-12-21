@@ -59,6 +59,47 @@ const localAccount = (token, id, name) => ({
 });
 const control = (page, action) => page.locator('[data-act="' + action + '"]:visible').last();
 
+async function verifyNavigationWhileLoading(page) {
+  const endpoint = '**/api/evidence';
+  let release, started;
+  let requests = 0;
+  const held = new Promise(resolve => { release = resolve; });
+  const requested = new Promise(resolve => { started = resolve; });
+  const handle = async route => {
+    requests++;
+    started();
+    await held;
+    await route.continue();
+  };
+  await page.route(endpoint, handle);
+  const timeout = 2000;
+  const begin = performance.now();
+  try {
+    await page.locator('#orderList').click();
+    await page.getByRole('heading', { name: 'Zakázky', exact: true }).waitFor({ timeout });
+    const timer = AbortSignal.timeout(timeout);
+    await Promise.race([requested, new Promise((_, reject) => {
+      timer.addEventListener('abort', () => reject(new Error('Seznam nepožádal o načtení evidence.')), { once: true });
+    })]);
+    await control(page, 'list').click({ timeout });
+    await page.locator('#calendarDays').waitFor({ timeout });
+    const period = await page.locator('#periodLabel').innerText();
+    await control(page, 'next-period').click({ timeout });
+    assert.notEqual(await page.locator('#periodLabel').innerText(), period);
+    await control(page, 'previous-period').click({ timeout });
+    assert.equal(await page.locator('#periodLabel').innerText(), period);
+    await page.locator('#uxOffers').click({ timeout });
+    await page.getByRole('heading', { name: 'Nabídky', exact: true }).waitFor({ timeout });
+    await page.locator('#uxOffer').click({ timeout });
+    await page.locator('#workspaceTabs').waitFor({ timeout });
+    assert.equal(requests, 1, 'Přepínání zbytečně spustilo další čtení stejného seznamu.');
+    console.log('Přepínání při čekající evidenci: ' + Math.round(performance.now() - begin) + ' ms za celý průchod.');
+  } finally {
+    release();
+    await page.unroute(endpoint, handle);
+  }
+}
+
 async function localJobs(page) {
   return page.evaluate(() => PUROrders.repository('pur-zakazky-1').all());
 }
@@ -290,6 +331,7 @@ async function run() {
     await a.click('#tab_customer');
     assert.equal(await a.inputValue('#job_customer'), 'Adam Zkušební');
     assert.equal(await a.evaluate(() => PURStorage.readArchive(localStorage).length), 2);
+    await verifyNavigationWhileLoading(a);
     await a.click('#uxOffers');
     assert.deepEqual(await download(a, 'ux-saved-pdf-' + first), firstPdf);
     // The accepted quote has moved to Zakázky. Its original remains separately available in evidence.
@@ -301,7 +343,7 @@ async function run() {
     await a.fill('#find', '');
     await a.click('#orderList');
     await control(a, 'all-jobs').click();
-    await a.waitForSelector('#ordersRoot:not([aria-busy]) #entries');
+    await a.locator('.registerEntry').waitFor();
     assert.equal(await a.locator('.registerEntry').count(), 1);
     if (process.env.PUR_SHOTS) {
       await a.screenshot({ path: path.join(process.env.PUR_SHOTS, 'register.png') });
@@ -388,6 +430,7 @@ async function run() {
     await control(b, 'all-jobs').click();
     await b.fill('#find', 'zkusebni');
     await b.selectOption('#filterPhase', 'done');
+    await b.locator('.registerEntry').waitFor();
     assert.equal(await b.locator('.registerEntry').count(), 1);
     await b.locator('.registerEntry').click();
     await b.waitForSelector('#officeContract');
@@ -420,7 +463,7 @@ async function run() {
     assert.deepEqual(await download(b, 'doc-' + protocol.id), signed);
     await b.click('#orderList');
     await control(b, 'all-jobs').click();
-    await b.waitForSelector('#ordersRoot:not([aria-busy]) #entries');
+    await b.getByText('Místní i firemní změny', { exact: true }).waitFor();
     assert.match(await b.locator('.registerEntry').innerText(), /Místní i firemní změny/);
     await control(b, 'evidence-open-' + local.id).click();
     await b.getByRole('heading', { name: 'Zakázka ve firemní evidenci' }).waitFor();
