@@ -2,7 +2,7 @@
 // A real HTTPS form submission must retain its browser-supplied Origin.
 // npm run build followed by node tests/preview-browser.cjs (Playwright, Chromium and OpenSSL).
 const { chromium } = require('playwright');
-const { randomBytes } = require('node:crypto');
+const { createHash, randomBytes } = require('node:crypto');
 const fs = require('node:fs'),
   path = require('node:path'),
   os = require('node:os');
@@ -50,7 +50,17 @@ const { once } = require('node:events');
   await once(server, 'listening');
   const origin = 'https://127.0.0.1:' + server.address().port;
   const password = randomBytes(30).toString('hex');
-  const app = preview(worker, { origin, password });
+  const fieldPassword = randomBytes(32).toString('base64url');
+  const app = preview(worker, {
+    origin,
+    password,
+    archive: { list: async () => [] },
+    applicators: [{
+      id: 'preview-applicator',
+      name: 'Ukázkový aplikátor',
+      digest: createHash('sha256').update(fieldPassword).digest('hex'),
+    }],
+  });
   const postOrigins = [];
   server.on('request', (req, res) => {
     if (req.method === 'POST') postOrigins.push(req.headers.origin);
@@ -66,6 +76,7 @@ const { once } = require('node:events');
     );
     await p.goto(origin + '/login');
     assert.equal(p.url(), origin + '/');
+    await p.getByRole('heading', { name: 'Obchoďák', exact: true }).waitFor();
     async function submit(value, code) {
       await p.fill('#password', value);
       const [resp] = await Promise.all([
@@ -94,7 +105,22 @@ const { once } = require('node:events');
     await p.waitForSelector('#password');
     assert.equal(postOrigins.at(-1), origin);
     assert.equal((await p.request.get(origin + '/js/calculator.js')).status(), 401);
-    console.log('HTTPS login, calculator, jobs, logout, protected assets OK');
+    await p.setViewportSize({ width: 360, height: 740 });
+    await p.getByRole('link', { name: 'Aplikátor', exact: true }).click();
+    assert.equal(p.url(), origin + '/aplikator');
+    await p.getByRole('heading', { name: 'Aplikátor', exact: true }).waitFor();
+    assert.equal(await p.getByLabel('Heslo', { exact: true }).count(), 1);
+    assert.equal(await p.getByText('THERMOVAN · TESTOVACÍ VERZE').count(), 0);
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await p.getByRole('link', { name: 'Obchoďák', exact: true }).click();
+    assert.equal(p.url(), origin + '/');
+    await p.getByRole('link', { name: 'Aplikátor', exact: true }).click();
+    await p.getByLabel('Heslo', { exact: true }).fill(fieldPassword);
+    await p.getByRole('button', { name: 'Přihlásit se', exact: true }).click();
+    await p.getByRole('heading', { name: 'Kalendář realizací' }).waitFor();
+    assert.equal((await p.request.get(origin + '/api/workspace')).status(), 403);
+    assert.equal(postOrigins.at(-1), origin);
+    console.log('HTTPS login, role switch, mobile layout, calendar and protected assets OK');
   } finally {
     await browser?.close();
     server.close();
