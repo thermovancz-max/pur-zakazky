@@ -32,6 +32,13 @@ const cookie = '__Host-pur_preview';
 const login = readFileSync(new URL('./preview/login.html', import.meta.url), 'utf8');
 const logout =
   '<form method="post" action="/logout" style="margin:0"><button class="btn" type="submit">Odhlásit</button></form>';
+// Use the canonical workspace header, with route links instead of SPA buttons.
+const workspaceHeader = readFileSync(new URL('./index.html', import.meta.url), 'utf8').split('<div id="uxTop">')[1].split('<dialog id="uxConfirm"')[0];
+function mailHeader() {
+  let html = '<div id="uxTop">' + workspaceHeader;
+  html = html.replace(/<nav aria-label="Hlavní navigace">[\s\S]*?<\/nav>/, '<nav aria-label="Hlavní navigace"><a id="purMailNav" href="/mail-client" aria-current="page">Pošta</a><a href="/#nabidky">Nabídky</a><a href="/#zakazky/seznam">Zakázky</a><a href="/#zakazky">Kalendář</a></nav>');
+  return html.replace(/<button id="settingsBtn"[^>]*>.*?<\/button>/, '<a href="/?settings=1#nabidky">Nastavení firmy</a>').replace(/<button id="uxCalendar"[^>]*>.*?<\/button>/, '').replace('<small id="accountStatus"></small>', '<small id="accountStatus">Gmail · poštovní centrum</small>').replace('<!-- office-logout -->', '<a href="/mail-settings">Nastavení Gmailu</a><a href="/mail-microsoft">Microsoft 365</a>'+logout);
+}
 const safeHeaders = {
   'Cache-Control': 'private, no-store',
   'X-Robots-Tag': 'noindex, nofollow',
@@ -365,7 +372,7 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         if(url.pathname==='/api/mail/client/action'){if(!post)return send(405);try{const body=await bodyOf(req,16384);if(!body)return send(413);const {ids,action,label}=JSON.parse(body.toString());const data=await mailboxAction({oauth:gmailOAuth,ids,action,label});return send(200,JSON.stringify(data),{...headers,'Content-Type':'application/json'});}catch{return send(400,'',headers);}}
         if (req.method !== 'GET') return send(405);
         if(url.pathname==='/api/mail/client/labels'){try{return send(200,JSON.stringify(await mailboxLabels({oauth:gmailOAuth})),{...headers,'Content-Type':'application/json'});}catch{return send(400,'',headers);}}
-        if(url.pathname==='/mail-client') return send(200,clientPage,{...headers,'Content-Type':'text/html; charset=utf-8'});
+        if(url.pathname==='/mail-client') return send(200,clientPage.replace(/<header>[\s\S]*?<\/header>/,mailHeader()),{...headers,'Content-Type':'text/html; charset=utf-8'});
         if(url.pathname==='/mail-client.js') return send(200,clientScript,{...headers,'Content-Type':'text/javascript; charset=utf-8'});
         try { const data=await mailbox({oauth:gmailOAuth,folder:url.searchParams.get('folder'),pageToken:url.searchParams.get('pageToken'),q:url.searchParams.get('q')||''});return send(200,JSON.stringify(data),{...headers,'Content-Type':'application/json'}); } catch {return send(400,'',{...headers});}
       }
