@@ -73,11 +73,14 @@
     let storage;
     let storageReadable = false;
     const server = options.mapyConfig?.server === true;
+    const serverSession = server && document.documentElement?.hasAttribute('data-protected');
     const sharedKey = server ? '' : sharedKeyFor(options.mapyConfig, options.location);
     const sharedAccess = server || Boolean(sharedKey);
     let personalKey = '';
     const canRoute = () => Boolean(personalKey) || sharedAccess;
-    const requestOptions = task => ({ apiKey: task.key, viaServer: server && !task.key, signal: task.controller.signal });
+    const requestOptions = task => ({
+      apiKey: task.key, viaServer: server && !task.key, serverSession, signal: task.controller.signal,
+    });
     let possiblyStoredKey = false;
     let keyStatus = '';
     let generation = 0;
