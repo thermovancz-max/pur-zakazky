@@ -1,7 +1,16 @@
+import {microsoftOAuth,microsoftInbox} from './mail/microsoft.mjs';
+import {msPage,msScript} from './mail/microsoft-ui.mjs';
+import {offerMail} from './mail/offer-mail.mjs';
+import {offerPage,offerScript} from './mail/offer-ui.mjs';
+import {createInbox} from './mail/inbox.mjs';
+import {inboxPage,inboxScript} from './mail/inbox-ui.mjs';
 // Private Render preview. The static calculator and its local offline copy keep their own entry points.
 import { createServer } from 'node:http';
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import { fieldArchive } from './integrations/field-archive.mjs';
+import { createGmailOAuth, secretMatches } from './mail/oauth.mjs';
+import { cloudVault } from './mail/cloud-vault.mjs';
+import { mailSettingsPage, mailSettingsScript } from './mail/settings.mjs';
 import { pathToFileURL } from 'node:url';
 import { readFileSync } from 'node:fs';
 import {
@@ -193,7 +202,7 @@ function loginForm(fieldEntry, fieldEnabled) {
     .replace('<!--action-->', fieldEntry ? '/aplikator' : '/login');
 }
 
-export function preview(worker, { password, origin, mapKey, archive, applicators = [] }) {
+export function preview(worker, { password, origin, mapKey, archive, applicators = [], gmailOAuth, gmailAdminSecret, inbox, offersMail, msOAuth, msInbox, msAdminSecret }) {
   if (!password || password.trim().length < 20) throw Error('Nastavte PUR_TEST_PASSWORD (alespoň 20 znaků).');
   if (!origin || new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin) {
     throw Error('Chybí HTTPS adresa služby.');
@@ -271,6 +280,97 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         sessions.set(token, { end: now + lifetime * 1000, workerId: account?.id });
         return redirect(token, lifetime, account ? '/aplikator' : '/');
       }
+      if (url.pathname === '/mail-microsoft' || url.pathname === '/mail-microsoft.js' || url.pathname.startsWith('/api/mail/microsoft/')) {
+        if(!msOAuth)return send(404);
+        const action=url.pathname.split('/').pop();
+        if(action==='callback'&&req.method==='GET') {
+          const state=url.searchParams.get('state');
+          const c=(req.headers.cookie||'').split(/;\s*/).find(x=>x.startsWith('__Host-pur_ms='))?.slice('__Host-pur_ms='.length);
+          const parts=c?.split('.')||[];const active=sessions.get(parts[1]);
+          if(!secretMatches(state,parts[0])||!active||active.workerId||active.end<=now)return send(403);
+          try{await msOAuth.finish({state,code:url.searchParams.get('code'),session:parts[1]});return send(303,'',{Location:'/mail-microsoft','Set-Cookie':'__Host-pur_ms=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0'});}catch{return send(400);}
+        }
+        if(!session||session.workerId)return send(403);
+        if(req.method==='GET'&&url.pathname==='/mail-microsoft')return send(200,msPage,{'Content-Type':'text/html; charset=utf-8'});
+        if(req.method==='GET'&&url.pathname==='/mail-microsoft.js')return send(200,msScript,{'Content-Type':'text/javascript; charset=utf-8'});
+        try{let result;
+          if(req.method==='GET'&&action==='status')result=await msOAuth.status();
+          else if(req.method==='GET'&&action==='list'&&msInbox)result=await msInbox.list(Number(url.searchParams.get('offset')||0));
+          else if(post&&action==='sync'&&msInbox)result=await msInbox.sync();
+          else if(post&&['start','disconnect','link'].includes(action)){
+            const body=await bodyOf(req,4096);if(!body)return send(413);const d=JSON.parse(body.toString());
+            if(action==='link'&&msInbox)result=await msInbox.link(d.key,d.revision,d.caseId);
+            else {if(!secretMatches(d.adminSecret,msAdminSecret))return send(403);
+              if(action==='start'){const authorizationUrl=msOAuth.start(id),state=new URL(authorizationUrl).searchParams.get('state');return send(200,JSON.stringify({authorizationUrl}),{'Content-Type':'application/json','Set-Cookie':'__Host-pur_ms='+state+'.'+id+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=600'});}
+              if(action!=='disconnect')return send(405);await msOAuth.disconnect();result={connected:false};}
+          }else return send(405);
+          return send(200,JSON.stringify(result),{'Content-Type':'application/json'});
+        }catch(e){return send(e.code==='CONFLICT'?409:400);}
+      }
+      if (url.pathname === '/mail-offers' || url.pathname === '/mail-offers.js' || url.pathname.startsWith('/api/mail/offers/')) {
+        if (!session || session.workerId || !offersMail) return send(403);
+        if (req.method==='GET' && url.pathname==='/mail-offers')return send(200,offerPage,{'Content-Type':'text/html; charset=utf-8'});
+        if (req.method==='GET' && url.pathname==='/mail-offers.js')return send(200,offerScript,{'Content-Type':'text/javascript; charset=utf-8'});
+        try {let result;const action=url.pathname.split('/').pop();
+          if(req.method==='GET'&&action==='list')result=await offersMail.offers();
+          else if(req.method==='GET'&&action==='get')result=await offersMail.get(url.searchParams.get('id'));
+          else if(req.method==='GET'&&action==='status')result=await offersMail.status(url.searchParams.get('id'),Number(url.searchParams.get('revision')));
+          else if(post&&['create','save','send'].includes(action)){const body=await bodyOf(req,50000);if(!body)return send(413);const d=JSON.parse(body.toString());result=action==='create'?await offersMail.create(d.quoteId):action==='save'?await offersMail.save(d.id,d.revision,d):await offersMail.send(d.id,d.revision);}
+          else return send(405);return send(200,JSON.stringify(result),{'Content-Type':'application/json'});
+        }catch(e){return send(e.code==='CONFLICT'?409:400);}
+      }
+      if (url.pathname === '/mail-inbox' || url.pathname === '/mail-inbox.js' || url.pathname.startsWith('/api/mail/inbox/')) {
+        if (!session || session.workerId || !inbox) return send(403);
+        if (req.method === 'GET' && url.pathname === '/mail-inbox') return send(200,inboxPage,{'Content-Type':'text/html; charset=utf-8'});
+        if (req.method === 'GET' && url.pathname === '/mail-inbox.js') return send(200,inboxScript,{'Content-Type':'text/javascript; charset=utf-8'});
+        try {
+          let result;
+          if (req.method==='GET' && url.pathname.endsWith('/list')) result=await inbox.list(Number(url.searchParams.get('offset')||0));
+          else if (post && url.pathname.endsWith('/sync')) result=await inbox.sync();
+          else if (post && url.pathname.endsWith('/link')) {const body=await bodyOf(req,4096);if(!body)return send(413);const d=JSON.parse(body.toString());result=await inbox.link(d.key,d.revision,d.caseId);}
+          else return send(405);
+          return send(200,JSON.stringify(result),{'Content-Type':'application/json'});
+        } catch(e){return send(e.code==='CONFLICT'?409:400);}
+      }
+      if (url.pathname === '/mail-settings' || url.pathname === '/mail-settings.js') {
+        if (!session || session.workerId || !gmailOAuth) return send(403);
+        if (req.method !== 'GET') return send(405);
+        return send(200,url.pathname.endsWith('.js')?mailSettingsScript:mailSettingsPage,{'Content-Type':url.pathname.endsWith('.js')?'text/javascript; charset=utf-8':'text/html; charset=utf-8'});
+      }
+      // Mail OAuth is opt-in and restricted to office sessions with a separate admin secret.
+      if (url.pathname.startsWith('/api/mail/google/')) {
+        if (!gmailOAuth) return send(404);
+        // OAuth returns from Google as a cross-site navigation; SameSite=Strict
+        // deliberately withholds the office cookie. One-time state authenticates callback.
+        if (url.pathname !== '/api/mail/google/callback' && (!session || session.workerId)) return send(403);
+        if (url.pathname === '/api/mail/google/status' && req.method === 'GET') {
+          return send(200, JSON.stringify(await gmailOAuth.status()), { 'Content-Type': 'application/json' });
+        }
+        if (['/api/mail/google/start','/api/mail/google/disconnect'].includes(url.pathname) && post) {
+          if (req.headers.origin !== origin || req.headers['content-type']?.split(';')[0] !== 'application/json') return send(403);
+          const body = await bodyOf(req, 2048);
+          if (!body) return send(413);
+          let input;
+          try { input = JSON.parse(body.toString('utf8')); } catch { return send(400); }
+          if (!secretMatches(input?.adminSecret, gmailAdminSecret)) return send(403);
+          if(url.pathname.endsWith('/disconnect')) {await gmailOAuth.disconnect();return send(200,'{"connected":false}',{'Content-Type':'application/json'});}
+          const authorizationUrl=gmailOAuth.start(id);
+          const state=new URL(authorizationUrl).searchParams.get('state');
+          return send(200, JSON.stringify({authorizationUrl}), { 'Content-Type': 'application/json', 'Set-Cookie': '__Host-pur_oauth='+state+'.'+id+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=600' });
+        }
+        if (url.pathname === '/api/mail/google/callback' && req.method === 'GET') {
+          const state=url.searchParams.get('state');
+          const callbackCookie=(req.headers.cookie||'').split(/;\s*/).find(x=>x.startsWith('__Host-pur_oauth='))?.slice('__Host-pur_oauth='.length);
+          const parts=callbackCookie?.split('.')||[];const active=sessions.get(parts[1]);
+          if (!secretMatches(state,parts[0]) || !active || active.workerId || active.end<=now || session?.workerId) return send(403);
+          if (url.searchParams.has('error')) return send(400, 'Google access denied');
+          try {
+            await gmailOAuth.finish({ state: url.searchParams.get('state'), code: url.searchParams.get('code'), sessionId: parts[1] });
+            return send(303, '', { Location: '/mail-settings', 'Set-Cookie':'__Host-pur_oauth=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0' });
+          } catch { return send(400, 'Google authorization failed. Reconnect from office.'); }
+        }
+        return send(405);
+      }
       if (!session) {
         if (isEvidence) return evidenceError(send, 'SESSION_EXPIRED');
         return req.method === 'GET' && (url.pathname === '/' || fieldEntry) ? show() : send(401);
@@ -322,7 +422,7 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         const html = (await result.text())
           .replace('<html lang="cs">', '<html lang="cs" data-protected' + (archive ? ' data-evidence' : '') +
             (archive?.workspace ? ' data-workspace' : '') + roster + '>')
-          .replace('<!-- office-logout -->', logout);
+          .replace('<!-- office-logout -->', (msOAuth ? '<a class="btn" href="/mail-microsoft">Microsoft 365</a>' : '') + (offersMail ? '<a class="btn" href="/mail-offers">Odeslat nabídku</a>' : '') + (inbox ? '<a class="btn" href="/mail-inbox">Poptávky z e-mailu</a>' : '') + (gmailOAuth ? '<a class="btn" href="/mail-settings">Nastavení e-mailu</a>' : '') + logout);
         return send(200, html, output);
       }
       if (!mapKey && url.pathname === '/js/mapy-config.js')
@@ -339,12 +439,30 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { default: worker } = await import('./dist/worker.mjs');
   const endpoint = process.env.PUR_STORAGE_URL;
   const secret = process.env.PUR_STORAGE_SECRET;
+  const archive = endpoint && secret ? googleArchive({ endpoint, secret }) : undefined;
+  const gmailOAuth = process.env.PUR_GMAIL_CLIENT_ID && process.env.PUR_GMAIL_CLIENT_SECRET &&
+      process.env.PUR_GMAIL_VAULT_KEY && archive && process.env.PUR_GMAIL_EXPECTED_EMAIL &&
+      process.env.PUR_GMAIL_ADMIN_SECRET ? createGmailOAuth({
+        clientId: process.env.PUR_GMAIL_CLIENT_ID,
+        clientSecret: process.env.PUR_GMAIL_CLIENT_SECRET,
+        redirectUri: `${process.env.RENDER_EXTERNAL_URL}/api/mail/google/callback`,
+        expectedEmail: process.env.PUR_GMAIL_EXPECTED_EMAIL,
+        enableSend: Boolean(process.env.PUR_GMAIL_PILOT_RECIPIENT),
+        vault: cloudVault({ archive, key: process.env.PUR_GMAIL_VAULT_KEY }),
+      }) : undefined;
+  const msOAuth = archive && process.env.PUR_MS_TENANT_ID && process.env.PUR_MS_CLIENT_ID && process.env.PUR_MS_CLIENT_SECRET && process.env.PUR_MS_EXPECTED_EMAIL && process.env.PUR_MS_ADMIN_SECRET && process.env.PUR_MS_VAULT_KEY ? microsoftOAuth({tenant:process.env.PUR_MS_TENANT_ID,clientId:process.env.PUR_MS_CLIENT_ID,clientSecret:process.env.PUR_MS_CLIENT_SECRET,expectedEmail:process.env.PUR_MS_EXPECTED_EMAIL,redirectUri:process.env.RENDER_EXTERNAL_URL+'/api/mail/microsoft/callback',vault:cloudVault({archive,key:process.env.PUR_MS_VAULT_KEY,provider:'microsoft'})}) : undefined;
   const app = preview(worker, {
     password: process.env.PUR_TEST_PASSWORD,
     applicators: JSON.parse(process.env.PUR_APPLICATORS || '[]'),
     origin: process.env.RENDER_EXTERNAL_URL,
     mapKey: process.env.MAPY_API_KEY,
-    archive: endpoint && secret ? googleArchive({ endpoint, secret }) : undefined,
+    archive,
+    gmailAdminSecret: process.env.PUR_GMAIL_ADMIN_SECRET,
+    gmailOAuth,
+    msOAuth, msAdminSecret:process.env.PUR_MS_ADMIN_SECRET,
+    msInbox: msOAuth && process.env.PUR_MS_FOLDER_ID ? microsoftInbox({archive,oauth:msOAuth,account:process.env.PUR_MS_EXPECTED_EMAIL,folderId:process.env.PUR_MS_FOLDER_ID}) : undefined,
+    offersMail: gmailOAuth && process.env.PUR_GMAIL_PILOT_RECIPIENT ? offerMail({archive,oauth:gmailOAuth,account:process.env.PUR_GMAIL_EXPECTED_EMAIL,allowedRecipient:process.env.PUR_GMAIL_PILOT_RECIPIENT}) : undefined,
+    inbox: gmailOAuth && process.env.PUR_GMAIL_LABEL_ID ? createInbox({archive,oauth:gmailOAuth,labelId:process.env.PUR_GMAIL_LABEL_ID,account:process.env.PUR_GMAIL_EXPECTED_EMAIL}) : undefined,
   });
   app.listen(Number(process.env.PORT || 10000), '0.0.0.0');
   process.on('SIGTERM', () => app.close());

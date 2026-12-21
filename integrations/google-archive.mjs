@@ -278,5 +278,5 @@ export function googleArchive({ endpoint, secret, fetchImpl = globalThis.fetch }
       throw failure('INTEGRITY');
     return { versions };
   }
-  return { get, save, list, file, stage, workspace, saveWorkspace, reserveOfferNumber, quotePdf, requestId: randomUUID };
+  return { get, save, list, file, stage, workspace, saveWorkspace, reserveOfferNumber, quotePdf, mailList: (scope,offset) => call('mailList',{scope,offset}), mailGet: key => call('mailGet', {key}), mailSave: (key, expectedVersion, value) => call('mailSave', {key, expectedVersion, value}), mailPrepare: (draftKey, draftRevision) => call('mailPrepare', {key: 'attempt:' + draftKey.slice(6) + '-' + draftRevision, draftKey, draftRevision}), mailClaim: key => call('mailClaim', {key}), mailResolve: (key,status,providerId) => call('mailResolve', {key,status,providerId}), requestId: randomUUID };
 }

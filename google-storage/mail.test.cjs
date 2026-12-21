@@ -1,0 +1,22 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {memoryGoogle}=require('./memory-google.cjs');
+test('persistent mail ledger keeps revisions and claims only once',async()=>{
+ const g=memoryGoogle();g.ctx.setup();
+ const {googleArchive}=await import('../integrations/google-archive.mjs');
+ const options={endpoint:'https://script.google.com/macros/s/test/exec',secret:g.values.get('PUR_STORAGE_SECRET'),fetchImpl:g.fetchImpl};
+ const a=googleArchive(options), b=googleArchive(options);
+ const draft={to:'test@example.invalid',subject:'N0001 V01',text:'test',pdfId:'pdf-v1'};
+ assert.equal((await a.mailSave('draft:d1',0,draft)).revision,1);
+ await assert.rejects(()=>b.mailSave('draft:d1',0,draft),{code:'CONFLICT'});
+ const prepared=await a.mailPrepare('draft:d1',1);
+ await b.mailSave('draft:d1',1,{...draft,pdfId:'pdf-v2'});
+ assert.deepEqual(await b.mailPrepare('draft:d1',1),prepared);
+ const claims=await Promise.all([a.mailClaim('attempt:d1-1'),b.mailClaim('attempt:d1-1')]);
+ assert.equal(claims.filter(x=>x.claimed).length,1);
+ await a.mailResolve('attempt:d1-1','uncertain');
+ assert.equal((await b.mailClaim('attempt:d1-1')).claimed,false);
+ await b.mailResolve('attempt:d1-1','sent','provider-id');
+ assert.equal((await googleArchive(options).mailGet('attempt:d1-1')).value.snapshot.pdfId,'pdf-v1');
+ await assert.rejects(()=>a.mailSave('attempt:d1-1',3,{}),{code:'INVALID'});
+});

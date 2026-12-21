@@ -131,7 +131,7 @@ function doPost(e) {
     const secret = props.getProperty('PUR_STORAGE_SECRET');
     check_(secret && secret.trim().length >= 32 && req && req.secret === secret, 'UNAUTHORIZED');
     check_(
-      ['save', 'stage', 'list', 'get', 'file', 'workspace', 'saveWorkspace', 'workspaceQuotePdf', 'reserveOfferNumber'].includes(
+      ['save', 'stage', 'list', 'get', 'file', 'workspace', 'saveWorkspace', 'workspaceQuotePdf', 'reserveOfferNumber', 'mailGet', 'mailSave', 'mailPrepare', 'mailClaim', 'mailResolve', 'mailList'].includes(
         req.action
       )
     );
@@ -140,6 +140,7 @@ function doPost(e) {
       const db = open_(props, false);
       if (['workspace', 'saveWorkspace', 'workspaceQuotePdf', 'reserveOfferNumber'].includes(req.action))
         return executeWorkspace_(openWorkspace_(props, db.book), req, db, props);
+      if (req.action.indexOf('mail') === 0) return executeMail_(props, db.book, req);
       return execute_(db, req);
     });
   } catch (err) {
@@ -988,4 +989,67 @@ function addFile_(db, catalog, id, f) {
   const row = [id, f.id, file.getId(), f.mimeType, f.bytes.length, f.hash, new Date().toISOString()];
   put_(db.files, db.files.getLastRow() + 1, [row]);
   catalog.push(row);
+}
+
+// Separate mail ledger. All actions run under the existing script-wide lock.
+function executeMail_(props, book, req) {
+  const header = ['key','revision','json'];
+  let tab = book.getSheetByName('MailLedger');
+  const ready = props.getProperty('PUR_MAIL_READY') === '1';
+  if (!tab && !ready) tab = book.insertSheet('MailLedger');
+  check_(tab, 'INTEGRITY');
+  if (!ready && !tab.getLastRow()) put_(tab, 1, [header]);
+  check_(tab.getRange(1,1,1,3).getValues()[0].join('|') === header.join('|'), 'INTEGRITY');
+  if (!ready) { SpreadsheetApp.flush(); props.setProperty('PUR_MAIL_READY','1'); }
+  const rows = rows_(tab,3);
+  function lookup(key) {
+    const i = rows.findIndex(r => r[0] === key);
+    return i < 0 ? null : { row:i+2, revision:Number(rows[i][1]), value:JSON.parse(rows[i][2]) };
+  }
+  function write(key, old, value) {
+    const json = JSON.stringify(value);
+    check_(json.length <= 40000, 'TOO_LARGE');
+    const revision = old ? old.revision+1 : 1;
+    put_(tab, old ? old.row : tab.getLastRow()+1, [[key,revision,json]]);
+    SpreadsheetApp.flush();
+    return {ok:true,revision,value};
+  }
+  if (req.action === 'mailList') {
+    check_(typeof req.scope === 'string' && /^[a-f0-9]{64}$/.test(req.scope));
+    check_(Number.isSafeInteger(req.offset) && req.offset >= 0);
+    const items = rows.filter(r => String(r[0]).startsWith('message:')).map(r=>JSON.parse(r[2])).filter(v=>v.scope===req.scope);
+    const page=items.slice(req.offset,req.offset+25).map(v=>{const l=lookup('link:'+v.key.slice(8));return Object.assign({},v,{link:l && l.value.scope===req.scope?l.value:null,linkRevision:l?l.revision:0});});
+    return {ok:true,items:page,nextOffset:req.offset+25<items.length?req.offset+25:null};
+  }
+  const key = req.key;
+  check_(typeof key === 'string' && /^(draft|message|sync|link|attempt):[A-Za-z0-9_-]{1,160}$/.test(key));
+  const current = lookup(key);
+  if (req.action === 'mailGet') return {ok:true,revision:current ? current.revision:0,value:current ? current.value:null};
+  if (req.action === 'mailSave') {
+    check_(!key.startsWith('attempt:') && req.value && typeof req.value === 'object' && !Array.isArray(req.value));
+    check_(Number.isSafeInteger(req.expectedVersion) && req.expectedVersion === (current ? current.revision:0),'CONFLICT',current ? current.revision:0);
+    return write(key,current,req.value);
+  }
+  check_(key.startsWith('attempt:'));
+  if (req.action === 'mailPrepare') {
+    const draftKey = req.draftKey;
+    check_(typeof draftKey === 'string' && /^draft:[A-Za-z0-9_-]{1,120}$/.test(draftKey));
+    check_(Number.isSafeInteger(req.draftRevision) && req.draftRevision > 0);
+    check_(key === 'attempt:' + draftKey.slice(6) + '-' + req.draftRevision);
+    if (current) return {ok:true,revision:current.revision,value:current.value};
+    const draft = lookup(draftKey);
+    check_(draft && draft.revision === req.draftRevision,'CONFLICT');
+    check_(draft.value.to && draft.value.subject && draft.value.text);
+    return write(key,null,{status:'prepared',draftKey,draftRevision:req.draftRevision,snapshot:draft.value});
+  }
+  check_(current,'NOT_FOUND');
+  if (req.action === 'mailClaim') {
+    if (current.value.status !== 'prepared') return {ok:true,claimed:false,value:current.value};
+    const result = write(key,current,Object.assign({},current.value,{status:'transmitting'}));
+    return Object.assign(result,{claimed:true});
+  }
+  check_(req.action === 'mailResolve' && ['transmitting','uncertain'].includes(current.value.status));
+  check_(['uncertain','sent'].includes(req.status));
+  check_(req.status !== 'sent' || (typeof req.providerId === 'string' && req.providerId.length > 0 && req.providerId.length <= 300));
+  return write(key,current,Object.assign({},current.value,{status:req.status,providerId:req.status === 'sent' ? req.providerId:null}));
 }

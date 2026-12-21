@@ -1,0 +1,17 @@
+name: PUR pilot tests
+on:
+  push:
+    branches: ['pilot-email-2026']
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node --test tests/*.test.cjs google-storage/*.test.cjs
