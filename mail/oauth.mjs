@@ -87,6 +87,7 @@ export function createGmailOAuth({ clientId, clientSecret, redirectUri, vault, f
       if(!r.ok) throw Error('Gmail authorization unavailable'); const t=await r.json(); if(!t.access_token)throw Error('Missing access token'); return t.access_token;
     },
     async disconnect() { const record=await vault.load(); if(!record)return; const r=await fetchImpl('https://oauth2.googleapis.com/revoke',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({token:record.refreshToken})}); if(!r.ok)throw Error('Google revocation failed'); await vault.clear(); pending.clear(); },
+    async cacheIdentity() {const r=await vault.load();return r?String(r.email)+":"+String(r.connectedAt):null;},
     async status() { const record = await vault.load(); return record ? { connected:true } : { connected:false }; } };
 }
 

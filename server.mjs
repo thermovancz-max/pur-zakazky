@@ -374,7 +374,8 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         if(url.pathname==='/api/mail/client/action'){if(!post)return send(405);try{const body=await bodyOf(req,16384);if(!body)return send(413);const {ids,action,label}=JSON.parse(body.toString());const data=await mailboxAction({oauth:gmailOAuth,ids,action,label});return send(200,JSON.stringify(data),{...headers,'Content-Type':'application/json'});}catch{return send(400,'',headers);}}
         if (req.method !== 'GET') return send(405);
         if(url.pathname==='/api/mail/client/labels'){try{return send(200,JSON.stringify(await mailboxLabels({oauth:gmailOAuth})),{...headers,'Content-Type':'application/json'});}catch{return send(400,'',headers);}}
-        if(url.pathname==='/mail-client') return send(200,clientPage.replace(/<header>[\s\S]*?<\/header>/,mailHeader()),{...headers,'Content-Type':'text/html; charset=utf-8'});
+        if(url.pathname==='/mail-client'){let cacheKey='';try{const identity=await gmailOAuth.cacheIdentity();if(identity)cacheKey=tokenDigest('mail-cache-v1:'+id+':'+identity);}catch{} return send(200,clientPage.replace(/<header>[\s\S]*?<\/header>/,mailHeader()).replace('<meta charset="utf-8">','<meta charset="utf-8"><meta name="pur-mail-cache" content="'+cacheKey+'">'),{...headers,'Content-Type':'text/html; charset=utf-8'});
+        }
         if(url.pathname==='/mail-client.js') return send(200,clientScript,{...headers,'Content-Type':'text/javascript; charset=utf-8'});
         try { const data=await mailbox({oauth:gmailOAuth,folder:url.searchParams.get('folder'),pageToken:url.searchParams.get('pageToken'),q:url.searchParams.get('q')||''});return send(200,JSON.stringify(data),{...headers,'Content-Type':'application/json'}); } catch {return send(400,'',{...headers});}
       }
