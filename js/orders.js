@@ -4,6 +4,7 @@
   const host = document.getElementById('ordersRoot');
   const root = host.attachShadow({ mode: 'open' });
   const demo = document.documentElement.hasAttribute('data-example');
+  const protectedView = document.documentElement.hasAttribute('data-protected');
   const fieldId = document.documentElement.dataset.field || '';
   const staff = JSON.parse(decodeURIComponent(document.documentElement.dataset.crew || '[]'));
   const clientView = () => !fieldId && clientMode;
@@ -16,7 +17,7 @@
 <header class="top"><div class="topinner">
 <div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M2 10 16 3 30 10 16 17Z" fill="currentColor"/><path d="m2 16 14 7 14-7M2 22l14 7 14-7"/></svg><b>PUR</b><span id="orderArea">Zakázky</span></div>
  <nav class="topend" aria-label="Hlavní navigace">${applicatorDemo || fieldId ? '' : '<button class="button ghost" type="button" data-act="quote">Kalkulačka</button><button class="button ghost" type="button" data-act="jobs-home" id="registerBtn">Zakázky</button>'}<button class="button ghost" type="button" data-act="list" id="listBtn">Kalendář</button>${fieldId ? '<form method="post" action="/logout"><button type="submit" class="button ghost">Odhlásit</button></form>' : ''}</nav></div></header>
-<main id="stage"></main><footer class="bottom"><span id="local" role="status"></span><span>${evidenceEnabled ? 'Zkušební provoz · Používejte smyšlené údaje.' : demo ? 'Ukázka · Použijte smyšlené údaje a zkušební podpis.' : 'Místní verze · Data a soubory jsou jen v tomto prohlížeči.'}</span></footer>
+<main id="stage"></main><footer class="bottom"><span id="local" role="status"></span>${protectedView ? '' : '<span>Data a soubory zůstávají v tomto prohlížeči.</span>'}</footer>
 <dialog id="sheet" aria-labelledby="modalHeading"><div id="modal"></div></dialog>`;
   const by = (id) => root.getElementById(id);
   const sheet = by('sheet');
@@ -230,7 +231,7 @@
     if (!fieldId) {
       root.querySelector('.top').hidden = true;
       if (workerCalendar && !by('uxBack')) by('stage').insertAdjacentHTML('beforebegin',
-        '<div id="uxBack" class="uxBack"><strong>Náhled aplikátora</strong>'+btn('ux-exit','Zpět do zakázek')+'</div>');
+        '<div id="uxBack" class="uxBack">'+btn('ux-exit','Zpět do zakázek')+'</div>');
       if (!workerCalendar) by('uxBack')?.remove();
     }
     const register = by('registerBtn');
@@ -623,7 +624,7 @@
       <div class="calendarModes" role="group" aria-label="Zobrazení zakázek">
       <button class="button small" type="button" data-act="all-jobs" aria-pressed="${showAllJobs}">Seznam</button>
       <button class="button small" type="button" data-act="list" aria-pressed="${!showAllJobs}">Kalendář</button></div>
-      ${!showAllJobs?btn('worker-calendar','Náhled aplikátora','link'):''}</div>`}</div>
+      ${!showAllJobs && !protectedView ? btn('worker-calendar','Náhled aplikátora','link') : ''}</div>`}</div>
       <div id="problem" role="alert" class="failure" tabindex="-1" hidden></div>
       ${showAllJobs ? `<section class="card register"><div class="cardhead registerTools">
       <input id="find" aria-label="Hledat ${offerView?'nabídku':'zakázku'}" type="search" value="${e(filters.query)}" placeholder="Zákazník, číslo nebo místo">
@@ -1087,7 +1088,7 @@
     if (!office) return docs || pending
       ? `<details id="jobExtras" class="card history orderExtras"><summary>Přílohy realizace</summary><div class="pad docs">${docs}${pending ? btn('evidence-save', 'Uložit do firemní evidence', 'secondary', 'check') : ''}</div></details>`
       : '';
-    return `<details id="jobExtras" class="card history orderExtras"><summary>Přílohy a historie${evidenceEnabled ? ' · firemní evidence' : ''}</summary>
+    return `<details id="jobExtras" class="card history orderExtras"><summary>Přílohy a historie</summary>
  <div class="pad stack"><div class="docs">${docs}</div>${officeDocuments()}${
    evidenceEnabled
      ? card(
@@ -1991,6 +1992,7 @@
       renderArchive();close();return loadRegister();
     }
     if (a === 'worker-calendar') {
+      if (protectedView) return;
       workerCalendar = true;
       showAllJobs = false;
       return listCases();
@@ -2196,6 +2198,7 @@
     offerView=!!saved.offerView; offerSearch=saved.offerSearch||''; lastJobsList=saved.lastJobsList??true;
     jobsFilter=saved.jobsFilter||{query:'',phase:''};
     if (fieldId) { workerCalendar = true; showAllJobs = false; offerView = false; }
+    else if (protectedView && workerCalendar) { workerCalendar = false; showAllJobs = true; }
   }
   window.addEventListener('popstate', (ev) => {
     if(clientView())return;
@@ -2215,7 +2218,7 @@
         const { items } = await evidenceJson('');
         if (!items.some(item => item.id === job.id)) return listCases();
       }
-      if (job && (!workerCalendar || isScheduled(job))) return loadCase(job, view === 'detail');
+      if (job && (!workerCalendar || isScheduled(job))) return loadCase(job, view === 'detail' || (protectedView && !fieldId));
       return listCases();
     });
   });
@@ -2277,10 +2280,11 @@
         const [, id, view] = location.hash.split('/');
         restoreContext(history.state?.purView);
         offerView=false;
-        workerCalendar = applicatorDemo || id === 'aplikator' || view === 'aplikator';
-        showAllJobs = !workerCalendar && (id === 'seznam' || (view === 'detail' && showAllJobs));
+        workerCalendar = applicatorDemo || (!protectedView && (id === 'aplikator' || view === 'aplikator'));
+        const oldPreview = protectedView && (id === 'aplikator' || view === 'aplikator');
+        showAllJobs = !workerCalendar && (oldPreview || id === 'seznam' || (view === 'detail' && showAllJobs));
         const c = data.cases.find((c) => c.id === id);
-        if (c && (!workerCalendar || isScheduled(c))) loadCase(c, view === 'detail' || view === 'kancelar');
+        if (c && (!workerCalendar || isScheduled(c))) loadCase(c, oldPreview || view === 'detail' || view === 'kancelar');
         else await listCases();
       } else if (demo) {
         showWorkspaceTab('customer');

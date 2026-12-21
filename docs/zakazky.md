@@ -12,7 +12,7 @@ V hlavní složce spusťte `python -m http.server 8797 --bind 127.0.0.1` a otev�
 
 **Seznam** propojuje uložené nabídky, místní zakázky a firemní zakázky. Hledejte podle jména, adresy či čísla i bez diakritiky a vyberte stav. Přijatou verzi nabídky zastupuje zakázka. Odlišné verze zůstávají dostupné. Z detailu se vrátíte ke stejnému filtru nebo měsíci. Po předání stáhnete poslední protokol a doplníte náklady přímo na kartě zakázky.
 
-V části **Zakázky** se přepíná mezi **Kalendářem** a **Seznamem**. Tlačítko **Pohled aplikátora** je u kalendáře. Kliknutí na položku v tomto pohledu otevře přímo zakázkový list. Aplikátor se k termínům vrátí tlačítkem **Kalendář** v horní liště.
+V části **Zakázky** se přepíná mezi **Kalendářem** a **Seznamem**. Při místním spuštění lze u kalendáře otevřít **Náhled aplikátora**. Na chráněném serveru má aplikátor vlastní vstup `/aplikator`. Kliknutím na termín otevře zakázkový list. Tlačítko **Kalendář** ho vrátí k termínům.
 Na širší obrazovce se kalendář otevře po měsících, na užší po týdnech. Zobrazení lze přepnout. Karta v kalendáři uvádí místo realizace, plochu a typ izolace. Značka **≈** označuje orientační plochu u nabídek v cyklech a m³.
 
 ## Samostatná ukázka
@@ -46,7 +46,7 @@ Po zapojení [úložiště Google](../google-storage/README.md) se synchronizuj�
 
 ### Osobní vstup aplikátora
 
-Ve výchozím stavu je dostupná jen ukázka pohledu aplikátora v obchodním účtu. Pro osobní přístup může správce v soukromém terminálu spustit `node scripts/applicator.mjs "Jméno pracovníka"`. Pracovníkovi bezpečně předá osobní kód. Do proměnné prostředí `PUR_APPLICATORS` vloží JSON pole vygenerovaných záznamů s ID, jménem a otiskem. Kódy nesdílejte s dalšími osobami. Při výměně kódu zachovejte ID, při odebrání přístupu odstraňte odpovídající záznam a restartujte službu. Obchodní heslo pracovníkům nedávejte.
+Pro osobní přístup aplikátora může správce v soukromém terminálu spustit `node scripts/applicator.mjs "Jméno pracovníka"`. Pracovníkovi bezpečně předá osobní kód. Do proměnné prostředí `PUR_APPLICATORS` vloží JSON pole vygenerovaných záznamů s ID, jménem a otiskem. Kódy nesdílejte s dalšími osobami. Při výměně kódu zachovejte ID, při odebrání přístupu odstraňte odpovídající záznam a restartujte službu. Obchodní heslo pracovníkům nedávejte.
 
 Po aktivaci vyberte při plánování v poli **Přidělit aplikátorovi** příslušnou osobu. Samotné jméno posádky přístup neuděluje. Po přihlášení na `/aplikator` uvidí pracovník svůj kalendář a z termínu otevře zakázkový list. Server kontroluje přidělení i přístup k dokumentům. Záznam realizace, fotky a protokol se ukládají do téže zakázky. Osobní kódy jsou volitelný způsob ověření v pilotu. Na sdíleném zařízení oddělte profily prohlížeče, protože odhlášení nemaže místní pracovní data. Jednotlivé účty Google zatím nejsou připojené.
 
