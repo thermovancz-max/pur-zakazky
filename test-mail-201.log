@@ -1,0 +1,37 @@
+✔ persistent mail ledger keeps revisions and claims only once (109.171796ms)
+✔ attachment inline (81.835447ms)
+✔ attachment external (0.734486ms)
+✔ business capture requires confirmation, stable link and account isolation (78.800909ms)
+✔ directory uses actual quote and draft records, deduplicates contacts (0.647995ms)
+✔ live folders, pagination and label isolation (41.931137ms)
+✔ folders, search and custom labels (2.705408ms)
+✔ bulk changes, validation and partial trash result (1.805082ms)
+✔ cloud vault persists encrypted data across adapter instances and clears (108.191948ms)
+✔ settings script compiles and controls exist (5.652774ms)
+✔ MIME addresses, Unicode, attachment, formatting and injection (22.717209ms)
+✔ draft create, update, send and permission gate (4.444134ms)
+✔ reply all excludes own address and supports threading (39.746178ms)
+✔ imports are idempotent and mailbox-specific (17.540388ms)
+✔ draft revision conflict, exact PDF binding, duplicate send intent (2.842416ms)
+✔ Gmail reader enforces label and OAuth state (5.808855ms)
+✔ label-scoped inbox import, replay, explicit case assignment (123.408511ms)
+✔ UI script parses (5.845547ms)
+✔ three panels, unique identifiers and script order (85.320711ms)
+✔ embedded editor sends, unlocks close and removes unload guard (1.271195ms)
+✔ Microsoft OAuth checks state and account, renews and disconnects (12.126573ms)
+✔ Microsoft folder delta imports only allowed folder, persists cursor and deduplicates (98.745492ms)
+✔ Microsoft page script syntax (6.86701ms)
+✔ OAuth uses one-time state, PKCE, and encrypted refresh token vault (24.886226ms)
+✔ OAuth refuses missing refresh token and expired state (2.237638ms)
+✔ offer pilot sends exact PDF once per revision and rejects changed PDF (162.271138ms)
+✔ offer MIME prevents header injection and script parses (5.493823ms)
+✔ pilot HTTP routes require office session and same-origin mutations (290.253152ms)
+✔ thread mapping is account-specific and refuses ambiguous quotes (15.565432ms)
+ℹ tests 29
+ℹ suites 0
+ℹ pass 29
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3120.016583

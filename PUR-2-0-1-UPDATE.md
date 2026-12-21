@@ -1,0 +1,1 @@
+PUR 2.0.1: attachment downloads via authenticated Gmail API, unified mail navigation, job detail panels. No new dependencies. Apply over backed-up project and rebuild/restart. Mail tests use mocked Gmail; live account and populated job browser regression not verified.

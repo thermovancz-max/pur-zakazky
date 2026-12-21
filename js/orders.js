@@ -1393,11 +1393,12 @@
     const realization = showRealization()
       ? `<div id="work">${workView()}</div>${signedOff() ? '' : '<div id="handover">' + deliveryView() + '</div>'}`
       : '';
+    const tabPanel=(name,content)=>content?`<section class="purJobPanel" data-job-panel="${name}">${content}</section>`:``;
     const officeDetails = office
-      ? contractView() + paymentReadinessView() + settlementView() + (document.getElementById('purMailNav')?card('Komunikace','document','<a class="button secondary" href="/mail-inbox?case='+encodeURIComponent(rec.id)+'&amp;quote='+encodeURIComponent(rec.archiveId||rec.s?.offerVersion?.archiveId||'')+'&amp;reference='+encodeURIComponent(rec.reference||'')+'">Zobrazit přiřazené příchozí zprávy</a><p><a class="button secondary" href="/mail-business?case='+encodeURIComponent(rec.id)+'&amp;quote='+encodeURIComponent(rec.archiveId||rec.s?.offerVersion?.archiveId||'')+'&amp;reference='+encodeURIComponent(rec.reference||'')+'">Historie a obchodní úkoly</a></p>'):'')
+      ? tabPanel('Smlouva',contractView()) + tabPanel('Finance',paymentReadinessView() + settlementView()) + tabPanel('Komunikace',(document.getElementById('purMailNav')?card('Komunikace','document','<a class="button secondary" href="/mail-inbox?case='+encodeURIComponent(rec.id)+'&amp;quote='+encodeURIComponent(rec.archiveId||rec.s?.offerVersion?.archiveId||'')+'&amp;reference='+encodeURIComponent(rec.reference||'')+'">Zobrazit přiřazené příchozí zprávy</a><p><a class="button secondary" href="/mail-business?case='+encodeURIComponent(rec.id)+'&amp;quote='+encodeURIComponent(rec.archiveId||rec.s?.offerVersion?.archiveId||'')+'&amp;reference='+encodeURIComponent(rec.reference||'')+'">Historie a obchodní úkoly</a></p>'):''))
       : '';
     let layout = office
-      ? scope + officeDetails + (realization ? '<div class="stack officeRealization">' + realization + '</div>' : '')
+      ? tabPanel('Přehled',scope) + officeDetails + tabPanel('Realizace',realization)
       : '<div class="stack applicatorStack">' + scope + realization + '</div>';
     if (signedOff()) layout = completedSummary() + (office ? '<div class="completedEconomy">' + economy() + '</div>' : '') +
       '<details id="completedDetails" class="completedDetails"><summary>Podrobnosti zadání a realizace</summary>' + layout + '</details>';
@@ -1410,13 +1411,13 @@
  ${!office && !signedOff() ? btn('job-pdf', 'Zakázkový list PDF', 'secondary', 'file') : ''}</div></div>
  <div id="problem" role="alert" class="failure" tabindex="-1" hidden></div>
  ${layout}
- ${documentsView()}`;
+ ${office?tabPanel('Dokumenty',documentsView()):documentsView()}`;
     if (office) {
-      const stage=by('stage'), nav=document.createElement('nav');
+      const stage=by('stage'),nav=document.createElement('nav'),panels=[...stage.querySelectorAll('.purJobPanel')];
       nav.className='purJobJump';nav.setAttribute('aria-label','Části zakázky');
-      const targets=[['.jobScope','Rozsah'],['#commercialPanel','Platby'],['#work','Realizace'],['#handover','Předání'],['#jobExtras','Dokumenty'],['#jobHistory','Historie']];
-      for(const [selector,label] of targets){const target=stage.querySelector(selector);if(!target)continue;const link=document.createElement('a');link.href='#'+(target.id||(target.id='purJobScope'));link.textContent=label;link.addEventListener('click',event=>{event.preventDefault();for(let n=target;n&&n!==stage;n=n.parentElement)if(n.tagName==='DETAILS')n.open=true;target.scrollIntoView({block:'start'});});nav.append(link);}
-      if(nav.childElementCount)stage.querySelector('#problem').after(nav);
+      const select=name=>{stage.dataset.jobTab=name;stage.dataset.jobRecord=rec.id;for(const p of panels)p.hidden=p.dataset.jobPanel!==name;for(const b of nav.children)b.setAttribute('aria-current',String(b.dataset.tab===name));};
+      for(const p of panels){const b=document.createElement('a');b.href='#';b.dataset.tab=p.dataset.jobPanel;b.textContent=b.dataset.tab;b.addEventListener('click',ev=>{ev.preventDefault();select(b.dataset.tab);const d=p.closest('details');if(d)d.open=true;});nav.append(b);}
+      stage.querySelector('#problem').after(nav);select(stage.dataset.jobRecord===rec.id&&panels.some(p=>p.dataset.jobPanel===stage.dataset.jobTab)?stage.dataset.jobTab:'Přehled');
     }
     for (const id of expanded) {
       if (by(id)) by(id).open = true;
@@ -2597,6 +2598,7 @@
     if (a === 'jump-work' || a === 'jump-contract' || a === 'edit-scope') {
       const target = by(a === 'jump-work' ? 'work' : a === 'jump-contract' ? 'officeContract' : 'workNotes');
       if (target) {
+        const tab=target.closest('.purJobPanel');if(tab) [...by('stage').querySelectorAll('.purJobJump a')].find(el=>el.dataset.tab===tab.dataset.jobPanel)?.click();
         const parent = target.closest('details');
         if (parent) parent.open = true;
         if (a === 'edit-scope') target.open = true;

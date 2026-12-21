@@ -2,7 +2,7 @@ import {businessMail,directory} from './mail/business.mjs';
 import {businessPage,businessScript} from './mail/business-ui.mjs';
 import {composeAction} from './mail/compose.mjs';
 import {composePage,composeScript} from './mail/compose-ui.mjs';
-import {mailbox,mailboxLabels,mailboxAction,clientPage,clientScript} from './mail/client.mjs';
+import {mailboxAttachment,mailbox,mailboxLabels,mailboxAction,clientPage,clientScript} from './mail/client.mjs';
 import {microsoftOAuth,microsoftInbox} from './mail/microsoft.mjs';
 import {msPage,msScript} from './mail/microsoft-ui.mjs';
 import {offerMail} from './mail/offer-mail.mjs';
@@ -354,6 +354,11 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         if(!post)return send(405);
         try{const body=await bodyOf(req,12*1024*1024);if(!body)return send(413);const result=await composeAction({oauth:gmailOAuth,action:url.pathname.split('/').pop(),data:JSON.parse(body.toString()),allowSend:gmailGeneralSend});return send(200,JSON.stringify(result),{...headers,'Content-Type':'application/json'});}catch{return send(400,'',headers);}
       }
+      if(url.pathname==='/api/mail/attachment'){
+        if(!session||session.workerId||!gmailOAuth)return send(403);
+        if(req.method!=='GET')return send(405);
+        try{const index=url.searchParams.get('index');if(!/^\d{1,2}$/.test(index||''))return send(400);const file=await mailboxAttachment({oauth:gmailOAuth,id:url.searchParams.get('id'),index:Number(index)});return send(200,file.data,{'Cache-Control':'no-store','Content-Type':'application/octet-stream','Content-Disposition':"attachment; filename=download; filename*=UTF-8''"+encodeURIComponent(file.name).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16))});}catch{return send(400);}
+      }
       if (['/mail-client','/mail-client.js','/api/mail/client','/api/mail/client/labels','/api/mail/client/action'].includes(url.pathname)) {
         if (!session || session.workerId || !gmailOAuth) return send(403);
         const headers={'Cache-Control':'no-store'};
@@ -467,7 +472,7 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         const html = (await result.text())
           .replace('<html lang="cs">', '<html lang="cs" data-protected' + (archive ? ' data-evidence' : '') +
             (archive?.workspace ? ' data-workspace' : '') + roster + '>')
-          .replace('</nav>', gmailOAuth ? '<a id="purMailNav" href="/mail">Pošta</a></nav>' : '</nav>')
+          .replace('<nav aria-label="Hlavní navigace">', '<nav aria-label="Hlavní navigace">'+(gmailOAuth ? '<a id="purMailNav" href="/mail-client">Pošta</a>' : ''))
           .replace('<!-- office-logout -->', (msOAuth ? '<a class="btn" href="/mail-microsoft">Microsoft 365</a>' : '') + (offersMail ? '<a class="btn" href="/mail-offers">Odeslat nabídku</a>' : '') + (inbox ? '<a class="btn" href="/mail-inbox">Poptávky z e-mailu</a>' : '') + (gmailOAuth ? '<a class="btn" href="/mail-settings">Nastavení e-mailu</a>' : '') + logout);
         return send(200, html, output);
       }
