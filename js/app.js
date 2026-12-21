@@ -1813,7 +1813,8 @@ $('saveJob').onclick = async () => {
     }
     workspaceChanged();
     renderArchive(cloudReady ? 'Verze nabídky je uložena v zařízení. Čekám na potvrzení z evidence.' : 'Verze nabídky uložena.');
-    if (!clientMode && $('ordersRoot').hidden && state.draftMeta?.id === snapshot.draftMeta?.id
+    if(panelEditor){try{const file=await PURWorkspaceSync.getQuotePdf(record);if(file)parent.postMessage({type:'pur-calculator-pdf',file,name:file.name||('nabidka-'+snapshot.job.number+'.pdf')},location.origin);}catch{notify('PDF je uloženo v nabídce, ale náhled se nepodařilo předat.',true);}}
+    if (!panelEditor && !clientMode && $('ordersRoot').hidden && state.draftMeta?.id === snapshot.draftMeta?.id
         && quoteContent(state) === quoteContent(snapshot) && typeof CustomEvent === 'function')
       document.dispatchEvent(new CustomEvent('pur-saved-offer', { detail: record.id }));
   } catch (error) {
@@ -2399,6 +2400,8 @@ function connectWorkspace() {
   return cloud;
 }
 const cloudSync = document.documentElement.hasAttribute('data-workspace') ? connectWorkspace() : null;
+const panelEditor = document.documentElement.hasAttribute('data-panel-editor') && window.parent !== window;
+let panelIntakeReady = false;
 buildForm();
 renderArchive();
 if (!clientMode && document.documentElement.hasAttribute('data-protected')) {
@@ -2410,18 +2413,22 @@ if (!clientMode && document.documentElement.hasAttribute('data-protected')) {
           const next=copy(state);if(m.customer)next.job.customer=String(m.customer).slice(0,300);if(m.phone)next.job.customerPhone=String(m.phone).slice(0,300);if(m.place)next.job.address=String(m.place).slice(0,300);const from=String(m.from||'');const address=from.match(/<([^<>]+)>/)?.[1]||from;
           if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))next.job.customerEmail=address.slice(0,254);
           next.job.customerContactNote=('Poptávka: '+String(m.subject||'')+'\n'+String(m.text||'')+'\nZdroj: '+String(m.key||'')).slice(0,2000);
-          replaceState(next);showWorkspaceTab('customer');
+          if(!replaceState(next))throw Error('Koncept nelze uložit.');showWorkspaceTab('customer');panelIntakeReady=true;
           if(location.search.includes('editor=mail')) openPurEditor(()=>location.assign('/mail-client?return=1'));
         }
       }
     }
   }catch(error){notify('Přenos poptávky se nezdařil.',true);}
 }
+if(panelEditor){
+  window.addEventListener('message',async event=>{if(event.origin!==location.origin||event.source!==parent||event.data?.type!=='pur-calculator-close')return;let ok=false;try{ok=readyForDraftChange()&&save();if(ok&&cloudSync)await cloudSync.flush();}catch{ok=false;}parent.postMessage({type:'pur-calculator-close-result',ok},location.origin);});
+  parent.postMessage({type:'pur-calculator-ready',ok:panelIntakeReady},location.origin);
+}
 if(location.search.includes('editor=mail') && !document.getElementById('purEditorDialog')) location.replace('/mail-client?return=1');
 if(document.getElementById('purMailNav') && !location.hash && !location.search) location.replace('/mail-client');
 let clientFrom;
 try { clientFrom = window.sessionStorage?.getItem(clientTabKey); } catch { /* Storage is optional. */ }
-if (tabNames.includes(clientFrom)) setClientMode(true, clientFrom);
+if (!panelEditor && tabNames.includes(clientFrom)) setClientMode(true, clientFrom);
 render();
 if (loaded.warning) showStorageStatus({ ok: true, warning: loaded.warning });
 else save();

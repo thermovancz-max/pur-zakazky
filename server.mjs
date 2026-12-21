@@ -1,4 +1,4 @@
-import {customers} from './mail/customers.mjs';
+import {customers,saveCustomer,customerDetail} from './mail/customers.mjs';
 import {businessMail,directory} from './mail/business.mjs';
 import {businessPage,businessScript} from './mail/business-ui.mjs';
 import {composeAction} from './mail/compose.mjs';
@@ -244,8 +244,9 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
   let attempts = 0,
     reset = 0;
   return createServer(async (req, res) => {
-    const send = (code, content = '', headers = {}) => {
-      res.writeHead(code, { ...headers, ...safeHeaders });
+    const send = (code, content = '', headers = {}, embeddedCalculator = false) => {
+      const protection = embeddedCalculator ? {...safeHeaders,'X-Frame-Options':'SAMEORIGIN','Content-Security-Policy':safeHeaders['Content-Security-Policy'].replace("frame-ancestors 'none'","frame-ancestors 'self'")} : safeHeaders;
+      res.writeHead(code, { ...headers, ...protection });
       res.end(content);
     };
     try {
@@ -353,7 +354,7 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         if(!session||session.workerId||!gmailOAuth||!archive)return send(403);
         const headers={'Cache-Control':'no-store'};
         if(url.pathname==='/mail-business'||url.pathname==='/mail-business.js'){if(req.method!=='GET')return send(405);return send(200,url.pathname.endsWith('.js')?businessScript:businessPage,{...headers,'Content-Type':url.pathname.endsWith('.js')?'text/javascript; charset=utf-8':'text/html; charset=utf-8'});}
-        try{const service=businessMail({archive,oauth:gmailOAuth}),action=url.pathname.split('/').pop();let data;if(req.method==='GET'&&action==='customers')data=await customers(archive);else if(req.method==='GET'&&action==='directory')data=await directory(archive);else if(req.method==='GET'&&action==='list')data=await service.list(Number(url.searchParams.get('offset')||0));else if(post&&['capture','complete'].includes(action)){const body=await bodyOf(req,4096);if(!body)return send(413);data=await service[action](JSON.parse(body.toString()));}else return send(405);return send(200,JSON.stringify(data),{...headers,'Content-Type':'application/json'});}catch(e){return send(e.code==='CONFLICT'?409:400,'',headers);}
+        try{const service=businessMail({archive,oauth:gmailOAuth}),action=url.pathname.split('/').pop();let data;if(req.method==='GET'&&action==='customers')data=await customers(archive);else if(req.method==='GET'&&action==='customer')data=await customerDetail(archive,url.searchParams.get('email'));else if(post&&action==='customer'){const body=await bodyOf(req,4096);if(!body)return send(413);data=await saveCustomer(archive,JSON.parse(body.toString()));}else if(req.method==='GET'&&action==='directory')data=await directory(archive);else if(req.method==='GET'&&action==='list')data=await service.list(Number(url.searchParams.get('offset')||0));else if(post&&['capture','complete'].includes(action)){const body=await bodyOf(req,4096);if(!body)return send(413);data=await service[action](JSON.parse(body.toString()));}else return send(405);return send(200,JSON.stringify(data),{...headers,'Content-Type':'application/json'});}catch(e){return send(e.code==='CONFLICT'?409:400,'',headers);}
       }
       if (['/mail-compose','/mail-compose.js'].includes(url.pathname)||url.pathname.startsWith('/api/mail/compose/')) {
         if(!session||session.workerId||!gmailOAuth)return send(403);
@@ -482,7 +483,8 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
             (archive?.workspace ? ' data-workspace' : '') + roster + '>')
           .replace('<nav aria-label="Hlavní navigace">', '<nav aria-label="Hlavní navigace">'+(gmailOAuth ? '<a id="purMailNav" href="/mail-client">Pošta</a>' : ''))
           .replace('<!-- office-logout -->', (msOAuth ? '<a class="btn" href="/mail-microsoft">Microsoft 365</a>' : '') + (offersMail ? '<a class="btn" href="/mail-offers">Odeslat nabídku</a>' : '') + (inbox ? '<a class="btn" href="/mail-inbox">Poptávky z e-mailu</a>' : '') + (gmailOAuth ? '<a class="btn" href="/mail-settings">Nastavení e-mailu</a>' : '') + logout);
-        return send(200, html, output);
+        const embeddedCalculator = url.pathname === '/' && url.searchParams.get('editor') === 'panel' && !!gmailOAuth && !!session && !session.workerId;
+        return send(200, embeddedCalculator ? html.replace('data-protected','data-protected data-panel-editor') : html, output, embeddedCalculator);
       }
       if (!mapKey && url.pathname === '/js/mapy-config.js')
         return send(200, 'globalThis.PUR_MAPY_CONFIG = null;', output);
