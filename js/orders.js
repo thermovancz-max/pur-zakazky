@@ -849,7 +849,7 @@
     if (response.status === 401) throw Error('Přihlášení vypršelo. Znovu se přihlaste a akci zopakujte.');
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      throw Error(error.message || 'Firemní evidence je dočasně nedostupná.');
+      throw Object.assign(Error(error.message || 'Firemní evidence je dočasně nedostupná.'), { code: error.error, status: response.status });
     }
     return response;
   }
@@ -870,7 +870,7 @@
 
   // Debounce edits, serialize uploads of the same job and keep the original
   // optimistic revision even when two devices change the job simultaneously.
-  const scheduledWrites = new Map(), writes = new Map();
+  const scheduledWrites = new Map(), writes = new Map(), pendingUploads = new Map();
   const pausedWrites = new Set();
   let backupPauses = 0;
   window.purOrders = {
@@ -948,12 +948,14 @@
     backupContext?.assertCurrent();
     const stored = await db.get(id);
     if (!stored) throw Error('Zakázku se nepodařilo načíst z prohlížeče.');
-    const { evidence, ...record } = stored;
+    const { evidence, ...latestRecord } = stored;
+    const pendingUpload = pendingUploads.get(id);
+    const record = pendingUpload?.record || latestRecord;
     if (evidence?.localVersion === record.version) {
       jobStatus(id, 'saved', 'Uloženo ve firmě');
       return;
     }
-    const expectedVersion = evidence?.version || 0;
+    const expectedVersion = pendingUpload?.expectedVersion ?? (evidence?.version || 0);
     const encoded = new TextEncoder().encode(JSON.stringify({ expectedVersion, record }));
     if (encoded.length > 5 * 1024 * 1024) throw Error('Záznam zakázky překročil limit 5 MiB.');
     // The same version can safely be retried after a network interruption, including after reload.
@@ -975,16 +977,36 @@
       });
     }
     jobStatus(id, 'pending', 'Ukládám zakázku ve firmě…');
-    const result = await evidenceJson(evidenceRecordPath(record.id), {
+    pendingUploads.set(id, { record, expectedVersion });
+    const send = () => evidenceJson(evidenceRecordPath(record.id), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ record, expectedVersion, requestId }),
     });
+    let result;
+    try { result = await send(); }
+    catch (error) {
+      if (!error.status || error.status >= 500) {
+        try { result = await send(); } catch (retryError) { error = retryError; }
+      }
+      if (!result) {
+        if (error.code !== 'CONFLICT') throw error;
+        const remote = await evidenceJson(evidenceRecordPath(id));
+        // A lost acknowledgement is not a conflict if the entire record matches.
+        const canonical = value => JSON.stringify(value, (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v);
+        if (canonical(remote.record) !== canonical(record)) {
+          throw Object.assign(Error('Firemní verze se liší. Místní změny jsou zachovány; před dalším zápisem porovnejte obě verze.'), { code: 'CONFLICT' });
+        }
+        result = remote;
+      }
+    }
+    if (!Number.isSafeInteger(result.version) || result.version <= expectedVersion) throw Error('Neplatné potvrzení verze zakázky.');
     const archived = await db.markArchived(record.id, {
       version: result.version,
       localVersion: record.version,
       documents: record.documents.map((doc) => doc.id),
     });
+    pendingUploads.delete(id);
     if (rec?.id === id) {
       rec.evidence = archived;
       if (by('evidenceState')) by('evidenceState').textContent = evidenceState();
@@ -996,7 +1018,9 @@
       if (summaries) summaries = [...summaries.filter(c => c.id !== id), { id, version: archived.version }];
       jobRows();
     }
-    const pending = rec?.id === id && rec.version > archived.localVersion;
+    const current = await db.get(id);
+    const pending = current?.version > archived.localVersion;
+    if (pending) queueJob(id);
     jobStatus(id, pending ? 'pending' : 'saved', pending ? 'Další změny čekají na uložení' : 'Uloženo ve firmě');
   }
   async function publishChanges() {
