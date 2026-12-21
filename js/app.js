@@ -134,8 +134,27 @@ function showStorageStatus(result) {
 }
 
 function setActiveArea(id) {
-  for (const key of ['uxOffer', 'uxOffers', 'orderList'])
+  for (const key of ['uxOffer', 'uxOffers', 'orderList', 'purCalendarNav'])
     $(key).setAttribute('aria-current', key === id ? 'page' : 'false');
+}
+
+function openPurEditor(onReturn) {
+  if(document.getElementById('purEditorDialog')) return;
+  const dialog=document.createElement('dialog'); dialog.id='purEditorDialog';
+  dialog.setAttribute('aria-label','Kalkulace nabídky');
+  const bar=document.createElement('div'); bar.className='purEditorBar';
+  const title=document.createElement('strong'); title.textContent='Kalkulace nabídky';
+  const button=document.createElement('button'); button.type='button'; button.textContent='Zavřít ×';
+  bar.append(title,button); dialog.append(bar);
+  const moved=[];
+  for(const id of ['workspaceHeader','workspace','settingsOverlay','previewOverlay']) {
+    const node=document.getElementById(id); if(!node) continue;
+    const marker=document.createComment(id); node.before(marker); moved.push([node,marker]); dialog.append(node);
+  }
+  document.body.append(dialog);
+  const finish=()=>{if(!readyForDraftChange() || !save())return; if(clientMode)setClientMode(false); dialog.close(); for(const [node,marker] of moved)marker.replaceWith(node); dialog.remove(); onReturn();};
+  button.onclick=finish; dialog.addEventListener('cancel',e=>{e.preventDefault();finish();});
+  dialog.showModal();
 }
 
 function save(options) {
@@ -2392,11 +2411,14 @@ if (!clientMode && document.documentElement.hasAttribute('data-protected')) {
           if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))next.job.customerEmail=address.slice(0,254);
           next.job.customerContactNote=('Poptávka: '+String(m.subject||'')+'\n'+String(m.text||'')+'\nZdroj: '+String(m.key||'')).slice(0,2000);
           replaceState(next);showWorkspaceTab('customer');
+          if(location.search.includes('editor=mail')) openPurEditor(()=>location.assign('/mail-client?return=1'));
         }
       }
     }
   }catch(error){notify('Přenos poptávky se nezdařil.',true);}
 }
+if(location.search.includes('editor=mail') && !document.getElementById('purEditorDialog')) location.replace('/mail-client?return=1');
+if(document.getElementById('purMailNav') && !location.hash && !location.search) location.replace('/mail-client');
 let clientFrom;
 try { clientFrom = window.sessionStorage?.getItem(clientTabKey); } catch { /* Storage is optional. */ }
 if (tabNames.includes(clientFrom)) setClientMode(true, clientFrom);

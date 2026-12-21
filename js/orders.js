@@ -310,24 +310,19 @@
     return true;
   }
   function showQuote() {
-    closeDetailWindow();
-    close();
-    releasePhotoUrls();
-    workerCalendar = false;
+    closeDetailWindow(); close(); releasePhotoUrls();
+    const scroll=window.scrollY;
     document.body.classList.remove('inOrders');
     setActiveArea('uxOffer');
-    host.hidden = true;
     window.dispatchEvent(new CustomEvent('pur-editor-active'));
-    if (location.hash.startsWith('#zakazky') || location.hash==='#nabidky')
-      history.replaceState(null, '', location.pathname + location.search);
-    window.scrollTo(0, 0);
+    openPurEditor(async()=>{ await listCases(); window.scrollTo(0,scroll); });
   }
   function remember(id = '') {
     const view = workerCalendar && !applicatorDemo ? '/aplikator' :
       id && office ? '/detail' : !id && showAllJobs ? '/seznam' : '';
     const hash = !id && offerView ? '#nabidky' : '#zakazky' + (id ? '/' + encodeURIComponent(id) : '') + view;
     const viewState = { calendarDate, calendarMode, filters, showAllJobs, workerCalendar,offerView,offerSearch,offerFilter,jobsFilter,lastJobsList };
-    if (!fieldId) setActiveArea(offerView ? 'uxOffers' : 'orderList');
+    if (!fieldId) setActiveArea(offerView ? 'uxOffers' : !showAllJobs ? 'purCalendarNav' : 'orderList');
     const push = id && (by('entries') || by('calendarDays')) && location.hash !== hash;
     history[push ? 'pushState' : 'replaceState']({ purView: viewState }, '', hash);
   }
@@ -1441,9 +1436,29 @@
     const p=PUROrders.paymentSummary(rec), t=PUROrders.settlement(rec), fmt=v=>v==null?'Nezadáno':cash(v/100);
     return '<div class="purKpis">'+[['Celkem vč. DPH',p.total],['Přijato',p.paid],['Zbývá uhradit',p.balance],['Skutečný zisk',t.profit]].map(([k,v])=>'<div><small>'+e(k)+'</small><strong>'+e(fmt(v))+'</strong></div>').join('')+'</div>';
   }
+function purLifecycle(record, payment, readiness, flags={}) {
+ const phase=Number(record.phase)||0, cancelled=!!record.cancelled;
+ const known=v=>typeof v==='number'&&Number.isFinite(v);
+ const deposit=known(payment.advance)&&payment.advance===0?'skip':known(payment.advance)&&payment.advance>0&&known(payment.advanceDue)&&payment.advanceDue===0?'done':known(payment.advance)&&payment.advance>0?'active':'unknown';
+ const items=[
+ ['Poptávka','Dokumenty',flags.inquiry===true?'done':'unknown'],
+ ['Nabídka','Přehled',flags.accepted?'done':'active'],
+ ['Smlouva','Smlouva',phase>=2?'done':phase===1?'active':'future'],
+ ['Záloha','Finance',deposit],
+ ['Příprava','Realizace',flags.scheduled&&readiness.ready?'done':phase>=2?'active':'future'],
+ ['Realizace','Realizace',phase>=3?'done':phase===2?'active':'future'],
+ ['Předání','Realizace',flags.handed?'done':phase>=3?'active':'future'],
+ ['Vyúčtování','Finance',flags.handed&&known(payment.balance)&&payment.balance===0&&(!known(payment.overpaid)||payment.overpaid===0)?'done':flags.handed?'active':'future']];
+ return items.map(([label,tab,status])=>({label,tab,status:cancelled&&status==='active'?'blocked':status}));
+}
+
   function overview22(scope){
-    const c=rec.s.client, t=PUROrders.settlement(rec), p=PUROrders.paymentSummary(rec),fmt=v=>v==null?'Nezadáno':cash(v/100);
-    return '<div class="purOverview22">'+card('Zakázka','document',row('Zákazník',c.name)+row('Kontakt',join([c.phone,c.email])||'—')+row('Číslo',rec.reference))+ '<div>'+ (signedOff()?completedSummary():'')+scope+'</div>'+card('Ekonomika','money',row('Cena vč. DPH',fmt(p.total))+row('Přijato',fmt(p.paid))+row('Doplatek',fmt(p.balance))+row('Zisk',fmt(t.profit))+row('Marže',t.margin==null?'Nezadáno':n(t.margin*100,1)+' %'))+'</div>';
+    const p=PUROrders.paymentSummary(rec),r=PUROrders.readinessStatus(rec);
+    const items=purLifecycle(rec,p,r,{accepted:!!(rec.archiveId||rec.s?.offerVersion?.archiveId),scheduled:isScheduled(rec),handed:signedOff()});
+    const labels={done:'Hotovo',active:'Čeká / probíhá',future:'Čeká na předchozí kroky',skip:'Nevyžadována',unknown:'Neověřeno',blocked:'Zrušeno'};
+    const steps=items.map((x,i)=>'<button type="button" class="purMilestone '+x.status+'" data-pur-tab="'+e(x.tab)+'"><span class="purMilestoneDot">'+(x.status==='done'?'✓':i+1)+'</span><strong>'+e(x.label)+'</strong><small>'+e(labels[x.status])+'</small></button>').join('');
+    const offer=rec.documents.find(f=>f.kind==='offer');
+    return '<div class="purLifecycle"><h2>Průběh zakázky</h2><div class="purMilestones">'+steps+'</div></div>'+card('Přijatá nabídka','document',row('Číslo',offerReference())+row('Sjednaný rozsah',qty(rec.s))+row('Materiál',rec.s.material||rec.s.type)+row('Cena dle nabídky vč. DPH',Number.isFinite(rec.s.totals?.total)?cash(rec.s.totals.total):'Viz přijatá nabídka')+(offer?btn('doc-'+offer.id,'Stáhnout nabídku (PDF)','secondary','file'):'')+row('Stav zakázky',stateName(rec))) ;
   }
   function render(reset = true) {
     releasePhotoUrls();
@@ -1457,10 +1472,10 @@
       : '';
     const tabPanel=(name,content)=>content?`<section class="purJobPanel" data-job-panel="${name}">${content}</section>`:``;
     const officeDetails = office
-      ? tabPanel('Smlouva',contractView()) + tabPanel('Finance',financeKpis()+'<div class="purFinance22">'+paymentReadinessView()+settlementView()+'</div>') + tabPanel('Komunikace',document.getElementById('purMailNav')?communication23():'')
+      ? tabPanel('Smlouva',contractView()) + tabPanel('Finance',financeKpis()+'<div class="purFinance22">'+paymentReadinessView()+settlementView()+'</div>')
       : '';
     let layout = office
-      ? tabPanel('Přehled',overview22(scope)) + officeDetails + tabPanel('Realizace',paymentReadinessView(true)+realization)
+      ? tabPanel('Přehled',overview22(scope)) + officeDetails + tabPanel('Realizace',scope+(signedOff()?completedSummary():'')+paymentReadinessView(true)+realization)
       : '<div class="stack applicatorStack">' + scope + realization + '</div>';
     if (signedOff() && !office) layout = completedSummary() + (office ? '<div class="completedEconomy">' + economy() + '</div>' : '') +
       '<details id="completedDetails" class="completedDetails"><summary>Podrobnosti zadání a realizace</summary>' + layout + '</details>';
@@ -1474,13 +1489,13 @@
  ${!office && !signedOff() ? btn('job-pdf', 'Zakázkový list PDF', 'secondary', 'file') : ''}</div></div>
  <div id="problem" role="alert" class="failure" tabindex="-1" hidden></div>
  ${layout}
- ${office?tabPanel('Dokumenty',documentsView()):documentsView()}`;
+ ${office?tabPanel('Dokumenty',documentsView()+(document.getElementById('purMailNav')?communication23():'')):documentsView()}`;
     if (office) {
       const stage=by('stage'),nav=document.createElement('nav'),panels=[...stage.querySelectorAll('.purJobPanel')];
       nav.className='purJobJump';nav.setAttribute('aria-label','Části zakázky');
       const select=name=>{stage.dataset.jobTab=name;stage.dataset.jobRecord=rec.id;for(const p of panels)p.hidden=p.dataset.jobPanel!==name;for(const b of nav.children)b.setAttribute('aria-current',String(b.dataset.tab===name));};
       for(const p of panels){const b=document.createElement('a');b.href='#';b.dataset.tab=p.dataset.jobPanel;b.textContent=b.dataset.tab;b.addEventListener('click',ev=>{ev.preventDefault();select(b.dataset.tab);if(detailWindow)detailWindow.scrollTop=0;const d=p.closest('details');if(d)d.open=true;});nav.append(b);}
-      stage.querySelector('#problem').after(nav);if(detailWindow){const head=document.createElement('div');head.className='purWorkspaceHead';stage.prepend(head);for(const node of [...stage.children]){if(node===head)continue;if(node.classList.contains('purJobPanel'))break;head.append(node);}}select(stage.dataset.jobRecord===rec.id&&panels.some(p=>p.dataset.jobPanel===stage.dataset.jobTab)?stage.dataset.jobTab:'Přehled');
+      stage.querySelector('#problem').after(nav);for(const step of stage.querySelectorAll('[data-pur-tab]'))step.addEventListener('click',()=>{const link=[...nav.children].find(b=>b.dataset.tab===step.dataset.purTab);if(link)link.click();});if(detailWindow){const head=document.createElement('div');head.className='purWorkspaceHead';stage.prepend(head);for(const node of [...stage.children]){if(node===head)continue;if(node.classList.contains('purJobPanel'))break;head.append(node);}}select(stage.dataset.jobRecord===rec.id&&panels.some(p=>p.dataset.jobPanel===stage.dataset.jobTab)?stage.dataset.jobTab:'Přehled');
     }
     for (const id of expanded) {
       if (by(id)) by(id).open = true;
@@ -2883,6 +2898,7 @@
     else run(() => action('quote'));
   };
   if (!fieldId) document.getElementById('uxOffers').onclick=()=>run(()=>changeBook(true));
+  if(!fieldId&&document.getElementById('purCalendarNav'))document.getElementById('purCalendarNav').onclick=()=>run(()=>changeBook(false,'',true));
   if (!fieldId) document.getElementById('orderList').onclick=()=>run(()=>changeBook(false));
   if (!fieldId && document.getElementById('uxCalendar')) document.getElementById('uxCalendar').onclick=()=>run(()=>changeBook(false,'',true));
   if (!fieldId) document.addEventListener('pur-saved-offer',ev=>run(()=>changeBook(true,ev.detail)));

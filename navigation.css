@@ -274,3 +274,8 @@ body:not(.clientMode) #workspace #customerForm .customerBusiness>summary{padding
  #uxTop nav{min-width:0;overflow-x:auto;scrollbar-width:none}#uxTop nav::-webkit-scrollbar{display:none}#uxTop nav>*{flex-shrink:0}#uxTop .uxEnd{flex-shrink:0}
 }
 @media print{#settingsSearch,.settingsSearchLabel,#settingsSearchStatus{display:none!important}}
+
+/* Calculator remains callable by existing draft workflows and direct routes. */
+nav:has(#uxOffers):has(#orderList) #uxOffer:not([aria-current="page"]){display:none!important}
+
+#purEditorDialog{width:min(95vw,1500px);max-width:95vw;max-height:92dvh;padding:12px;border:1px solid #a8bca9;border-radius:10px;background:#f5f6f1;overflow:auto;color:inherit}#purEditorDialog::backdrop{background:#173a2b55}.purEditorBar{position:sticky;top:-12px;z-index:40;display:flex;align-items:center;justify-content:space-between;background:#e9efe5;padding:8px;gap:8px}.purEditorBar button{cursor:pointer;padding:8px 14px} @media(max-width:600px){#purEditorDialog{width:100vw;max-width:100vw;max-height:100dvh;margin:0;padding:8px;border-radius:0}}
