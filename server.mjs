@@ -334,9 +334,10 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
           else return send(405);return send(200,JSON.stringify(result),{'Content-Type':'application/json'});
         }catch(e){return send(e.code==='CONFLICT'?409:400);}
       }
-      if (url.pathname === '/mail' || url.pathname === '/mail-hub.js') {
+      if (url.pathname === '/mail' || url.pathname === '/mail-tools' || url.pathname === '/mail-hub.js') {
         if (!session || session.workerId || !gmailOAuth) return send(403);
         if (req.method !== 'GET') return send(405);
+        if (url.pathname === '/mail') return send(303,'',{Location:'/mail-client','Cache-Control':'no-store'});
         if (url.pathname === '/mail-hub.js') return send(200, mailHubScript, {'Content-Type':'text/javascript; charset=utf-8'});
         return send(200, mailHubPage({inbox: !!inbox, offers: !!offersMail, microsoft: !!msOAuth}), {'Content-Type':'text/html; charset=utf-8'});
       }
