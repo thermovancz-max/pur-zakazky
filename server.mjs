@@ -157,6 +157,15 @@ function fieldPage(id) {
 <script src="/js/order-store.js"></script><script src="/js/orders.js"></script></body></html>`;
 }
 
+function loginForm(fieldEntry, fieldEnabled) {
+  const field = fieldEntry ? '<h1>Aplikátor</h1>' : '<a href="/aplikator">Aplikátor</a>';
+  const office = fieldEntry ? '<a href="/">Obchoďák</a>' : '<h1>Obchoďák</h1>';
+  return login
+    .replace('<!--role-->', fieldEntry ? 'Aplikátor' : 'Obchoďák')
+    .replace('<!--role-choice-->', fieldEnabled ? '<nav aria-label="Typ přístupu">' + field + office + '</nav>' : office)
+    .replace('<!--action-->', fieldEntry ? '/aplikator' : '/login');
+}
+
 export function preview(worker, { password, origin, mapKey, archive, applicators = [] }) {
   if (!password || password.trim().length < 20) throw Error('Nastavte PUR_TEST_PASSWORD (alespoň 20 znaků).');
   if (!origin || new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin) {
@@ -170,6 +179,9 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
     throw Error('Neplatné nastavení účtů aplikátorů.');
   const sessions = new Map();
   const expected = Buffer.from(password);
+  const fieldEnabled = applicators.length > 0;
+  const officeLogin = loginForm(false, fieldEnabled);
+  const fieldLogin = fieldEnabled ? loginForm(true, true) : '';
   let attempts = 0,
     reset = 0;
   return createServer(async (req, res) => {
@@ -184,7 +196,7 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
       const quoteFile = /^\/api\/workspace\/quotes\/([A-Za-z0-9_-]{1,100})\/pdf$/.exec(url.pathname);
       const isWorkspace = url.pathname === '/api/workspace' || !!quoteFile;
       const isEvidence = isWorkspace || url.pathname === evidenceRoot || url.pathname.startsWith(evidenceRoot + '/');
-      const fieldEntry = url.pathname === '/aplikator' && applicators.length > 0;
+      const fieldEntry = url.pathname === '/aplikator' && fieldEnabled;
       if (url.pathname === '/login' && ['GET', 'HEAD'].includes(req.method))
         return send(303, '', { Location: '/' });
       const post = req.method === 'POST';
@@ -203,8 +215,7 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
           'Set-Cookie': cookie + '=' + value + '; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=' + age,
         });
       const show = (msg = '', status = 200) => {
-        const form = fieldEntry ? login.replace('Přístup ke kalkulačce', 'Moje výjezdy')
-          .replace('action="/login"', 'action="/aplikator"').replace('Přístupové heslo', 'Osobní přístupový kód') : login;
+        const form = fieldEntry ? fieldLogin : officeLogin;
         return send(status, form.replace('<!--message-->', msg), { 'Content-Type': 'text/html; charset=utf-8' });
       };
       if (post && url.pathname === '/logout') {
@@ -225,7 +236,7 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         const digest = tokenDigest(given);
         const account = applicators.find(a => timingSafeEqual(Buffer.from(a.digest), Buffer.from(digest)));
         if (!account && (fieldEntry || given.length !== expected.length || !timingSafeEqual(given, expected)))
-          return show(fieldEntry ? 'Osobní kód nesouhlasí.' : 'Heslo nesouhlasí.', 401);
+          return show('Heslo nesouhlasí.', 401);
         const token = randomBytes(32).toString('hex');
         sessions.delete(id);
         if (sessions.size >= 128) sessions.delete(sessions.keys().next().value);
