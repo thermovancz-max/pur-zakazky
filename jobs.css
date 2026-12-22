@@ -1840,3 +1840,18 @@ button.offerFacts{cursor:pointer}
 #officeContract .contractActions{display:flex;flex-wrap:wrap;gap:8px;max-width:960px;margin:12px auto 0;padding:10px 0;border-top:1px solid #d5dfd1}
 #officeContract .contractActions .button{min-height:36px}
 @media(max-width:640px){#officeContract .contractParties{grid-template-columns:1fr}#officeContract .contractTotals .contractGrandTotal{font-size:16px}#officeContract .contractActions .button{flex:1 1 170px}}
+
+/* A4 contract workspace, continuous paper preview; actual pagination in PDF. */
+.contractA4Workspace{background:#e8ede6;border:1px solid #cbd8c8;border-radius:9px;padding:12px;min-width:0}
+.contractA4Toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#f7faf5;padding:8px;border-radius:6px;position:sticky;top:0;z-index:2}
+.contractA4Toolbar .contractActions{margin:0!important;padding:0!important;border:0!important;display:flex;flex-wrap:wrap;gap:6px}
+.contractA4Help{max-width:210mm;margin:10px auto;color:#526957}
+.contractA4Paper{box-sizing:border-box;width:210mm;max-width:100%;min-height:297mm;margin:12px auto 20px;background:white;padding:12mm 13.4mm 15.5mm;box-shadow:0 3px 15px #173a2b24;color:#173e2e;overflow-wrap:anywhere}
+.contractA4Header{background:#173e2e;color:white;padding:16px;margin-bottom:12px}.contractA4Header small{color:#bfea79;font-weight:bold;letter-spacing:.07em}.contractA4Header h2{font-size:22pt;margin:6px 0}.contractA4Header p{color:#eaf4ef;margin:0;font-size:10pt}
+.contractA4Body section{border-bottom:1px solid #cadaca;padding:8px 0}.contractA4Body h3,.contractA4Editable h3{font-size:11pt;color:#2a6848;margin:0 0 4px}.contractA4Body p{font-size:10.5pt;line-height:1.4;white-space:pre-wrap;margin:0 0 5px}.contractA4Body .contractA4Notice{font-size:9pt;color:#506e5f;margin:12px 0}
+.contractA4Editable{border-top:2px solid #a9c5a1;margin-top:16px;padding-top:12px}.contractA4Editable textarea{width:100%;box-sizing:border-box;resize:vertical;line-height:1.4}.contractA4Summary{max-width:210mm;margin:0 auto}.contractA4Summary summary{cursor:pointer;font-weight:700}.contractA4Summary .contractSummary{padding:12px 0}
+@media(max-width:700px){.contractA4Workspace{padding:5px}.contractA4Paper{padding:18px;min-height:0}.contractA4Toolbar{position:static}.contractA4Header h2{font-size:20px}}
+
+.contractBrandLogo{display:block;width:100%;height:auto;background:white;margin:0 0 12px}.contractA4Header:has(.contractBrandLogo){padding:12px 16px}.contractProTools{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.contractA4Toolbar .button{white-space:normal}.contractA4Workspace .contractA4Editable{scroll-margin-top:110px}
+
+.contractZoom{display:flex;gap:4px;align-items:center;font-size:12px}.contractA4Workspace{overflow-x:auto}

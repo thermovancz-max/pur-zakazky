@@ -398,7 +398,7 @@
     selectBook(false, true);
     loadCase(rec);
     if (!rec.form.billing.trim()) {
-      by('editContract').open = true;
+      if(by('editContract')) by('editContract').open = true;
       by('f-billing').focus();
     }
   }
@@ -1222,6 +1222,20 @@
       (contractBank() ? '<p class="contractTerm"><strong>Bankovní spojení:</strong> ' + e(contractBank()) + '</p>' : '') +
       (f.contractTerm.trim() ? '<p class="contractTerm"><strong>Sjednaná lhůta:</strong> ' + e(f.contractTerm.trim()) + '</p>' : '') + '</div>';
   }
+  function contractA4Body() {
+    const d = documentInfo('contract');
+    return `<div id="contractA4Body" class="contractA4Body"><header class="contractA4Header"><img class="contractBrandLogo" src="${e(PURContractTemplate.brandLogo)}" alt="Chytrá pěna"><small>Chytrá pěna · NÁVRH SMLOUVY</small><h2>${e(d.heading)}</h2><p>${e(d.ref)}</p></header>${d.lines.map(([label,value]) => `<section><h3>${e(label)}</h3><p>${e(value)}</p></section>`).join('')}${d.templateParagraphs.length ? '<section><h3>Smluvní ujednání</h3>'+d.templateParagraphs.map(text=>'<p>'+e(text)+'</p>').join('')+'</section>' : ''}<p class="contractA4Notice">${e(d.notice)}</p></div>`;
+  }
+  function refreshContractA4() {
+    if (by('contractA4Body')) by('contractA4Body').outerHTML = contractA4Body();
+  }
+  function contractTemplatePending() {
+    const input=by('contractA4Template');
+    return input && input.value !== (rec.contractTemplate || '');
+  }
+  function contractA4Editor(fields,tools) {
+    return `<section id="officeContract" class="contractA4Workspace" aria-label="Editor smlouvy A4"><div class="contractA4Toolbar">${btn('contract-a4-save','Uložit koncept','forest','check')}${btn('contract-a4-edit','Upravit text a údaje','secondary','edit')}${btn('contract-a4-pdf','Stránky A4 / PDF','secondary','document')}${btn('contract-a4-docx','Export DOCX','secondary','file')}${btn('contract-a4-version','Uložit verzi PDF','secondary','file')}<label class="contractZoom">Měřítko <select id="contractA4Zoom" aria-label="Měřítko dokumentu"><option value="0.75">75 %</option><option value="1" selected>100 %</option><option value="1.25">125 %</option></select></label>${tools}</div><p class="sub contractA4Help">Údaje upravujte v dokumentu. Cena a rozsah vycházejí z přijaté nabídky. Náhled PDF používá stejné údaje.</p><article class="contractA4Paper">${contractA4Body()}<section class="contractA4Editable" id="editContract"><h3>Upravit údaje smlouvy</h3>${fields}<label class="field"><span>Smluvní ujednání (text vzoru)</span><textarea id="contractA4Template" rows="8" maxlength="40000">${e(rec.contractTemplate || '')}</textarea></label><div class="contractProTools"><label class="button secondary uploadBtn">Importovat DOCX nebo TXT<input id="contractA4Import" type="file" accept=".docx,.txt" aria-label="Importovat smluvní vzor"></label>${btn('contract-a4-outline','Vložit osnovu I–IX','secondary')}</div><p class="sub">Importuje se pouze text. Osnova I–IX není hotovou smlouvou. Doplňte schválená ustanovení a ověřte údaje smluvních stran. Historické hodnoty z importu se automaticky nenahrazují.</p><p class="sub">Dynamická pole ve dvojitých složených závorkách zůstanou zachována. Změny textu potvrďte tlačítkem Uložit koncept.</p></section></article><details class="contractA4Summary"><summary>Souhrn údajů a ceny</summary>${contractSummary()}</details><p class="sub" id="signedContractStatus" role="status"${signatureNeedsReview()?'':' hidden'}>Údaje karty vyžadují kontrolu podle podepsaného PDF před uzavřením.</p></section>`;
+  }
   function contractView() {
     const { s, form: f } = rec,
       locked = rec.phase > 1 || rec.cancelled;
@@ -1240,6 +1254,7 @@
       ${btn('email-contract', 'Připravit e-mail se smlouvou', 'link')}
       ${locked ? '' : '<label class="button secondary uploadBtn">' + icon('document', 17) + 'Přiložit podepsané PDF<input id="signedContract" type="file" accept="application/pdf" aria-label="Přiložit podepsané PDF"></label>' + btn('confirm', 'Potvrdit uzavření smlouvy', 'secondary', 'check')}
       </div>`;
+    if (!locked && !stored) return contractA4Editor(fields,tools);
     return '<div id="officeContract">' + card('Smlouva', 'document', contractSummary() + tools +
       (locked ? '' : '<p class="sub contractActionHint">Uzavření potvrďte po podpisu smlouvy.</p><p class="sub" id="signedContractStatus" role="status"' + (signatureNeedsReview() ? '' : ' hidden') + '>Údaje karty vyžadují kontrolu podle podepsaného PDF před uzavřením.</p><details class="editContract" id="editContract"' + (!f.billing.trim() || !f.no.trim() || !rec.accepted ? ' open' : '') + '><summary>Údaje smlouvy a podmínky na místě</summary>' + fields + '</details>'),
       locked ? (rec.cancelled ? '' : '<small>Uzavřená</small>') : '<strong id="draftContractNo">' + e(f.no) + '</strong>') + '</div>';
@@ -1381,7 +1396,7 @@
   function nextJobAction() {
     if (rec.cancelled) return '';
     if (signedOff()) return '';
-    if (office && rec.phase === 1) return '';
+    if (office && rec.phase === 1) return btn('contract-a4-open','Vytvořit / upravit smlouvu','forest','document');
     if (office && !isScheduled(rec)) return btn('reschedule', 'Naplánovat výjezd', 'forest', 'date');
     if (rec.phase === 3) return ''; // The handover card owns the signature action.
     return btn('jump-work', 'Zapsat realizaci', 'forest', 'edit');
@@ -1501,7 +1516,7 @@ function purLifecycle(record, payment, readiness, flags={}) {
       nav.className='purJobJump';nav.setAttribute('aria-label','Části zakázky');
       const select=name=>{stage.dataset.jobTab=name;stage.dataset.jobRecord=rec.id;for(const p of panels)p.hidden=p.dataset.jobPanel!==name;for(const b of nav.children)b.setAttribute('aria-current',String(b.dataset.tab===name));};
       for(const p of panels){const b=document.createElement('a');b.href='#';b.dataset.tab=p.dataset.jobPanel;b.textContent=b.dataset.tab;b.addEventListener('click',ev=>{ev.preventDefault();select(b.dataset.tab);if(detailWindow)detailWindow.scrollTop=0;const d=p.closest('details');if(d)d.open=true;});nav.append(b);}
-      stage.querySelector('#problem').after(nav);for(const step of stage.querySelectorAll('[data-pur-tab]'))step.addEventListener('click',()=>{const link=[...nav.children].find(b=>b.dataset.tab===step.dataset.purTab);if(link)link.click();});if(detailWindow){const head=document.createElement('div');head.className='purWorkspaceHead';stage.prepend(head);for(const node of [...stage.children]){if(node===head)continue;if(node.classList.contains('purJobPanel'))break;head.append(node);}}select(stage.dataset.jobRecord===rec.id&&panels.some(p=>p.dataset.jobPanel===stage.dataset.jobTab)?stage.dataset.jobTab:'Přehled');
+      stage.querySelector('#problem').after(nav);for(const step of stage.querySelectorAll('[data-pur-tab]'))step.addEventListener('click',()=>{const link=[...nav.children].find(b=>b.dataset.tab===step.dataset.purTab);if(link)link.click();});if(detailWindow){const head=document.createElement('div');head.className='purWorkspaceHead';stage.prepend(head);for(const node of [...stage.children]){if(node===head)continue;if(node.classList.contains('purJobPanel'))break;head.append(node);}}select(stage.dataset.jobRecord===rec.id&&panels.some(p=>p.dataset.jobPanel===stage.dataset.jobTab)?stage.dataset.jobTab:(rec.phase===1 && !rec.cancelled ? 'Smlouva' : 'Přehled'));
     }
     for (const id of expanded) {
       if (by(id)) by(id).open = true;
@@ -1887,7 +1902,7 @@ function purLifecycle(record, payment, readiness, flags={}) {
     const template = d.templateParagraphs.length
       ? '<section><h3>Smluvní ujednání</h3>' + d.templateParagraphs.map((text) => '<p>' + e(text) + '</p>').join('') + '</section>'
       : '';
-    const paper = `<article class="paper"><div class="cap">PUR · ${kind === 'contract' ? 'Návrh smlouvy' : 'Předání díla'}</div><h2>${e(d.heading)}</h2><p class="sub">${e(d.ref)}</p>${d.lines.map(([a, b]) => `<section><h3>${e(a)}</h3><p>${e(b)}</p></section>`).join('')}${template}${statement}<span class="mark">${e(d.notice)}</span></article>`;
+    const paper = `<article class="paper">${kind==='contract' ? '<img class="contractBrandLogo" src="'+e(PURContractTemplate.brandLogo)+'" alt="Chytrá pěna">' : ''}<div class="cap">${kind === 'contract' ? 'Chytrá pěna · Návrh smlouvy' : 'PUR · Předání díla'}</div><h2>${e(d.heading)}</h2><p class="sub">${e(d.ref)}</p>${d.lines.map(([a, b]) => `<section><h3>${e(a)}</h3><p>${e(b)}</p></section>`).join('')}${template}${statement}<span class="mark">${e(d.notice)}</span></article>`;
     if (kind === 'contract') return contractReviewDialog(paper, purpose);
     const sign = signing
       ? `<div class="card"><div class="pad"><div class="mini"><h3>Podpis zákazníka</h3>${btn('clear', 'Smazat podpis', 'link')}</div>
@@ -2016,6 +2031,7 @@ function purLifecycle(record, payment, readiness, flags={}) {
         ? { text: 'Kopie bez podpisu zákazníka', bold: true, margin: [0, 14, 0, 0], color: sub }
         : { text: '' };
     const content = [
+      ...(contract ? [{image:PURContractTemplate.brandLogo,fit:[519,92],margin:[0,0,0,8]}] : []),
       {
         table: {
           widths: ['*'],
@@ -2025,7 +2041,7 @@ function purLifecycle(record, payment, readiness, flags={}) {
                 fillColor: green,
                 stack: [
                   {
-                    text: 'PUR    /    ' + (demo ? 'UKÁZKA' : job ? 'REALIZACE' : contract ? 'NÁVRH SMLOUVY' : 'PŘEDÁNÍ DÍLA'),
+                    text: (contract ? 'Chytrá pěna    /    ' : 'PUR    /    ') + (demo ? 'UKÁZKA' : job ? 'REALIZACE' : contract ? 'NÁVRH SMLOUVY' : 'PŘEDÁNÍ DÍLA'),
                     color: '#bfea79',
                     bold: true,
                     fontSize: 9,
@@ -2530,6 +2546,36 @@ function purLifecycle(record, payment, readiness, flags={}) {
       return;
     }
     await flushed();
+    if (a==='contract-a4-open' && office && rec?.phase===1 && !rec.cancelled) { by('stage').querySelector('[data-tab="Smlouva"]')?.click(); return; }
+    if (['contract-a4-pdf','contract-a4-docx','contract-a4-version'].includes(a) && office && rec?.phase===1 && !rec.cancelled && !contractFile()) {
+      if(contractTemplatePending())return warn('Nejdříve uložte změny smluvního textu.');
+      if(!valid(1))return;
+      const info=structuredClone(documentInfo('contract')), record=structuredClone(rec), content=JSON.stringify(info);
+      if(a==='contract-a4-docx')return download({name:'Navrh-smlouvy-'+record.form.no.replace(/[^A-Za-z0-9._-]/g,'-')+'.docx',blob:PURContractTemplate.exportDocx(info)});
+      const file=await makeDocument('contract',null,null,{info,record});
+      if(rec?.id!==record.id || contractFile() || JSON.stringify(documentInfo('contract'))!==content)throw Error('Údaje se změnily. Otevřete smlouvu znovu.');
+      if(a==='contract-a4-version'){
+        const version=rec.documents.filter(x=>x.kind==='draft').length+1;
+        file.name='Navrh-smlouvy-'+record.form.no.replace(/[^A-Za-z0-9._-]/g,'-')+'-V'+String(version).padStart(2,'0')+'.pdf';
+        await commit(structuredClone(rec),'Uložena verze smlouvy V'+String(version).padStart(2,'0'),[file]);render(false);return;
+      }
+      clearContractReview();currentPreview='contract';const url=URL.createObjectURL(file.blob);
+      contractReview={recordId:record.id,info,record,content,file,url};
+      return contractReviewDialog('<iframe class="contractPdfPreview" src="'+e(url)+'" title="Skutečné stránky A4"></iframe><p class="sub">Toto PDF je totožné se souborem ke stažení a přípravě e-mailu.</p>','download');
+    }
+    if(a==='contract-a4-outline' && office && rec?.phase===1 && !rec.cancelled && !contractFile()){
+      const input=by('contractA4Template');if(!input)return;
+      if(input.value.trim()&&!confirm('Nahradit rozepsaný text osnovou?'))return;
+      input.value=PURContractTemplate.outline;input.focus();return;
+    }
+    if (a==='contract-a4-edit' && office && rec?.phase===1 && !rec.cancelled) { by('editContract')?.scrollIntoView({block:'start'}); by('f-billing')?.focus(); return; }
+    if (a==='contract-a4-save' && office && rec?.phase===1 && !rec.cancelled && !contractFile()) {
+      const input=by('contractA4Template'); if(!input)return;
+      let text; try{text=PURContractTemplate.validate(input.value);}catch(error){return warn(error.message);}
+      if(text !== (rec.contractTemplate||'')){const next=structuredClone(rec);next.contractTemplate=text;await commit(next,'Upraveno znění konceptu smlouvy');input.value=text;refreshContractA4();}
+      await flushed(); if(evidenceEnabled) await saveEvidence(); by('problem').hidden=true; return;
+    }
+    if (['contract','email-contract','confirm','record-contract','back-overview','jobs-home'].includes(a) && contractTemplatePending()) return warn('Nejdříve uložte změny smluvního textu tlačítkem Uložit koncept.');
     if(a==='extra-add'||a==='settlement-cost'||a.startsWith('extra-approve-')||a.startsWith('extra-void-')){
       if(!office||fieldId||!rec||rec.cancelled)return;
       const next=structuredClone(rec),at=new Date().toISOString();let label;
@@ -2774,6 +2820,7 @@ function purLifecycle(record, payment, readiness, flags={}) {
     if (k === 'accepted' && rec?.phase === 1 && !rec.cancelled && !el.disabled) {
       rec.accepted = el.value;
       if (by('contractSummary')) by('contractSummary').outerHTML = contractSummary();
+      refreshContractA4();
       updateSignatureStatus();
       by('problem').hidden = true;
       save();
@@ -2811,6 +2858,7 @@ function purLifecycle(record, payment, readiness, flags={}) {
     if(k==='no'&&by('draftContractNo')) by('draftContractNo').textContent=el.value;
     if (['no', 'billing', 'contractTerm'].includes(k) && by('contractSummary'))
       by('contractSummary').outerHTML = contractSummary();
+    if (['no','billing','contractTerm','extra'].includes(k)) refreshContractA4();
     updateSignatureStatus();
     by('problem').hidden = true;
     if (el.closest('#work') && rec.phase === 3) rec.phase = 2;
@@ -2830,9 +2878,15 @@ function purLifecycle(record, payment, readiness, flags={}) {
   });
   by('stage').addEventListener('change', (ev) => {
     const target = ev.target;
+    if(target.id==='contractA4Zoom'){const paper=by('stage').querySelector('.contractA4Paper');if(paper&&['0.75','1','1.25'].includes(target.value))paper.style.zoom=target.value;return;}
     if (target.type !== 'file') return;
+    if(target.id==='contractA4Import'){
+      const file=target.files?.[0], id=rec?.id;target.value='';if(!file)return;
+      run(async()=>{if(!office||rec?.phase!==1||rec.cancelled||contractFile())return;const text=await PURContractTemplate.readFile(file);if(rec?.id!==id||rec.phase!==1||contractFile())return;const input=by('contractA4Template');if(!input)return;if(input.value.trim()&&!confirm('Nahradit rozepsané smluvní znění importovaným textem?'))return;input.value=text;input.focus();});return;
+    }
     const batch = Array.from(target.files);
     const agreement = target.id === 'signedContract';
+    if (agreement && contractTemplatePending()) { target.value=''; warn('Nejdříve uložte změny smluvního textu.'); return; }
     const selection = { recordId: rec?.id, snapshot: agreement ? PUROrders.contractSnapshot(rec) : null };
     run(async () => {
       await flushed();

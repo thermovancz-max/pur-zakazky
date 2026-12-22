@@ -1,0 +1,167 @@
+$ node --check js/orders.js
+exit 0
+
+
+$ node --check js/contract-template.js
+exit 0
+
+
+$ node --test tests/contract-a4-pro.test.cjs tests/contract-a4-editor.test.cjs tests/contract-preparation-fix.test.cjs tests/customer-contacts.test.cjs
+exit 0
+✔ A4 view uses PDF document data, safely escapes content and refreshes (19.308014ms)
+✔ editor has save and edit actions and detects unsaved template changes (2.143478ms)
+✔ draft only, shared PDF and persistence guards wired (1.668236ms)
+✔ brand and sample outline are valid and contain dynamic rather than historic values (40.914807ms)
+✔ DOCX exports a ZIP with sample values escaped and a raster logo (34.929751ms)
+✔ PRO actions use same snapshot, signed guard, local importer and archive commit (0.699434ms)
+✔ imported mail is excluded from contractual contacts but source remains intact (1.981285ms)
+✔ legacy contact and explicit empty fields (43.443782ms)
+✔ summary and generated document use filtered contacts and optional version does not produce false (7.505092ms)
+✔ legacy contact migration separates only clear channels, preserves its text and keeps quote content equivalent (65.111169ms)
+✔ ambiguous legacy contacts and extra instructions survive without selecting or inventing a phone or email (10.639142ms)
+✔ explicit clearing survives synchronization, backup, reload and contact links without reviving old channels (6.664376ms)
+✔ loading and saving an issued legacy concept keeps it archived and leaves its history and PDF untouched (83.403324ms)
+✔ structured contacts reach offer HTML, PDF data and an independent job snapshot without changing prices (8.657193ms)
+✔ a duplicate clears every customer contact field while a revision preserves the selected source (2.230115ms)
+✔ the applicator projection retains separated contacts and the legacy fallback (19.662783ms)
+✔ new version display metadata uses V while previously stored PDF metadata is not rewritten (6.691036ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1466.699452
+
+
+$ npm run build
+exit 0
+
+> pur-kalkulacka@2.0.0 build
+> node sites/build.mjs . dist/worker.mjs
+
+PUR Worker: 38 assets, 2795058 bytes
+
+
+Export DOCX: ZIP CRC, XML parsování a přesná shoda loga ověřeny.
+
+Konečné ověření:
+$ node --check js/orders.js
+exit 0
+
+
+$ node --test tests/contract-a4-pro.test.cjs tests/contract-a4-editor.test.cjs tests/contract-preparation-fix.test.cjs tests/customer-contacts.test.cjs
+exit 0
+✔ A4 view uses PDF document data, safely escapes content and refreshes (17.573842ms)
+✔ editor has save and edit actions and detects unsaved template changes (1.065643ms)
+✔ draft only, shared PDF and persistence guards wired (0.571899ms)
+✔ brand and sample outline are valid and contain dynamic rather than historic values (3.122475ms)
+✔ DOCX exports a ZIP with sample values escaped and a raster logo (39.912974ms)
+✔ PRO actions use same snapshot, signed guard, local importer and archive commit (0.716525ms)
+✔ imported mail is excluded from contractual contacts but source remains intact (4.17545ms)
+✔ legacy contact and explicit empty fields (4.171539ms)
+✔ summary and generated document use filtered contacts and optional version does not produce false (5.101572ms)
+✔ legacy contact migration separates only clear channels, preserves its text and keeps quote content equivalent (39.833989ms)
+✔ ambiguous legacy contacts and extra instructions survive without selecting or inventing a phone or email (12.04162ms)
+✔ explicit clearing survives synchronization, backup, reload and contact links without reviving old channels (6.039587ms)
+✔ loading and saving an issued legacy concept keeps it archived and leaves its history and PDF untouched (61.138684ms)
+✔ structured contacts reach offer HTML, PDF data and an independent job snapshot without changing prices (8.215969ms)
+✔ a duplicate clears every customer contact field while a revision preserves the selected source (3.514764ms)
+✔ the applicator projection retains separated contacts and the legacy fallback (18.07804ms)
+✔ new version display metadata uses V while previously stored PDF metadata is not rewritten (46.16547ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1491.924773
+
+
+$ node --test tests/contract-review-ui.test.cjs tests/contract-template.test.cjs
+exit 1
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work_thermovan/tests/helpers/app-harness.cjs
+- /mnt/data/work_thermovan/tests/helpers/orders-harness.cjs
+- /mnt/data/work_thermovan/tests/contract-review-ui.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work_thermovan/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work_thermovan/tests/helpers/app-harness.cjs',
+    '/mnt/data/work_thermovan/tests/helpers/orders-harness.cjs',
+    '/mnt/data/work_thermovan/tests/contract-review-ui.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/contract-review-ui.test.cjs (470.556782ms)
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module 'linkedom'
+Require stack:
+- /mnt/data/work_thermovan/tests/helpers/app-harness.cjs
+- /mnt/data/work_thermovan/tests/contract-template.test.cjs
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at Object.<anonymous> (/mnt/data/work_thermovan/tests/helpers/app-harness.cjs:5:23)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    '/mnt/data/work_thermovan/tests/helpers/app-harness.cjs',
+    '/mnt/data/work_thermovan/tests/contract-template.test.cjs'
+  ]
+}
+
+Node.js v24.22.1
+✖ tests/contract-template.test.cjs (210.216187ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 709.930959
+
+✖ failing tests:
+
+test at tests/contract-review-ui.test.cjs:1:1
+✖ tests/contract-review-ui.test.cjs (470.556782ms)
+  'test failed'
+
+test at tests/contract-template.test.cjs:1:1
+✖ tests/contract-template.test.cjs (210.216187ms)
+  'test failed'
+
+
+$ npm run build
+exit 0
+
+> pur-kalkulacka@2.0.0 build
+> node sites/build.mjs . dist/worker.mjs
+
+PUR Worker: 38 assets, 2795830 bytes
