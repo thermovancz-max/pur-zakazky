@@ -88,7 +88,7 @@ export function createGmailOAuth({ clientId, clientSecret, redirectUri, vault, f
     },
     async disconnect() { const record=await vault.load(); if(!record)return; const r=await fetchImpl('https://oauth2.googleapis.com/revoke',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({token:record.refreshToken})}); if(!r.ok)throw Error('Google revocation failed'); await vault.clear(); pending.clear(); },
     async cacheIdentity() {const r=await vault.load();return r?String(r.email)+":"+String(r.connectedAt):null;},
-    async status() { const record = await vault.load(); return record ? { connected:true } : { connected:false }; } };
+    async status({includeModify=false}={}) { const record = await vault.load(); const result={connected:!!record}; if(includeModify){result.modifyEnabled=enableModify;result.modifyGranted=!!record?.scope?.split(' ').includes('https://www.googleapis.com/auth/gmail.modify');}return result; } };
 }
 
 export function secretMatches(a,b) {

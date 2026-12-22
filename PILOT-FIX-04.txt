@@ -1,0 +1,5 @@
+PUR Thermovan 2.4.2 – PILOT FIX 04 – FULL REGRESSION & GMAIL STABILITY (ověření pilotu)
+Rozbalte do stávající složky repozitáře a potvrďte přepsání souborů, stejně jako u FIX 03. Pozor na skrytou složku .github. Commit a běžné nasazení na Render. Žádný reset dat, žádný zásah do Apps Script.
+Opraveny oba výskyty nechráněného location.search, testovací harness má vlastnost search, přihlašovací cookie Strict, OAuth state cookies zůstávají Lax. GitHub Actions checkout/setup-node v5. Nastavení Gmailu nově ukazuje povolení konfigurace a uložený scope, chybu přesunu zobrazí přímo aplikace.
+Po nasazení: Pošta > Další nástroje > Nastavení Gmailu. Pokud hlásí režim čtení, ověřte PUR_GMAIL_ENABLE_MODIFY=1 na Renderu. Pokud chybí udělený scope, použijte Připojit Gmail a udělte oprávnění. Neposílejte nikomu administrátorské tajemství. Přesun do koše ověřte na nepotřebné testovací zprávě, nikoli na skutečné poště.
+Testy Node 24: build OK; úplný příkaz 257 úspěšných výsledků, 33 testovacích souborů blokováno nedostupným linkedom; 2 nové cílené testy OK. GitHub CI a živý Gmail neověřeny. Nelze tvrdit úplnou regresi ani potvrzenou opravu živého přesunu do koše.

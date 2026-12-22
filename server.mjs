@@ -273,7 +273,7 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
       const redirect = (value, age, destination = '/') =>
         send(303, '', {
           Location: destination,
-          'Set-Cookie': cookie + '=' + value + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + age,
+          'Set-Cookie': cookie + '=' + value + '; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=' + age,
         });
       const show = (msg = '', status = 200) => {
         const form = fieldEntry ? fieldLogin : officeLogin;
@@ -402,11 +402,11 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
       // Mail OAuth is opt-in and restricted to office sessions with a separate admin secret.
       if (url.pathname.startsWith('/api/mail/google/')) {
         if (!gmailOAuth) return send(404);
-        // OAuth returns via a top-level GET. SameSite=Lax keeps the office session.
+        // OAuth uses a dedicated Lax state cookie; the office session remains Strict.
         // The callback still requires one-time state and its bound office session.
         if (url.pathname !== '/api/mail/google/callback' && (!session || session.workerId)) return send(403);
         if (url.pathname === '/api/mail/google/status' && req.method === 'GET') {
-          return send(200, JSON.stringify(await gmailOAuth.status()), { 'Content-Type': 'application/json' });
+          return send(200, JSON.stringify(await gmailOAuth.status({includeModify:true})), { 'Content-Type': 'application/json' });
         }
         if (['/api/mail/google/start','/api/mail/google/disconnect'].includes(url.pathname) && post) {
           if (req.headers.origin !== origin || req.headers['content-type']?.split(';')[0] !== 'application/json') return send(403);

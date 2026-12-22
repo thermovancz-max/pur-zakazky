@@ -2414,7 +2414,7 @@ if (!clientMode && document.documentElement.hasAttribute('data-protected')) {
           if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))next.job.customerEmail=address.slice(0,254);
           next.job.customerContactNote=('Poptávka: '+String(m.subject||'')+'\n'+String(m.text||'')+'\nZdroj: '+String(m.key||'')).slice(0,2000);
           if(!replaceState(next))throw Error('Koncept nelze uložit.');showWorkspaceTab('customer');panelIntakeReady=true;
-          if(location.search.includes('editor=mail')) openPurEditor(()=>location.assign('/mail-client?return=1'));
+          if((typeof location.search === 'string' && location.search.includes('editor=mail'))) openPurEditor(()=>location.assign('/mail-client?return=1'));
         }
       }
     }
@@ -2424,7 +2424,7 @@ if(panelEditor){
   window.addEventListener('message',async event=>{if(event.origin!==location.origin||event.source!==parent||event.data?.type!=='pur-calculator-close')return;let ok=false;try{ok=readyForDraftChange()&&save();if(ok&&cloudSync)await cloudSync.flush();}catch{ok=false;}parent.postMessage({type:'pur-calculator-close-result',ok},location.origin);});
   parent.postMessage({type:'pur-calculator-ready',ok:panelIntakeReady},location.origin);
 }
-if(location.search.includes('editor=mail') && !document.getElementById('purEditorDialog')) location.replace('/mail-client?return=1');
+if((typeof location.search === 'string' && location.search.includes('editor=mail')) && !document.getElementById('purEditorDialog')) location.replace('/mail-client?return=1');
 // Default mail routing is performed before first paint by route-start.js.
 let clientFrom;
 try { clientFrom = window.sessionStorage?.getItem(clientTabKey); } catch { /* Storage is optional. */ }
