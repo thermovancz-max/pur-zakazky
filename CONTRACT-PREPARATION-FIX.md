@@ -1,0 +1,6 @@
+# PUR Thermovan 2.4.2 – CONTRACT PREPARATION FIX
+Samostatná překryvná oprava, neobsahuje žádné poštovní moduly ani změny HTML IMAGE FIX.
+Změněné soubory: js/orders.js, js/customer-contact.js, jobs.css. Nový test: tests/contract-preparation-fix.test.cjs.
+Objednatel v přehledu, náhledu generovaného dokumentu a smluvní šabloně používá telefon a e-mail, nikoli importované poznámky. Původní data zůstávají uložena. Již uložená PDF se nepřepisují. Opraveno zobrazení false v odkazu na nabídku. Kompaktní karty stran, finanční přehled, zvýraznění celkové ceny a responzivní akce. Stávající samostatná sekce rozsahu díla a formulář podmínek zachovány. Nová historie komunikace ani trvale přilepená lišta nejsou součástí opravy.
+Testy: syntaktická kontrola obou JS úspěšná; build úspěšný; 3 nové testy a 8 existujících testů kontaktů úspěšné; 1 testovací soubor contract-review-ui nelze spustit kvůli chybějící závislosti linkedom. Skutečný prohlížeč ani PDF výstup nebyly vizuálně ověřeny. Úplná regresní sada nebyla spuštěna.
+Nasazení: zálohujte aktuální verzi, překryjte pouze uvedené soubory při zachování cest. npm ci, node --test tests/contract-preparation-fix.test.cjs tests/customer-contacts.test.cjs tests/contract-review-ui.test.cjs, npm run build. Ověřte náhled a PDF v testovacím prostředí. Konfigurace beze změny. Nepřepisujte soubory mail/.

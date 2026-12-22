@@ -465,7 +465,7 @@
   }
   function offerReference(record = rec, detailed = false) {
     const version = acceptedVersion(record);
-    return join([record.s?.no || record.offer, version?.label, detailed && version?.versionId]);
+    return join([record.s?.no || record.offer, version?.label, detailed ? version?.versionId : null]);
   }
   function offerLinkNote(record, linked) {
     if (!linked) return '';
@@ -1214,10 +1214,10 @@
     const offer = rec.documents.some(file => file.kind === 'offer')
       ? btn('download-offer', e(offerReference()), 'link small', 'file') : '<strong>' + e(offerReference()) + '</strong>';
     return '<div class="contractSummary" id="contractSummary"><div class="contractParties">' +
-      party('Objednatel', { ...s.client, address: f.billing }) + party('Zhotovitel', s.supplier) + '</div>' +
-      '<p class="contractSource">Smlouva <strong>' + e(f.no) + '</strong><span> · Přijatá nabídka ' + offer + ' ze dne ' + e(day(s.issued)) + '</span></p>' +
+      party('Objednatel', { ...s.client, address: f.billing, contact: PURCustomerContact.contractContact(s.client) }) + party('Zhotovitel', s.supplier) + '</div>' +
+      '<div class="contractSource">Smlouva <strong>' + e(f.no) + '</strong><span> · Přijatá nabídka ' + offer + ' ze dne ' + e(day(s.issued)) + '</span></div>' +
       '<p class="contractTerm">Datum přijetí nabídky: ' + e(day(rec.accepted)) + '</p>' +
-      '<dl class="contractTotals" aria-label="Cena a platby podle přijaté nabídky">' + contractFinancialRows(s.totals)
+      '<h3 class="contractSectionTitle">Cena díla a platební podmínky</h3><dl class="contractTotals" aria-label="Cena a platby podle přijaté nabídky">' + contractFinancialRows(s.totals)
         .map(([label, value], index) => '<div' + (index === 2 ? ' class="contractGrandTotal"' : '') + '><dt>' + e(label) + '</dt><dd>' + e(value) + '</dd></div>').join('') + '</dl>' +
       (contractBank() ? '<p class="contractTerm"><strong>Bankovní spojení:</strong> ' + e(contractBank()) + '</p>' : '') +
       (f.contractTerm.trim() ? '<p class="contractTerm"><strong>Sjednaná lhůta:</strong> ' + e(f.contractTerm.trim()) + '</p>' : '') + '</div>';
@@ -1718,7 +1718,7 @@ function purLifecycle(record, payment, readiness, flags={}) {
         ? 'Záznam o nepřevzetí díla'
         : 'Předávací protokol';
     const dataLines = [
-      ['Objednatel', personLine({ ...s.client, address: f.billing })],
+      ['Objednatel', personLine({ ...s.client, address: f.billing, contact: PURCustomerContact.contractContact(s.client) })],
       ['Zhotovitel', personLine(s.supplier)],
       ['Místo realizace', s.client.worksite],
     ];
@@ -1736,7 +1736,7 @@ function purLifecycle(record, payment, readiness, flags={}) {
           objednatel: s.client.name,
           adresa_objednatele: f.billing,
           ico_objednatele: s.client.ico,
-          kontakt_objednatele: s.client.contact,
+          kontakt_objednatele: PURCustomerContact.contractContact(s.client),
           zhotovitel: s.supplier.name,
           adresa_zhotovitele: s.supplier.address,
           ico_zhotovitele: s.supplier.ico,

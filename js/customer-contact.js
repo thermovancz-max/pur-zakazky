@@ -46,5 +46,15 @@
     const same = phone === parsed.phone && email === parsed.email && note === parsed.note;
     return { phone, email, note, contact: same ? legacy : [phone, email, note].filter(Boolean).join('\n') };
   }
-  return { customerContact, validEmail };
+  // Imported enquiry text is historical context, not a contractual contact.
+  function contractContact(person = {}) {
+    const legacy = contactText(person.contact);
+    const cut = legacy.search(/(?:^|\n)\s*(?:Poptávka:|Zdroj:\s*gmail:)/i);
+    const clean = cut < 0 ? legacy : legacy.slice(0, cut).trim();
+    const parts = splitLegacyContact(clean);
+    const fields = [person.phone == null ? parts.phone : contactText(person.phone),
+      person.email == null ? parts.email : contactText(person.email)];
+    return fields.filter(Boolean).join('\n');
+  }
+  return { customerContact, validEmail, contractContact };
 });
