@@ -1,0 +1,4 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const source=fs.readFileSync(require.resolve('../js/orders.js'),'utf8');
+test('both views use shared planner fields and same save path',()=>{assert.match(source,/tabPanel\('Příprava',preparationPlan\(\)/);assert.match(source,/if\(inline\)render\(false\);else await listCases/);assert.equal((source.match(/visitFields\(start,v\)/g)||[]).length,2);});
+test('preparation stays pending without crew',()=>{const f=vm.runInNewContext('('+source.slice(source.indexOf('function purLifecycle('),source.indexOf('  function workflowNav(')).trim()+')');assert.equal(f({phase:2},{advance:0},{ready:true},{scheduled:true,assigned:false})[4].status,'active');assert.equal(f({phase:2},{advance:0},{ready:true},{scheduled:true,assigned:true})[4].status,'done');});

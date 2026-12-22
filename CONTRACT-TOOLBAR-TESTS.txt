@@ -1,0 +1,41 @@
+$ node --check js/orders.js
+exit=0
+
+$ npm run build
+exit=0
+
+> pur-kalkulacka@2.0.0 build
+> node sites/build.mjs . dist/worker.mjs
+
+PUR Worker: 38 assets, 2822367 bytes
+
+$ node --test tests/contract-toolbar.test.cjs tests/contract-a4-editor.test.cjs tests/contract-a4-pro.test.cjs tests/contract-full-template.test.cjs tests/contract-preparation-fix.test.cjs tests/preparation-planning.test.cjs tests/workflow-stability.test.cjs tests/job-workflow-pro.test.cjs
+exit=0
+✔ A4 view uses PDF document data, safely escapes content and refreshes (15.271341ms)
+✔ editor has save and edit actions and detects unsaved template changes (2.909044ms)
+✔ draft only, shared PDF and persistence guards wired (1.629885ms)
+✔ brand and sample outline are valid and contain dynamic rather than historic values (1.999862ms)
+✔ DOCX exports a ZIP with sample values escaped and a raster logo (73.379701ms)
+✔ PRO actions use same snapshot, signed guard, local importer and archive commit (1.22204ms)
+✔ full original text, nine articles and both appendices replace outline (4.89526ms)
+✔ new contract uses complete default, custom text survives and variables expand (2.817171ms)
+✔ imported mail is excluded from contractual contacts but source remains intact (2.045959ms)
+✔ legacy contact and explicit empty fields (2.925784ms)
+✔ summary and generated document use filtered contacts and optional version does not produce false (47.30548ms)
+✔ four primary actions, one PDF, overflow and hidden edit (7.683778ms)
+✔ osm jedinečných etap (1.174656ms)
+✔ stav zálohy a předání (0.298199ms)
+✔ samostatné panely a jediná evidence plateb (0.702201ms)
+✔ both views use shared planner fields and same save path (1.051984ms)
+✔ preparation stays pending without crew (6.081363ms)
+✔ archived PDF is returned without recalculation (3.159904ms)
+✔ legacy PDF refuses price drift (1.468149ms)
+✔ realization completed before handover (1.913842ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2034.257394

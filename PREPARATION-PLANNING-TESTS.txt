@@ -1,0 +1,44 @@
+$ node --check js/orders.js
+exit=0
+
+$ npm run build
+exit=0
+
+> pur-kalkulacka@2.0.0 build
+> node sites/build.mjs . dist/worker.mjs
+
+PUR Worker: 38 assets, 2819964 bytes
+
+$ node --test tests/preparation-planning.test.cjs tests/job-workflow-pro.test.cjs tests/workflow-stability.test.cjs tests/orders.test.cjs tests/payments-readiness.test.cjs tests/settlement-management.test.cjs tests/contract-a4-editor.test.cjs
+exit=0
+✔ A4 view uses PDF document data, safely escapes content and refreshes (54.490421ms)
+✔ editor has save and edit actions and detects unsaved template changes (2.083808ms)
+✔ draft only, shared PDF and persistence guards wired (1.186887ms)
+✔ osm jedinečných etap (0.96962ms)
+✔ stav zálohy a předání (0.31181ms)
+✔ samostatné panely a jediná evidence plateb (0.566196ms)
+✔ An accepted offer retains its own rates, price adjustment, site, terms and deposit (12.594557ms)
+✔ Archived pricing mismatch and incomplete identity stop a conversion (11.027133ms)
+✔ Orders preserve the commercial unit independently of estimated area and material (9.260869ms)
+✔ Calendar overlap includes boundary days but ignores self, closed and cancelled cases (2.106425ms)
+✔ Missing total cost is distinct from zero. Recorded usage cannot reprice a job. (4.209754ms)
+✔ partial payments, cents and reversals (5.775496ms)
+✔ reject invalid amounts and dates (0.531497ms)
+✔ readiness and payment status change without modifying job phase (0.550543ms)
+✔ missing price is unknown not zero (1.324718ms)
+✔ both views use shared planner fields and same save path (1.141932ms)
+✔ preparation stays pending without crew (4.374373ms)
+✔ only approved extras affect settlement and balance; original totals stay unchanged (3.945687ms)
+✔ unknown costs and zero costs differ; invalid extras rejected (0.547182ms)
+✔ dashboard excludes cancelled jobs and counts offer series once (1.238555ms)
+✔ archived PDF is returned without recalculation (5.583648ms)
+✔ legacy PDF refuses price drift (4.926151ms)
+✔ realization completed before handover (1.103761ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2338.725733
