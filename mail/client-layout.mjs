@@ -1,13 +1,13 @@
 const v30Styles = `
 body.pur-mail {
-  --dark: #102f1d;
+  --dark: #133421;
   --green: #c1eb68;
-  --ink: #1d3024;
-  --muted: #526457;
-  --line: #d7dfd4;
-  --soft: #f5f6f0;
-  background: var(--soft);
-  font-family: Arial, system-ui, sans-serif;
+  --ink: #1e3528;
+  --muted: #526957;
+  --line: #dce5d9;
+  --soft: #f4f7f1;
+  background: #f7f7f0;
+  font-family: "Segoe UI", Arial, sans-serif;
 }
 
 body.pur-mail > header {
@@ -16,7 +16,7 @@ body.pur-mail > header {
   gap: 8px;
   width: 100%;
   height: 56px;
-  padding: 0 12px;
+  padding: 10px 18px 10px 0;
   background: var(--dark);
   color: #fff;
 }
@@ -28,6 +28,7 @@ body.pur-mail .brandbox {
   justify-content: center;
   height: 56px;
   min-width: 0;
+  padding: 4px 12px;
   overflow: hidden;
 }
 
@@ -58,17 +59,19 @@ body.pur-mail .mainnav #customers-open {
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  min-height: 34px;
+  min-height: 37px;
   margin: 0;
-  padding: 7px 10px;
-  border: 1px solid #45614d;
+  padding: 7px 9px;
+  border: 1px solid #ffffff35;
   border-radius: 6px;
-  background: #ffffff08;
+  background: transparent;
   color: #fff;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 400;
   text-decoration: none;
   white-space: nowrap;
+  position: static;
+  width: auto;
 }
 
 body.pur-mail .mainnav a:hover,
@@ -77,100 +80,168 @@ body.pur-mail .mainnav #customers-open:hover {
 }
 
 body.pur-mail .mainnav a[aria-current] {
-  border-color: #bce681;
+  border-color: #ffffff35;
   border-bottom-width: 3px;
-  background: #1d4b31;
+  background: transparent;
+}
+
+body.pur-mail .mainnav #customers-open {
+  position: static;
+  width: auto;
+  min-width: 0;
+  flex: 0 0 auto;
 }
 
 body.pur-mail > header .header-actions {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
 }
 
 body.pur-mail > header .header-actions > button,
-body.pur-mail > header .header-actions > a,
-body.pur-mail > header .header-settings > summary {
+body.pur-mail > header .header-actions > a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 34px;
-  padding: 6px 9px;
-  border: 1px solid #45614d;
+  min-height: 37px;
+  padding: 7px 9px;
+  border: 1px solid #ffffff35;
   border-radius: 6px;
-  background: #ffffff08;
+  background: transparent;
   color: #fff;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 400;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
 }
 
 body.pur-mail > header .header-actions > button:hover,
-body.pur-mail > header .header-actions > a:hover,
-body.pur-mail > header .header-settings > summary:hover {
+body.pur-mail > header .header-actions > a:hover {
   background: #ffffff18;
 }
 
 body.pur-mail > header .workspace-launch {
-  width: 34px;
-  padding: 6px;
+  width: 32px;
+  padding: 7px 9px;
+  font-size: 16px;
 }
 
-body.pur-mail > header .workspace-launch svg {
-  width: 17px;
-  height: 17px;
+body.pur-mail > header .header-actions > #mail-settings-open {
+  width: 32px;
+  padding: 7px 9px;
+  font-size: 16px;
 }
 
-body.pur-mail .header-settings {
-  position: relative;
-}
-
-body.pur-mail .header-settings > summary {
-  width: 34px;
-  padding: 4px;
-  list-style: none;
-  font-size: 17px;
-}
-
-body.pur-mail .header-settings > summary::-webkit-details-marker { display: none; }
-
-body.pur-mail .header-menu-content {
-  position: absolute;
-  top: calc(100% + 7px);
-  right: 0;
-  z-index: 100;
-  width: min(340px, 88vw);
-  max-height: calc(100dvh - 70px);
+body.pur-mail #mail-settings-dialog {
+  width: min(480px, calc(100vw - 32px));
+  max-height: 85dvh;
   overflow: auto;
-  padding: 10px 12px;
-  border: 1px solid #b9c9b8;
+  margin: auto;
+  padding: 20px;
+  border: 1px solid #d7dfd7;
   border-radius: 8px;
   background: #fff;
   box-shadow: 0 8px 24px #102f1d30;
-  color: #203327;
+  color: var(--ink);
 }
 
-body.pur-mail .header-menu-content a,
-body.pur-mail .header-menu-content button {
-  display: block;
-  margin: 6px 0;
+body.pur-mail #mail-settings-dialog::backdrop {
+  background: #102f1d55;
+}
+
+body.pur-mail #mail-settings-dialog .settings-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+body.pur-mail #mail-settings-dialog .settings-title h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+body.pur-mail #mail-settings-dialog .settings-title button {
+  min-width: 30px;
+  min-height: 32px;
+  padding: 4px 7px;
+}
+
+body.pur-mail #mail-settings-dialog section {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+body.pur-mail #mail-settings-dialog h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+body.pur-mail #mail-settings-dialog section > a,
+body.pur-mail #mail-settings-dialog section > button,
+body.pur-mail #mail-settings-dialog #extra-tools > a,
+body.pur-mail #mail-settings-dialog #extra-tools > p > a,
+body.pur-mail #mail-settings-dialog #extra-tools form > button {
+  display: inline-flex;
+  align-items: center;
+  margin: 3px 4px 3px 0;
   color: #1b4930;
   text-align: left;
 }
 
-body.pur-mail .header-menu-content #extra-folders {
+body.pur-mail #mail-settings-dialog a {
+  min-height: 32px;
+  padding: 5px 7px;
+  border: 1px solid #b6c6b5;
+  border-radius: 5px;
+  background: #eaf0e6;
+  text-decoration: none;
+}
+
+body.pur-mail #mail-settings-dialog #extra-tools {
+  margin: 0;
+  font-size: 14px;
+}
+
+body.pur-mail #mail-settings-dialog .settings-more > summary {
+  padding: 8px 0;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+body.pur-mail #mail-settings-dialog #extra-folders {
   display: grid;
   gap: 2px;
 }
 
-body.pur-mail .header-menu-content #extra-folders button {
+body.pur-mail #mail-settings-dialog #extra-folders button {
   width: 100%;
   border: 0;
   background: transparent;
+  text-align: left;
+}
+
+body.pur-mail #mail-settings-dialog .folder-nav-menu {
+  margin: 6px 0;
+}
+
+body.pur-mail #mail-settings-dialog .folder-nav-menu > summary {
+  padding: 3px 2px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+body.pur-mail #mail-settings-dialog #folder-nav {
+  display: grid;
+  gap: 2px;
+  max-height: 180px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
 }
 
 body.pur-mail .shell {
@@ -195,7 +266,7 @@ body.pur-mail #mail-divider[hidden] {
 
 body.pur-mail .splitter {
   min-width: 5px;
-  background: #d4dfd3;
+  background: var(--line);
 }
 
 body.pur-mail #doc-divider { display: none; }
@@ -215,29 +286,35 @@ body.pur-mail .messages {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background: #f7f5ed;
 }
 
 body.pur-mail .list-head {
-  padding: 8px 9px 5px;
+  padding: 12px 12px 6px;
   border-bottom: 1px solid var(--line);
 }
 
 body.pur-mail .folder-heading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 34px auto;
-  gap: 5px;
+  display: flex;
+  gap: 6px;
   align-items: center;
+  flex-wrap: nowrap;
+  height: 34px;
+  min-height: 34px;
 }
 
 body.pur-mail #folder-mobile {
   display: block;
+  flex: 1 1 0;
   min-width: 0;
 }
 
 body.pur-mail #folder-mobile select {
   width: 100%;
-  height: 36px;
-  padding: 6px 8px;
+  height: 34px;
+  min-height: 34px;
+  padding: 7px 9px;
+  font-weight: 700;
 }
 
 body.pur-mail #new-mail {
@@ -245,16 +322,20 @@ body.pur-mail #new-mail {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 36px;
-  padding: 6px 9px;
+  min-width: 76px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 9px;
   background: var(--green);
   color: #133421;
+  font-size: 13px;
 }
 
 body.pur-mail #refresh {
-  width: 34px;
-  min-height: 36px;
-  padding: 5px;
+  width: 28px;
+  height: 34px;
+  min-height: 34px;
+  padding: 4px;
 }
 
 body.pur-mail #page-count {
@@ -298,13 +379,14 @@ body.pur-mail #folder-nav button[aria-current="true"] {
 
 body.pur-mail .search-box {
   position: relative;
-  margin: 6px 0 0;
+  margin: 5px 0;
 }
 
 body.pur-mail .search-box #query {
   width: 100%;
-  min-height: 36px;
-  padding-right: 36px;
+  height: 35px;
+  min-height: 35px;
+  padding-right: 34px;
 }
 
 body.pur-mail .search-box #search {
@@ -328,13 +410,87 @@ body.pur-mail #items {
 }
 
 body.pur-mail .message {
-  grid-template-columns: 19px minmax(0, 1fr);
-  padding: 5px 1px;
-  border-bottom: 1px solid #e3e9df;
+  position: relative;
+  grid-template-columns: 18px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border-bottom: 1px solid #d7dfd7;
+}
+
+body.pur-mail .message .message-open {
+  width: 100%;
+  padding: 4px 6px;
+  text-align: left;
+}
+
+body.pur-mail .message .message-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--ink);
+}
+
+body.pur-mail .message-top strong {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.pur-mail .message-top time {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+body.pur-mail .message .message-subject {
+  display: block;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+body.pur-mail .message.unread .message-subject,
+body.pur-mail .message.unread .message-top strong {
+  font-weight: 700;
+}
+
+body.pur-mail .message.unread {
+  background: #f3f8ef;
+}
+
+body.pur-mail .message .message-snippet {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+body.pur-mail .message-quick {
+  position: absolute;
+  top: 3px;
+  right: 29px;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #f7faf5;
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.pur-mail .message:hover .message-quick,
+body.pur-mail .message:focus-within .message-quick {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+body.pur-mail .message > button[aria-pressed="true"] {
+  color: #896100;
 }
 
 body.pur-mail .message button[aria-current="true"] {
-  background: #e3f1d4;
+  background: #e8f2db;
 }
 
 body.pur-mail .paging {
@@ -374,15 +530,51 @@ body.pur-mail .mail-status {
 
 body.pur-mail .paging button {
   flex: 0 0 auto;
-  padding: 5px 7px;
+  padding: 5px 6px;
   font-size: 11px;
 }
 
 body.pur-mail .reader {
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+body.pur-mail .reader .mail-tabs {
+  position: static;
+  flex: 0 0 46px;
+  align-items: flex-start;
+  height: 46px;
+  min-height: 46px;
+  max-height: 46px;
+  margin: 0;
+  padding: 12px 6px 0;
+  gap: 4px;
+  background: #ecf0e8;
+}
+
+body.pur-mail .reader .mail-tabs > .mail-tab,
+body.pur-mail .reader .mail-tabs > button {
+  height: 34px;
+  min-height: 34px;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+body.pur-mail .reader .mail-tabs > .mail-tab > button {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  min-height: 32px;
+  box-sizing: border-box;
+}
+
+body.pur-mail .reader #reading {
+  flex: 1;
+  min-height: 0;
   overflow: auto;
-  padding: 0 12px 0;
+  padding: 0;
 }
 
 body.pur-mail .reader #reading,
@@ -391,39 +583,177 @@ body.pur-mail .reader #editor {
 }
 
 body.pur-mail .reader .actions {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  margin: 0 -12px 8px;
-  padding: 5px 9px;
-  border-bottom: 1px solid var(--line);
-  background: #f5f7f2;
+  position: static;
+  min-height: 36px;
+  margin: 0 0 4px;
+  padding: 4px 6px;
+  border: 0;
+  background: #ecf0e8;
+  gap: 4px;
+}
+
+body.pur-mail .reader .actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 4px;
+  font-size: 12px;
+}
+
+body.pur-mail .reader #reading h2 {
+  position: static;
+  display: block;
+  margin: 4px 12px 5px;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+body.pur-mail .reader #reading .meta,
+body.pur-mail .reader #reading pre,
+body.pur-mail .reader #reading hr,
+body.pur-mail .reader #reading .received-attachments,
+body.pur-mail .reader #reading .empty,
+body.pur-mail .reader #reading .mail-content {
+  margin-right: 12px;
+  margin-left: 12px;
+}
+
+body.pur-mail .reader #reading .meta {
+  margin: 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+body.pur-mail .reader #reading .meta p {
+  margin: 0 0 3px;
+}
+
+body.pur-mail .reader #reading .meta button,
+body.pur-mail .reader #reading .business {
+  display: none;
+}
+
+body.pur-mail .reader #editor:not([hidden]) {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  flex-direction: column;
+  padding: 0 12px;
+}
+
+body.pur-mail .reader #editor > .mail-compose {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  flex-direction: column;
 }
 
 body.pur-mail .reader .business-footer {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  position: relative;
   flex: 0 0 auto;
   align-items: center;
   gap: 4px;
-  margin: auto -12px 0;
-  padding: 6px 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 5px 8px;
   border-top: 1px solid var(--line);
-  background: #f5f7f2;
+  background: var(--soft);
 }
 
 body.pur-mail .reader .business-footer button {
   display: inline-flex;
-  flex: 1 1 0;
+  flex: none;
+  width: 100%;
+  max-width: none;
   align-items: center;
   justify-content: center;
   gap: 4px;
   min-width: 0;
-  padding: 6px 4px;
-  font-size: 12px;
+  padding: 5px 6px;
+  font-size: 11px;
   white-space: nowrap;
+}
+
+body.pur-mail .reader .business-footer svg {
+  flex: none;
+}
+
+body.pur-mail .reader .business-footer details.business {
+  position: static;
+  display: flex;
+  flex: none;
+  width: 100%;
+  align-items: center;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+body.pur-mail .reader .business-footer details.business > summary {
+  display: inline-flex;
+  flex: 1;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 28px;
+  padding: 5px 6px;
+  border: 1px solid #b6c6b5;
+  border-radius: 5px;
+  background: #f0f5eb;
+  color: #173a2b;
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
+  list-style: none;
+  cursor: pointer;
+}
+
+body.pur-mail .reader .business-footer details.business > summary::-webkit-details-marker {
+  display: none;
+}
+
+body.pur-mail .reader .business-footer details.business > summary::marker {
+  content: "";
+}
+
+body.pur-mail .reader .business-footer .business-options {
+  position: absolute;
+  top: auto;
+  left: auto;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  display: grid;
+  gap: 7px;
+  width: min(420px, calc(100vw - 24px));
+  max-height: min(65vh, 560px);
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px #102f1d30;
+  color: var(--ink);
+}
+
+body.pur-mail .reader .business-footer details.business:not([open]) > .business-options {
+  display: none;
+}
+
+body.pur-mail .reader .business-footer .business-options > * {
+  margin: 0;
 }
 
 body.pur-mail #doc-panel {
@@ -472,8 +802,18 @@ body.pur-mail.dark .reader .business-footer {
 }
 
 body.pur-mail.dark .reader .business,
-body.pur-mail.dark .header-menu-content {
+body.pur-mail.dark #mail-settings-dialog {
   background: #233629;
+  color: var(--ink);
+}
+
+body.pur-mail.dark .reader .business-footer .business-options {
+  background: #233629;
+  color: var(--ink);
+}
+
+body.pur-mail.dark .reader .business-footer details.business > summary {
+  background: #36553a;
   color: var(--ink);
 }
 
@@ -520,6 +860,21 @@ body.pur-mail.dark #folder-nav button[aria-current="true"] {
     padding: 5px;
     overflow: hidden;
     font-size: 0;
+  }
+
+  body.pur-mail > header .header-actions > #theme-toggle::before {
+    content: "☾";
+    font-size: 16px;
+  }
+
+  body.pur-mail > header .header-actions > #reset-widths::before {
+    content: "↔";
+    font-size: 16px;
+  }
+
+  body.pur-mail > header .header-actions > #mail-settings-open::before {
+    content: "⚙";
+    font-size: 16px;
   }
 
   body.pur-mail > header .header-actions > button svg { flex: 0 0 16px; }
@@ -619,20 +974,26 @@ export function applyV30MailLayout(page) {
   const nav = header[0].match(/<nav class="mainnav"[\s\S]*?<\/nav>/);
   if (!nav) throw new Error('Mail navigation was not found.');
 
-  settings = settings
-    .replace('<details id="extra-tools">', '<details id="extra-tools" class="header-settings">')
-    .replace('<summary>Další nástroje</summary>', '<summary aria-label="Nastavení" title="Nastavení">⚙</summary>')
-    .replace('</summary>', '</summary><div class="header-menu-content">')
-    .replace('</details>', '</div></details>');
-  settings = settings.replace(
-    '</div></details>',
-    `<details class="folder-nav-menu"><summary>Další složky a štítky</summary>${folderNav}</details><a href="/?settings=1#nabidky">Nastavení firmy</a><form method="post" action="/logout" style="margin:0"><button type="submit">Odhlásit</button></form></div></details>`,
-  );
+  const takeSetting = (pattern, name) => {
+    const result = takeOnce(settings, pattern, name);
+    settings = result.source;
+    return result.value;
+  };
+  const extraFolders = takeSetting(/<nav id="extra-folders"[\s\S]*?<\/nav>/, 'extra folders');
+  const mailSettings = takeSetting(/<p><a href="\/mail-settings">[\s\S]*?<\/a><\/p>/, 'Gmail settings link').replace(/^<p>|<\/p>$/g, '');
+  const microsoftSettings = takeSetting(/<p><a href="\/mail-microsoft">[\s\S]*?<\/a><\/p>/, 'Microsoft settings link').replace(/^<p>|<\/p>$/g, '');
+  const microsoftView = takeSetting(/<button id="ms-view">[\s\S]*?<\/button>/, 'Microsoft folder button');
+  const alerts = takeSetting(/<label><input type="checkbox" id="alerts">[\s\S]*?<\/label>/, 'mail alerts setting');
+  const alertStatus = takeSetting(/<p id="alert-status"[\s\S]*?<\/p>/, 'mail alerts status');
+  const importLink = takeSetting(/<a href="\/mail-tools">[\s\S]*?<\/a>/, 'mail import link');
+  const businessLink = takeSetting(/<p><a href="\/mail-business">[\s\S]*?<\/a><\/p>/, 'business history link').replace(/^<p>|<\/p>$/g, '');
+  const settingsButton = '<button id="mail-settings-open" type="button" aria-label="Nastavení" title="Nastavení">⚙</button>';
+  const settingsDialog = `<dialog id="mail-settings-dialog" aria-labelledby="mail-settings-title"><div class="settings-title"><h2 id="mail-settings-title">Nastavení</h2><button id="mail-settings-close" type="button" aria-label="Zavřít">×</button></div><div class="mail-settings-content"><section><h3>E-mailové účty</h3>${mailSettings}${microsoftSettings}${microsoftView}</section><section><h3>Synchronizace pošty</h3>${alerts}${alertStatus}</section><section><h3>Import dat</h3>${importLink}</section><section><h3>Obchodní agenda</h3>${businessLink}</section><details id="extra-tools" class="settings-more"><summary>Další složky a nastavení</summary>${extraFolders}<details class="folder-nav-menu"><summary>Další složky a štítky</summary>${folderNav}</details><a href="/?settings=1#nabidky">Nastavení firmy</a><form method="post" action="/logout"><button type="submit">Odhlásit</button></form></details><p id="settings-msg" role="status"></p></div></dialog>`;
 
   const mailLink = nav[0].match(/<a href="\/mail-client"[\s\S]*?<\/a>/);
   if (!mailLink) throw new Error('Mail navigation link was not found.');
   const customersInNav = nav[0].replace(mailLink[0], `${mailLink[0]}${customers}`);
-  const nextHeader = `<header><div class="brandbox"><img src="/public/chytra-pena-logo.png" alt="Chytrá pěna"></div>${customersInNav}<div class="header-actions"><button id="theme-toggle" type="button" aria-pressed="false" title="Tmavý režim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5a8.5 8.5 0 1 0 12 12z"></path></svg><span class="header-action-label">Tmavý režim</span></button><button id="reset-widths" type="button" title="Obnovit šířky panelů"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16M8 3v4m8 3v4m-5 3v4"></path></svg><span>Výchozí šířky</span></button>${settings}<a class="workspace-launch" href="/?editor=panel" aria-label="Otevřít pracovní prostor" title="Otevřít pracovní prostor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M8 4v16M3 9h5"></path></svg></a></div></header><span id="layout-status" class="visually-hidden" role="status" aria-live="polite"></span>`;
+  const nextHeader = `<header><div class="brandbox"><img src="/public/chytra-pena-logo.png" alt="Chytrá pěna"></div>${customersInNav}<div class="header-actions"><button id="theme-toggle" type="button" aria-pressed="false" title="Tmavý režim"><span class="header-action-label">Tmavý režim</span></button><button id="reset-widths" type="button" title="Obnovit šířky panelů"><span>Výchozí šířky</span></button>${settingsButton}<a class="workspace-launch" href="/?editor=panel" aria-label="Otevřít pracovní prostor" title="Otevřít pracovní prostor">▣</a></div></header>${settingsDialog}<span id="layout-status" class="visually-hidden" role="status" aria-live="polite"></span>`;
   page = replaceOnce(page, /<header>[\s\S]*?<\/header>/, nextHeader, 'mail client header');
   page = replaceOnce(page, /<aside>[\s\S]*?<\/aside>/, '<aside hidden aria-hidden="true"></aside>', 'mail client sidebar');
   page = replaceOnce(
@@ -666,7 +1027,7 @@ export function applyV30MailLayout(page) {
   );
   let statusMessage;
   ({ source: page, value: statusMessage } = takeOnce(page, /<p id="status"[\s\S]*?<\/p>/, 'mail status'));
-  statusMessage = statusMessage.replace('<p id="status"', '<p id="status" class="mail-status"');
+  statusMessage = statusMessage.replace('<p id="status"', '<p id="status" class="mail-status visually-hidden"');
 
   const headingStart = page.indexOf('<div class="folder-heading">');
   const searchStart = page.indexOf('<nav class="toolbar search-box">', headingStart);
@@ -680,6 +1041,14 @@ export function applyV30MailLayout(page) {
     'message paging footer',
   );
 
+  const businessFooter = `<div class="business-footer"><button type="button" data-biz="customer" title="Nový nebo existující zákazník"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-3a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v3M13 6a4 4 0 1 1-8 0 4 4 0 0 1 8 0M19 8v6m-3-3h6"/></svg><span>Zákazník</span></button><button type="button" data-biz="calc" title="Vytvořit kalkulaci"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18H5zM8 6h8v4H8zM8 14h1m3 0h1m3 0h1M8 17h1m3 0h1m3 0h1"/></svg><span>Kalkulace</span></button><button type="button" data-biz="offer" title="Přiřadit nabídku"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v6h5M8 13h8m-8 4h8"/></svg><span>Nabídka</span></button><button type="button" data-biz="templates" title="Vybrat e-mailovou šablonu"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"/></svg><span>Šablony</span></button></div>`;
+  page = replaceOnce(
+    page,
+    '<div id="editor" hidden></div></section>',
+    `<div id="editor" hidden></div>${businessFooter}</section>`,
+    'business action footer',
+  );
+
   const bodyMarker = '<body class="pur-mail">';
   if (!page.includes(bodyMarker)) throw new Error('Mail client body marker was not found.');
   page = page.replace(bodyMarker, `<style>${v30Styles}</style>${bodyMarker}`);
@@ -689,8 +1058,99 @@ export function applyV30MailLayout(page) {
 export function applyV30MailScript(script) {
   const oldDivider = "divider('doc-divider','--doc-size',-1)";
   if (!script.includes(oldDivider)) throw new Error('Document width control was not found.');
+  script = replaceOnce(
+    script,
+    'function activateTab(id){const t=tabs.get(id);if(!t)return;selectedTab=id;editorOpen=t.editor;active=t.message||null;reader.hidden=t.editor;editorSlot.hidden=!t.editor;for(const [key,item] of tabs)item.root.hidden=key!==id;mobile(true);drawTabs();}',
+    `function activateTab(id){
+  const t=tabs.get(id);if(!t)return;
+  const footer=document.querySelector('.business-footer');
+  const previous=tabs.get(selectedTab);
+  const previousBusiness=footer?.querySelector('details.business');
+  if(previousBusiness&&previous?.business===previousBusiness){
+    const offer=previousBusiness.footerOffer;
+    if(offer)previousBusiness.replaceWith(offer);
+    previous.root.append(previousBusiness);
+    previousBusiness.open=false;
+    const summary=previousBusiness.querySelector('summary');
+    summary.textContent='⋯';
+    summary.setAttribute('aria-label','Obchodní akce a přiřazení zprávy');
+  }
+  selectedTab=id;editorOpen=t.editor;active=t.message||null;reader.hidden=t.editor;editorSlot.hidden=!t.editor;
+  for(const [key,item] of tabs)item.root.hidden=key!==id;
+  if(t.business){
+    const offer=footer?.querySelector('[data-biz="offer"]');
+    if(offer){t.business.footerOffer=offer;const summary=t.business.querySelector('summary');summary.textContent='Nabídka';summary.setAttribute('aria-label','Přiřadit nabídku');offer.replaceWith(t.business);}
+  }
+  mobile(true);drawTabs();
+}`,
+    'mail tab activation',
+  );
+  script = replaceOnce(
+    script,
+    'function removeTab(id){const t=tabs.get(id);if(!t)return;t.root.purDispose?.();',
+    `function removeTab(id){const t=tabs.get(id);if(!t)return;if(t.business?.parentElement?.classList.contains('business-footer')){const offer=t.business.footerOffer;if(offer)t.business.replaceWith(offer);t.root.append(t.business);}t.root.purDispose?.();`,
+    'mail tab removal',
+  );
+  script = replaceOnce(
+    script,
+    'actions.append(business);pane.prepend(actions);',
+    'tabs.get(id).business=business;activateTab(id);pane.prepend(actions);',
+    'business action placement',
+  );
+  script = replaceOnce(
+    script,
+    'actions.insertBefore(b,business);',
+    'actions.append(b);',
+    'responsive message actions',
+  );
+  script = replaceOnce(
+    script,
+    'drawTabs();\nfunction removeTab(id)',
+    `drawTabs();
+document.querySelector('.business-footer')?.addEventListener('click', event => {
+  const button = event.target instanceof Element ? event.target.closest('button[data-biz]') : null;
+  if (!button) return;
+  const activeRoot=tabs.get(selectedTab)?.root;
+  if (button.dataset.biz === 'customer') {
+    const contact = active && activeRoot?.querySelector('.meta button');
+    (contact || $('customers-open')).click();
+  } else if (button.dataset.biz === 'calc') {
+    const createOffer = active && [...(activeRoot?.querySelectorAll('button') || [])].find(item => item.textContent.trim() === 'Vytvořit nabídku');
+    if (createOffer) createOffer.click();
+    else if (typeof window.purOpenCalculator === 'function') window.purOpenCalculator(active ? {key:'gmail:'+active.providerId,from:active.from,subject:active.subject,text:active.text} : {});
+    else throw new Error('Kalkulačka není dostupná.');
+  } else if (button.dataset.biz === 'offer') {
+    const business = active && activeRoot?.querySelector('.business');
+    if (!business) {
+      [...document.querySelectorAll('.mainnav a')].find(item => item.textContent.trim() === 'Nabídky')?.click();
+      return;
+    }
+    business.open = true;
+    const select = business.querySelector('select');
+    if (select) select.value = 'quote';
+    business.querySelector('input')?.focus();
+  } else if (button.dataset.biz === 'templates') {
+    if (!editorOpen) $('new-mail').click();
+    const template = tabs.get(selectedTab)?.root.querySelector('#template');
+    if (template) {
+      const details = template.closest('details');
+      if (details) details.open = true;
+      template.focus();
+    }
+  }
+});
+function removeTab(id)`,
+    'business action handlers',
+  );
   return `${script}
 ;(()=> {
+  const settingsDialog = document.getElementById('mail-settings-dialog');
+  document.getElementById('mail-settings-open')?.addEventListener('click', () => settingsDialog?.showModal());
+  document.getElementById('mail-settings-close')?.addEventListener('click', () => settingsDialog?.close());
+  settingsDialog?.addEventListener('click', event => {
+    if (event.target === settingsDialog) settingsDialog.close();
+  });
+
   const theme = document.getElementById('theme-toggle');
   const themeLabel = theme?.querySelector('.header-action-label');
   theme?.addEventListener('click', () => {
