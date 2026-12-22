@@ -269,7 +269,7 @@ test('workspace tabs move focus with arrows and Home/End while maintaining acces
   let focused;
   assert.equal(doc.getElementById('workspaceTabs').getAttribute('role'), 'tablist');
   assert.deepEqual(Array.from(doc.querySelectorAll('#workspaceTabs button'), tab => tab.textContent),
-    ['Kalkulace', 'Zákazník a nabídka', 'Varianty a úspora']);
+    ['Kalkulace', 'Zákazník', 'Varianty']);
   for (const [name, tab] of Object.entries(tabs)) {
     tab.addEventListener('focus', () => { focused = name; });
     assert.equal(tab.getAttribute('role'), 'tab');

@@ -7,7 +7,7 @@
     trigger.setAttribute('aria-expanded', String(open));
     if (open) $('accountStatus').textContent = $('cloudStatus').dataset.fullMessage || $('editorSaveState').dataset.fullMessage || $('saveStatus').textContent;
   }
-  if(new URLSearchParams(location.search).has('settings')) setTimeout(()=> $('settingsBtn').click(), 0);
+  if (typeof location.search === 'string' && location.search && new URLSearchParams(location.search).has('settings')) setTimeout(()=> $('settingsBtn').click(), 0);
   trigger.onclick = () => toggle(menu.hidden);
   document.addEventListener('click', event => {
     if (!trigger.contains(event.target) && !menu.contains(event.target)) toggle(false);

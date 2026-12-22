@@ -1,5 +1,6 @@
 'use strict';
-const test = require('node:test');
+const { test: nodeTest } = require('node:test');
+const test = (name, fn) => nodeTest(name, { timeout: 15000 }, fn);
 const assert = require('node:assert/strict');
 const { appHarness } = require('./helpers/app-harness.cjs');
 const { DEFAULT } = require('../js/calculator.js');

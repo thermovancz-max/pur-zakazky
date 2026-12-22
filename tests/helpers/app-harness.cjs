@@ -39,7 +39,7 @@ function appHarness(initialStorage = {}, options = {}) {
   };
   const context = vm.createContext({
     window, document, navigator: options.navigator ?? {}, location: { protocol: 'https:', search: options.search ?? '', reload: options.reload ?? (() => {}) },
-    console, Intl, URL, File, Blob, AbortController, atob, btoa, setTimeout, clearTimeout,
+    console, Intl, URL, URLSearchParams, File, Blob, AbortController, atob, btoa, setTimeout, clearTimeout,
     fetch: options.fetch ?? (async () => { throw new Error('Network disabled in app test'); }),
     confirm: options.confirm ?? (() => true),
   });

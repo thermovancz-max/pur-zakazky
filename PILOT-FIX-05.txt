@@ -1,0 +1,15 @@
+FIX 05: navigace, URLSearchParams v testovacim prohlizeci, aktualni nazvy zalozek, limit 15 s pro dva visici testovaci soubory. Gmail a data beze zmeny. Limit pouze diagnostikuje viseni, neodstranuje jeho pricinu. Plna sada vyzaduje linkedom a overeni na GitHubu. Rozbalte do korene repozitare po FIX 04 a potvrdte prepis.
+[90m(0.806351ms)[39m[39m
+[32m✔ navigation settings: ?settings=1 [90m(0.79942ms)[39m[39m
+[32m✔ navigation settings: ?other=1&settings [90m(0.868083ms)[39m[39m
+[32m✔ saved contacts are available without workspace or jobs [90m(54.001823ms)[39m[39m
+[32m✔ trash failure is reported and restore uses untrash [90m(174.224064ms)[39m[39m
+[32m✔ customer modal binds actual element, progressive load and rejects zero-completion UI [90m(11.401688ms)[39m[39m
+[34mℹ tests 15[39m
+[34mℹ suites 0[39m
+[34mℹ pass 15[39m
+[34mℹ fail 0[39m
+[34mℹ cancelled 0[39m
+[34mℹ skipped 0[39m
+[34mℹ todo 0[39m
+[34mℹ duration_ms 1189.324255[39m
