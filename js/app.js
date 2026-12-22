@@ -1023,7 +1023,7 @@ function buildForm() {
       txt('customerIco', 'IČO', { placeholder: 'U firem a podnikatelů', note: 'Doplní prázdné údaje firmy z ARES.' }),
       txt('customerDic', 'DIČ', { placeholder: 'Pokud má zákazník přidělené DIČ' }),
       txt('customerAddress', 'Fakturační adresa', { wide: 2, placeholder: 'Ulice a číslo, PSČ a obec' }),
-    ], !j.customerIco && !j.customerDic && !j.customerAddress, 'job', 'customerBusiness')
+    ], false, 'job', 'customerBusiness')
     + section('Označení nabídky', [txt('number', 'Číslo nabídky', { placeholder: 'Např. N0001' }),
       field('date', 'Datum nabídky', 'date', { required: true }),
       txt('detail', 'Upřesnění konstrukce', { wide: 2 }),
@@ -1757,7 +1757,7 @@ function renderArchive(message = '') {
       return `<div class="savedJob"><div><strong>${esc(title)}</strong>
         <small>${esc([job.date, quote.supplier, amount, money(quote.price) + ' bez DPH'].join(' · '))}</small></div>
         <div class="archiveButtons"><button class="btn" type="button" data-contract-job="${esc(id)}">Založit zakázku</button>
-        <button class="btn" type="button" data-load-job="${esc(id)}">Otevřít</button>${document.getElementById('purMailNav')?`<a class="btn" href="/mail-offers?quoteId=${encodeURIComponent(id)}">Odeslat e-mailem</a>`:''}
+        <button class="btn" type="button" data-load-job="${esc(id)}">Otevřít</button>${document.getElementById('purMailNav')?`<a class="btn" href="/mail-client?offerId=${encodeURIComponent(id)}">Odeslat e-mailem</a>`:''}
         <button class="btn" type="button" data-remove-job="${esc(id)}">Smazat</button></div></div>`;
     }).join('');
     $('archiveStatus').textContent = message;
@@ -1833,7 +1833,22 @@ $('saveJob').onclick = async () => {
   }
 };
 
-$('savedJobs').addEventListener('click', event => {
+async function verifyOfferMayBeDeleted(id) {
+  if (!document.documentElement.hasAttribute('data-evidence')) return;
+  const response = await fetch('/api/evidence/', { cache: 'no-store' });
+  if (!response.ok) throw Error('Existující zakázku se nepodařilo ověřit. Nabídka zůstala zachována.');
+  const evidence = await response.json();
+  if (evidence.items.some(item => item.archiveId === id))
+    throw Error('Tuto nabídku nelze smazat, protože je propojena s existující zakázkou.');
+  const statusResponse = await fetch('/api/mail/compose/offer-status', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ offerId: id }),
+  });
+  if (!statusResponse.ok) throw Error('Stav odeslání se nepodařilo ověřit. Nabídka zůstala zachována.');
+  const { status } = await statusResponse.json();
+  if (status !== 'draft') throw Error('Odeslanou nabídku ani nabídku s nejistým stavem odeslání nelze smazat.');
+}
+
+$('savedJobs').addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
   const { loadJob, removeJob } = button.dataset;
@@ -1842,6 +1857,7 @@ $('savedJobs').addEventListener('click', event => {
     const record = PURStorage.readArchive(storage).find(row => row.id === (loadJob || removeJob));
     if (!record) return renderArchive('Záznam již v seznamu není.');
     if (removeJob) {
+      await verifyOfferMayBeDeleted(removeJob);
       if (!confirm(cloudReady ? 'Smazat uloženou verzi i z firemní evidence? Rozpracovaná nabídka zůstane.' :
         'Smazat tuto uloženou verzi? Rozpracovaná nabídka zůstane beze změny.')) return;
       PURStorage.removeFromArchive(storage, removeJob);
@@ -1849,8 +1865,8 @@ $('savedJobs').addEventListener('click', event => {
       return renderArchive('Verze smazána.');
     }
     openSavedQuote(record);
-  } catch {
-    renderArchive('Změnu se nepodařilo provést. Zkontrolujte uložená data.');
+  } catch (error) {
+    renderArchive(error.message || 'Změnu se nepodařilo provést. Zkontrolujte uložená data.');
   }
 });
 
@@ -2410,9 +2426,8 @@ if (!clientMode && document.documentElement.hasAttribute('data-protected')) {
     if(raw){sessionStorage.removeItem('pur-mail-intake');const m=JSON.parse(raw);
       if(confirm('Založit nový koncept z e-mailové poptávky? Původní koncept zůstane uložen.')){
         if(startNewOffer()){
-          const next=copy(state);if(m.customer)next.job.customer=String(m.customer).slice(0,300);if(m.phone)next.job.customerPhone=String(m.phone).slice(0,300);if(m.place)next.job.address=String(m.place).slice(0,300);const from=String(m.from||'');const address=from.match(/<([^<>]+)>/)?.[1]||from;
+          const next=copy(state);if(m.customer)next.job.customer=String(m.customer).slice(0,300);if(m.phone)next.job.customerPhone=String(m.phone).slice(0,300);if(m.place)next.job.address=String(m.place).slice(0,300);next.job.customerContactNote='';const from=String(m.from||'');const address=from.match(/<([^<>]+)>/)?.[1]||from;
           if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))next.job.customerEmail=address.slice(0,254);
-          next.job.customerContactNote=('Poptávka: '+String(m.subject||'')+'\n'+String(m.text||'')+'\nZdroj: '+String(m.key||'')).slice(0,2000);
           if(!replaceState(next))throw Error('Koncept nelze uložit.');showWorkspaceTab('customer');panelIntakeReady=true;
           if((typeof location.search === 'string' && location.search.includes('editor=mail'))) openPurEditor(()=>location.assign('/mail-client?return=1'));
         }

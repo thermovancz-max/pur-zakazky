@@ -497,6 +497,22 @@ test('storage errors remain visible outside settings and empty foil coefficient 
   assert.equal(app.document.getElementById('printBtn').disabled, false);
 });
 
+test('importing an email enquiry never stores its body as customer contact data or exports it to PDF', () => {
+  const enquiry = 'Poptávka: původní text zákazníka\nZdroj: gmail:source-1';
+  const app = appHarness({}, {
+    confirm: () => true,
+    beforeScripts({ context, document }) {
+      document.documentElement.setAttribute('data-protected', '');
+      context.sessionStorage = {
+        getItem: () => JSON.stringify({ from: 'klient@example.cz', subject: 'Střecha', text: enquiry, key: 'gmail:source-1' }),
+        removeItem() {},
+      };
+    },
+  });
+  assert.equal(app.read('j.customerContactNote'), '');
+  assert.doesNotMatch(JSON.stringify(app.read('currentOffer()')), /Poptávka|gmail:source-1|původní text zákazníka/);
+});
+
 test('accepting an app update saves the current draft before activation; quota failure keeps the page', async () => {
   const { calls, workerEvents, options } = updatePlatform();
   const app = appHarness({}, options);

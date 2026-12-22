@@ -1,0 +1,4485 @@
+PUR Thermovan 2.4.2 - PILOT FIX 07
+Skutečné výsledky automatického testování
+
+Node.js: 567/567 passed, 0 failed, 0 skipped; 87 test files.
+Příkazy každého souboru: node --test --test-concurrency=1 --test-timeout=60000 --test-reporter=tap <soubor>
+Rozdělení: 9 sekvenčních skupin po nejvýše 10 souborech.
+
+Python release suite: 2/2 passed (`python -m unittest discover -s tests -p test_mapy_release.py`).
+Build: `npm run build` succeeded; PUR Worker: 38 assets, 2,825,089 bytes.
+
+Níže jsou kompletní TAP výstupy jednotlivých souborů v pořadí spuštění.
+
+===== GROUP 1 | tests\app.test.cjs =====
+TAP version 13
+# Subtest: loads the static entry, renders four variants and updates the actual job from input events
+ok 1 - loads the static entry, renders four variants and updates the actual job from input events
+  ---
+  duration_ms: 270.209
+  type: 'test'
+  ...
+# Subtest: mobile price follows area, paid days and the selected variant using the same amount as the full summary
+ok 2 - mobile price follows area, paid days and the selected variant using the same amount as the full summary
+  ---
+  duration_ms: 265.6074
+  type: 'test'
+  ...
+# Subtest: mobile summary replaces stale prices with a link to the visible error and recovers when input is corrected
+ok 3 - mobile summary replaces stale prices with a link to the visible error and recovers when input is corrected
+  ---
+  duration_ms: 235.7651
+  type: 'test'
+  ...
+# Subtest: Ctrl+P builds fresh values, invalid input never prints an old offer
+ok 4 - Ctrl+P builds fresh values, invalid input never prints an old offer
+  ---
+  duration_ms: 222.7558
+  type: 'test'
+  ...
+# Subtest: main realization summary separates normative time, reservation and editable costed days
+ok 5 - main realization summary separates normative time, reservation and editable costed days
+  ---
+  duration_ms: 347.7425
+  type: 'test'
+  ...
+# Subtest: unavailable performance clears work-time estimates and manual performance restores them
+ok 6 - unavailable performance clears work-time estimates and manual performance restores them
+  ---
+  duration_ms: 226.027
+  type: 'test'
+  ...
+# Subtest: compact workspace separates calculation, customer and comparison while keeping manual route controls folded
+ok 7 - compact workspace separates calculation, customer and comparison while keeping manual route controls folded
+  ---
+  duration_ms: 105.9558
+  type: 'test'
+  ...
+# Subtest: switching workspace tabs preserves edited values, input nodes and the saved offer
+ok 8 - switching workspace tabs preserves edited values, input nodes and the saved offer
+  ---
+  duration_ms: 430.9838
+  type: 'test'
+  ...
+# Subtest: workspace tabs move focus with arrows and Home/End while maintaining accessible selection
+ok 9 - workspace tabs move focus with arrows and Home/End while maintaining accessible selection
+  ---
+  duration_ms: 127.3864
+  type: 'test'
+  ...
+# Subtest: customer tab keeps the price but leaves the shared work controls on calculation and comparison
+ok 10 - customer tab keeps the price but leaves the shared work controls on calculation and comparison
+  ---
+  duration_ms: 208.2857
+  type: 'test'
+  ...
+# Subtest: changing days, distance and the settings threshold updates automatic trips and nights
+ok 11 - changing days, distance and the settings threshold updates automatic trips and nights
+  ---
+  duration_ms: 377.7741
+  type: 'test'
+  ...
+# Subtest: manual exception starts from current automatic values and a migrated offer opts in explicitly
+ok 12 - manual exception starts from current automatic values and a migrated offer opts in explicitly
+  ---
+  duration_ms: 459.9492
+  type: 'test'
+  ...
+# Subtest: Mapy controls connect route distance to pricing and keep the key outside backup and offer
+ok 13 - Mapy controls connect route distance to pricing and keep the key outside backup and offer
+  ---
+  duration_ms: 371.8884
+  type: 'test'
+  ...
+# Subtest: visible preview and PDF use the same frozen model while native print after closing uses new data
+ok 14 - visible preview and PDF use the same frozen model while native print after closing uses new data
+  ---
+  duration_ms: 314.3649
+  type: 'test'
+  ...
+# Subtest: new offer returns to calculation, retains company settings and forgets the previous customer
+ok 15 - new offer returns to calculation, retains company settings and forgets the previous customer
+  ---
+  duration_ms: 401.2648
+  type: 'test'
+  ...
+# Subtest: sharing cancellation does not download and unsupported sharing downloads the prepared PDF
+ok 16 - sharing cancellation does not download and unsupported sharing downloads the prepared PDF
+  ---
+  duration_ms: 409.6875
+  type: 'test'
+  ...
+# Subtest: storage errors remain visible outside settings and empty foil coefficient blocks pricing
+ok 17 - storage errors remain visible outside settings and empty foil coefficient blocks pricing
+  ---
+  duration_ms: 223.7356
+  type: 'test'
+  ...
+# Subtest: importing an email enquiry never stores its body as customer contact data or exports it to PDF
+ok 18 - importing an email enquiry never stores its body as customer contact data or exports it to PDF
+  ---
+  duration_ms: 239.4108
+  type: 'test'
+  ...
+# Subtest: accepting an app update saves the current draft before activation; quota failure keeps the page
+ok 19 - accepting an app update saves the current draft before activation; quota failure keeps the page
+  ---
+  duration_ms: 149.2999
+  type: 'test'
+  ...
+# Subtest: missing VAT allows a preview with a clear notice but never printing a monetary offer
+ok 20 - missing VAT allows a preview with a clear notice but never printing a monetary offer
+  ---
+  duration_ms: 171.3126
+  type: 'test'
+  ...
+# Subtest: a rejected imported logo is explained in preview without blocking a valid offer
+ok 21 - a rejected imported logo is explained in preview without blocking a valid offer
+  ---
+  duration_ms: 237.7882
+  type: 'test'
+  ...
+# Subtest: PDF logo recovery warning stays visible during download
+ok 22 - PDF logo recovery warning stays visible during download
+  ---
+  duration_ms: 262.5524
+  type: 'test'
+  ...
+# Subtest: fractional thickness agrees across the selection controls, headline and offer
+ok 23 - fractional thickness agrees across the selection controls, headline and offer
+  ---
+  duration_ms: 193.3689
+  type: 'test'
+  ...
+# Subtest: advanced thickness selection rejects unavailable variants and permits recovery when the current one becomes invalid
+ok 24 - advanced thickness selection rejects unavailable variants and permits recovery when the current one becomes invalid
+  ---
+  duration_ms: 346.613
+  type: 'test'
+  ...
+# Subtest: preserves the healthy sibling and protects unreadable drafts through autosaves and updates
+ok 25 - preserves the healthy sibling and protects unreadable drafts through autosaves and updates
+  ---
+  duration_ms: 486.4156
+  type: 'test'
+  ...
+# Subtest: preserves the healthy sibling and protects unreadable settings through autosaves and updates
+ok 26 - preserves the healthy sibling and protects unreadable settings through autosaves and updates
+  ---
+  duration_ms: 489.8896
+  type: 'test'
+  ...
+# Subtest: two app contexts preserve newer rates and customer when the stale tab closes settings or accepts an update
+ok 27 - two app contexts preserve newer rates and customer when the stale tab closes settings or accepts an update
+  ---
+  duration_ms: 288.5077
+  type: 'test'
+  ...
+# Subtest: a stale edited tab retains exportable local changes, blocks update and offers an explicit reload
+ok 28 - a stale edited tab retains exportable local changes, blocks update and offers an explicit reload
+  ---
+  duration_ms: 384.6328
+  type: 'test'
+  ...
+1..28
+# tests 28
+# suites 0
+# pass 28
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8768.4204
+
+===== GROUP 1 | tests\backup-copies-ui.test.cjs =====
+TAP version 13
+# Subtest: Settings exposes removal only for an inactive restored copy and cancellation changes nothing
+ok 1 - Settings exposes removal only for an inactive restored copy and cancellation changes nothing
+  ---
+  duration_ms: 194.7784
+  type: 'test'
+  ...
+# Subtest: confirmed removal clears only the selected restored copy and preserves active and original data
+ok 2 - confirmed removal clears only the selected restored copy and preserves active and original data
+  ---
+  duration_ms: 172.5263
+  type: 'test'
+  ...
+# Subtest: removal remains usable after a failed local save and retries that unsaved form after space is freed
+ok 3 - removal remains usable after a failed local save and retries that unsaved form after space is freed
+  ---
+  duration_ms: 182.8955
+  type: 'test'
+  ...
+# Subtest: partial database removal is shown as retry-only and a successful retry removes the row
+ok 4 - partial database removal is shown as retry-only and a successful retry removes the row
+  ---
+  duration_ms: 180.7382
+  type: 'test'
+  ...
+# Subtest: opening another copy waits for activation to finish before reload and preserves the current form first
+ok 5 - opening another copy waits for activation to finish before reload and preserves the current form first
+  ---
+  duration_ms: 194.2355
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1493.4399
+
+===== GROUP 1 | tests\backup-orders-ui.test.cjs =====
+TAP version 13
+# Subtest: prepareBackup waits for the full local save chain and returns an isolated current record with its repository
+ok 1 - prepareBackup waits for the full local save chain and returns an isolated current record with its repository
+  ---
+  duration_ms: 233.0418
+  type: 'test'
+  ...
+# Subtest: a failed local commit remains exportable, while requireSaved rejects without replacing the persisted job
+ok 2 - a failed local commit remains exportable, while requireSaved rejects without replacing the persisted job
+  ---
+  duration_ms: 149.842
+  type: 'test'
+  ...
+# Subtest: nested preparation pauses remote writes until the last release and each release is idempotent
+ok 3 - nested preparation pauses remote writes until the last release and each release is idempotent
+  ---
+  duration_ms: 130.6016
+  type: 'test'
+  ...
+# Subtest: releasing a backup after switching the active copy does not restart writes from the previous copy
+ok 4 - releasing a backup after switching the active copy does not restart writes from the previous copy
+  ---
+  duration_ms: 129.9538
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1196.3955
+
+===== GROUP 1 | tests\backup.test.cjs =====
+TAP version 13
+# Subtest: complete backup round-trips two offers, versions, jobs, exact PDF and photo bytes after a fresh load
+ok 1 - complete backup round-trips two offers, versions, jobs, exact PDF and photo bytes after a fresh load
+  ---
+  duration_ms: 86.4254
+  type: 'test'
+  ...
+# Subtest: different company and local records are accessible as two copies with original IDs and the previous live copy preserved
+ok 2 - different company and local records are accessible as two copies with original IDs and the previous live copy preserved
+  ---
+  duration_ms: 42.8497
+  type: 'test'
+  ...
+# Subtest: legacy concept-only JSON remains importable and keeps company rates separate from the concept snapshot
+ok 3 - legacy concept-only JSON remains importable and keeps company rates separate from the concept snapshot
+  ---
+  duration_ms: 7.8874
+  type: 'test'
+  ...
+# Subtest: missing referenced originals stop export and a damaged blob, count or reference stops inspect before any restore writes
+ok 4 - missing referenced originals stop export and a damaged blob, count or reference stops inspect before any restore writes
+  ---
+  duration_ms: 47.5469
+  type: 'test'
+  ...
+# Subtest: historical offers without an original PDF are explicitly identified, never regenerated
+ok 5 - historical offers without an original PDF are explicitly identified, never regenerated
+  ---
+  duration_ms: 27.0308
+  type: 'test'
+  ...
+# Subtest: provider failure never activates partial data and preserves the previous live storage and databases
+ok 6 - provider failure never activates partial data and preserves the previous live storage and databases
+  ---
+  duration_ms: 21.5552
+  type: 'test'
+  ...
+# Subtest: readback failure never activates partial data and preserves the previous live storage and databases
+ok 7 - readback failure never activates partial data and preserves the previous live storage and databases
+  ---
+  duration_ms: 24.9673
+  type: 'test'
+  ...
+# Subtest: pointer failure never activates partial data and preserves the previous live storage and databases
+ok 8 - pointer failure never activates partial data and preserves the previous live storage and databases
+  ---
+  duration_ms: 26.1289
+  type: 'test'
+  ...
+# Subtest: a stale export is rejected and paused synchronization cannot publish restored data or resume the former copy
+ok 9 - a stale export is rejected and paused synchronization cannot publish restored data or resume the former copy
+  ---
+  duration_ms: 112.4529
+  type: 'test'
+  ...
+# Subtest: workspace export reads all company jobs and original files, including uncached records, using GET only
+ok 10 - workspace export reads all company jobs and original files, including uncached records, using GET only
+  ---
+  duration_ms: 43.86
+  type: 'test'
+  ...
+# Subtest: restoring either source preserves numbers learned by a real workspace pull before a later remote deletion
+ok 11 - restoring either source preserves numbers learned by a real workspace pull before a later remote deletion
+  ---
+  duration_ms: 28.9754
+  type: 'test'
+  ...
+# Subtest: both restored copies retain the maximum from hidden drafts, company jobs and the saved counter without changing source documents
+ok 12 - both restored copies retain the maximum from hidden drafts, company jobs and the saved counter without changing source documents
+  ---
+  duration_ms: 104.2893
+  type: 'test'
+  ...
+# Subtest: malformed UI text and nested job structures are rejected before restore, including the reported contractTerm case
+ok 13 - malformed UI text and nested job structures are rejected before restore, including the reported contractTerm case
+  ---
+  duration_ms: 101.3052
+  type: 'test'
+  ...
+# Subtest: missing historical optional form fields survive unchanged and signed contract metadata is validated without changing PDF bytes
+ok 14 - missing historical optional form fields survive unchanged and signed contract metadata is validated without changing PDF bytes
+  ---
+  duration_ms: 40.7279
+  type: 'test'
+  ...
+# Subtest: removing an inactive restored copy deletes its entire namespace and both databases while preserving active and original data
+ok 15 - removing an inactive restored copy deletes its entire namespace and both databases while preserving active and original data
+  ---
+  duration_ms: 34.322
+  type: 'test'
+  ...
+# Subtest: deletion protects the active copy and original data and refuses browsers without a cross-tab lock before any writes
+ok 16 - deletion protects the active copy and original data and refuses browsers without a cross-tab lock before any writes
+  ---
+  duration_ms: 32.7152
+  type: 'test'
+  ...
+# Subtest: a partially failed deletion is visibly pending, cannot be activated and can be safely retried after reload
+ok 17 - a partially failed deletion is visibly pending, cannot be activated and can be safely retried after reload
+  ---
+  duration_ms: 39.205
+  type: 'test'
+  ...
+# Subtest: marker and final registry failures never expose a partial copy and unfinished removal remains retryable
+ok 18 - marker and final registry failures never expose a partial copy and unfinished removal remains retryable
+  ---
+  duration_ms: 69.2165
+  type: 'test'
+  ...
+# Subtest: activation from another tab cannot race an asynchronous copy deletion
+ok 19 - activation from another tab cannot race an asynchronous copy deletion
+  ---
+  duration_ms: 33.9977
+  type: 'test'
+  ...
+# Subtest: removing an inactive copy frees space even when localStorage has no spare bytes for another flag
+ok 20 - removing an inactive copy frees space even when localStorage has no spare bytes for another flag
+  ---
+  duration_ms: 39.0501
+  type: 'test'
+  ...
+# Subtest: complete restore rejects malformed draft metadata from every source before activation
+ok 21 - complete restore rejects malformed draft metadata from every source before activation
+  ---
+  duration_ms: 166.9318
+  type: 'test'
+  ...
+# Subtest: complete backup keeps legacy missing and empty draft timestamps readable without rewriting their source metadata
+ok 22 - complete backup keeps legacy missing and empty draft timestamps readable without rewriting their source metadata
+  ---
+  duration_ms: 28.2964
+  type: 'test'
+  ...
+# Subtest: backup after a synchronized quote tombstone never recycles its previously observed offer number
+ok 23 - backup after a synchronized quote tombstone never recycles its previously observed offer number
+  ---
+  duration_ms: 17.8937
+  type: 'test'
+  ...
+1..23
+# tests 23
+# suites 0
+# pass 23
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1378.8262
+
+===== GROUP 1 | tests\calculator.test.cjs =====
+TAP version 13
+# Subtest: a manual m² rate that rounds to zero must not produce a free quote
+ok 1 - a manual m² rate that rounds to zero must not produce a free quote
+  ---
+  duration_ms: 7.4788
+  type: 'test'
+  ...
+# Subtest: loads in a browser without a module loader
+ok 2 - loads in a browser without a module loader
+  ---
+  duration_ms: 7.6523
+  type: 'test'
+  ...
+# Subtest: retains production estimates and includes a return journey on each default work day
+ok 3 - retains production estimates and includes a return journey on each default work day
+  ---
+  duration_ms: 0.8339
+  type: 'test'
+  ...
+# Subtest: manual site days change daily costs without rounding labor or changing the reservation
+ok 4 - manual site days change daily costs without rounding labor or changing the reservation
+  ---
+  duration_ms: 1.2963
+  type: 'test'
+  ...
+# Subtest: automatic logistics uses daily returns through the distance limit and only intervening nights beyond it
+ok 5 - automatic logistics uses daily returns through the distance limit and only intervening nights beyond it
+  ---
+  duration_ms: 1.7905
+  type: 'test'
+  ...
+# Subtest: an adjustable overnight limit is inclusive and only an absent old setting defaults to 100 km
+ok 6 - an adjustable overnight limit is inclusive and only an absent old setting defaults to 100 km
+  ---
+  duration_ms: 1.4226
+  type: 'test'
+  ...
+# Subtest: automatic accommodation retains per-crew or per-person rates and independent meal days
+ok 7 - automatic accommodation retains per-crew or per-person rates and independent meal days
+  ---
+  duration_ms: 0.6689
+  type: 'test'
+  ...
+# Subtest: manual logistics and older callers preserve explicit trips and nights under time pricing
+ok 8 - manual logistics and older callers preserve explicit trips and nights under time pricing
+  ---
+  duration_ms: 0.912
+  type: 'test'
+  ...
+# Subtest: a saved Mapy route matches normalized addresses and survives a JSON round trip without mutation
+ok 9 - a saved Mapy route matches normalized addresses and survives a JSON round trip without mutation
+  ---
+  duration_ms: 1.5033
+  type: 'test'
+  ...
+# Subtest: Mapy distances use the exact inclusive 100 km limit and reject a rounded stored distance
+ok 10 - Mapy distances use the exact inclusive 100 km limit and reject a rounded stored distance
+  ---
+  duration_ms: 1.3705
+  type: 'test'
+  ...
+# Subtest: stale saved Mapy routes cannot produce a price after either address or the distance changes
+ok 11 - stale saved Mapy routes cannot produce a price after either address or the distance changes
+  ---
+  duration_ms: 2.7057
+  type: 'test'
+  ...
+# Subtest: malformed saved Mapy metadata requires a fresh route while zero length and duration remain valid
+ok 12 - malformed saved Mapy metadata requires a fresh route while zero length and duration remain valid
+  ---
+  duration_ms: 4.6
+  type: 'test'
+  ...
+# Subtest: only explicit manual distance or a missing legacy source bypasses route metadata validation
+ok 13 - only explicit manual distance or a missing legacy source bypasses route metadata validation
+  ---
+  duration_ms: 1.7001
+  type: 'test'
+  ...
+# Subtest: working-day length converts hours without changing daily performance or costs
+ok 14 - working-day length converts hours without changing daily performance or costs
+  ---
+  duration_ms: 0.7248
+  type: 'test'
+  ...
+# Subtest: requires only the coverage coefficients used by automatic quantities
+ok 15 - requires only the coverage coefficients used by automatic quantities
+  ---
+  duration_ms: 1.8973
+  type: 'test'
+  ...
+# Subtest: applies the same additive surcharge to all five strategies
+ok 16 - applies the same additive surcharge to all five strategies
+  ---
+  duration_ms: 1.31
+  type: 'test'
+  ...
+# Subtest: rounds money at each defined step and calculates actual margin from the final sale
+ok 17 - rounds money at each defined step and calculates actual margin from the final sale
+  ---
+  duration_ms: 1.6386
+  type: 'test'
+  ...
+# Subtest: compares four variants using the original thickness and prices without VAT
+ok 18 - compares four variants using the original thickness and prices without VAT
+  ---
+  duration_ms: 2.3525
+  type: 'test'
+  ...
+# Subtest: leaves differences unavailable if the selected thickness is invalid
+ok 19 - leaves differences unavailable if the selected thickness is invalid
+  ---
+  duration_ms: 0.9032
+  type: 'test'
+  ...
+# Subtest: preserves the two-layer calculation and requires manual performance there
+ok 20 - preserves the two-layer calculation and requires manual performance there
+  ---
+  duration_ms: 1.5896
+  type: 'test'
+  ...
+# Subtest: handles missing tables, damaged rows and unknown selections without throwing
+ok 21 - handles missing tables, damaged rows and unknown selections without throwing
+  ---
+  duration_ms: 5.4565
+  type: 'test'
+  ...
+# Subtest: ceil increases the automatic unit price for any quotient above an integer
+ok 22 - ceil increases the automatic unit price for any quotient above an integer
+  ---
+  duration_ms: 0.5616
+  type: 'test'
+  ...
+# Subtest: rejects duplicate and blank thickness variant keys without selecting either duplicate
+ok 23 - rejects duplicate and blank thickness variant keys without selecting either duplicate
+  ---
+  duration_ms: 0.5303
+  type: 'test'
+  ...
+# Subtest: rounds decimal ties up and leaves genuine sub-half-cent products down
+ok 24 - rounds decimal ties up and leaves genuine sub-half-cent products down
+  ---
+  duration_ms: 0.8313
+  type: 'test'
+  ...
+1..24
+# tests 24
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 198.9275
+
+===== GROUP 1 | tests\central-offer-numbering.test.cjs =====
+TAP version 13
+# Subtest: legacy singleton history preserves consumed numbers and lets the current migrated concept keep its number
+ok 1 - legacy singleton history preserves consumed numbers and lets the current migrated concept keep its number
+  ---
+  duration_ms: 58.8022
+  type: 'test'
+  ...
+# Subtest: legacy singleton keeps its proven raw quote link without sharing the number with a modern series
+ok 2 - legacy singleton keeps its proven raw quote link without sharing the number with a modern series
+  ---
+  duration_ms: 29.3256
+  type: 'test'
+  ...
+# Subtest: singleton migration leaves ambiguous legacy groups and unrelated modern owners as explicit conflicts
+ok 3 - singleton migration leaves ambiguous legacy groups and unrelated modern owners as explicit conflicts
+  ---
+  duration_ms: 10.6748
+  type: 'test'
+  ...
+# Subtest: already-seeded singleton repair survives a lost durable write without changing original reservation rows
+ok 4 - already-seeded singleton repair survives a lost durable write without changing original reservation rows
+  ---
+  duration_ms: 6.7229
+  type: 'test'
+  ...
+# Subtest: a blank current legacy singleton receives a fresh durable number while prior numbers remain consumed
+ok 5 - a blank current legacy singleton receives a fresh durable number while prior numbers remain consumed
+  ---
+  duration_ms: 5.2647
+  type: 'test'
+  ...
+# Subtest: legacy singleton repair preserves an already-issued modern series despite a different later singleton number
+ok 6 - legacy singleton repair preserves an already-issued modern series despite a different later singleton number
+  ---
+  duration_ms: 5.8206
+  type: 'test'
+  ...
+# Subtest: two simultaneous series reserve distinct numbers and repeated same-series requests return one durable number
+ok 7 - two simultaneous series reserve distinct numbers and repeated same-series requests return one durable number
+  ---
+  duration_ms: 3.9967
+  type: 'test'
+  ...
+# Subtest: a lost reservation response is safely retried by seriesId without consuming another number
+ok 8 - a lost reservation response is safely retried by seriesId without consuming another number
+  ---
+  duration_ms: 3.6874
+  type: 'test'
+  ...
+# Subtest: manual numbers and existing records are retained, revisions share their number, and counters grow past four digits
+ok 9 - manual numbers and existing records are retained, revisions share their number, and counters grow past four digits
+  ---
+  duration_ms: 7.9181
+  type: 'test'
+  ...
+# Subtest: workspace writes reject colliding different series and changes to an already assigned series number atomically
+ok 10 - workspace writes reject colliding different series and changes to an already assigned series number atomically
+  ---
+  duration_ms: 9.2209
+  type: 'test'
+  ...
+# Subtest: after PDF staging the central quote write still rejects another series claiming a reserved number
+ok 11 - after PDF staging the central quote write still rejects another series claiming a reserved number
+  ---
+  duration_ms: 7.8157
+  type: 'test'
+  ...
+# Subtest: draft and quote tombstones never release their consumed numbers, including an upgrade from old workspace history
+ok 12 - draft and quote tombstones never release their consumed numbers, including an upgrade from old workspace history
+  ---
+  duration_ms: 8.0337
+  type: 'test'
+  ...
+# Subtest: legacy aliases survive deletion of the first raw version without merging unrelated modern series
+ok 13 - legacy aliases survive deletion of the first raw version without merging unrelated modern series
+  ---
+  duration_ms: 6.2783
+  type: 'test'
+  ...
+# Subtest: failed sheet and workspace commits remain retryable and never recycle a reservation
+ok 14 - failed sheet and workspace commits remain retryable and never recycle a reservation
+  ---
+  duration_ms: 7.1753
+  type: 'test'
+  ...
+# Subtest: numbering rejects malformed requests and unexpected adapter replies without changing data
+ok 15 - numbering rejects malformed requests and unexpected adapter replies without changing data
+  ---
+  duration_ms: 4.7706
+  type: 'test'
+  ...
+# Subtest: offer-number route preserves session, origin, role and context gates and reports typed failures
+ok 16 - offer-number route preserves session, origin, role and context gates and reports typed failures
+  ---
+  duration_ms: 110.7192
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 425.5223
+
+===== GROUP 1 | tests\company-overview.test.cjs =====
+TAP version 13
+# Subtest: company panels use the same material, work and prices as internal settings
+ok 1 - company panels use the same material, work and prices as internal settings
+  ---
+  duration_ms: 374.5127
+  type: 'test'
+  ...
+# Subtest: company details follow the active tab and open pricing help is removed in customer mode
+ok 2 - company details follow the active tab and open pricing help is removed in customer mode
+  ---
+  duration_ms: 665.1133
+  type: 'test'
+  ...
+# Subtest: 400 mm uses manual output and does not import HTML performance or calibration
+ok 3 - 400 mm uses manual output and does not import HTML performance or calibration
+  ---
+  duration_ms: 452.2697
+  type: 'test'
+  ...
+# Subtest: cycles are entered quantities and unit totals include surcharge without changing the offered base rate
+ok 4 - cycles are entered quantities and unit totals include surcharge without changing the offered base rate
+  ---
+  duration_ms: 526.2784
+  type: 'test'
+  ...
+# Subtest: volume, incomplete inputs, losses and missing solo rates cannot display stale results
+ok 5 - volume, incomplete inputs, losses and missing solo rates cannot display stale results
+  ---
+  duration_ms: 532.2044
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3090.6097
+
+===== GROUP 1 | tests\contract-a4-editor.test.cjs =====
+TAP version 13
+# Subtest: A4 view uses PDF document data, safely escapes content and refreshes
+ok 1 - A4 view uses PDF document data, safely escapes content and refreshes
+  ---
+  duration_ms: 7.4631
+  type: 'test'
+  ...
+# Subtest: editor has save and edit actions and detects unsaved template changes
+ok 2 - editor has save and edit actions and detects unsaved template changes
+  ---
+  duration_ms: 3.0336
+  type: 'test'
+  ...
+# Subtest: draft only, shared PDF and persistence guards wired
+ok 3 - draft only, shared PDF and persistence guards wired
+  ---
+  duration_ms: 0.5696
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 129.1384
+
+===== GROUP 1 | tests\contract-a4-pro.test.cjs =====
+TAP version 13
+# Subtest: brand and sample outline are valid and contain dynamic rather than historic values
+ok 1 - brand and sample outline are valid and contain dynamic rather than historic values
+  ---
+  duration_ms: 2.2446
+  type: 'test'
+  ...
+# Subtest: DOCX exports a ZIP with sample values escaped and a raster logo
+ok 2 - DOCX exports a ZIP with sample values escaped and a raster logo
+  ---
+  duration_ms: 22.0131
+  type: 'test'
+  ...
+# Subtest: PRO actions use same snapshot, signed guard, local importer and archive commit
+ok 3 - PRO actions use same snapshot, signed guard, local importer and archive commit
+  ---
+  duration_ms: 0.7141
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 152.0003
+
+===== GROUP 1 | tests\contract-concurrency.test.cjs =====
+TAP version 13
+# Subtest: a fresh company index opens the existing V01 job when V01 is accepted during its refresh
+ok 1 - a fresh company index opens the existing V01 job when V01 is accepted during its refresh
+  ---
+  duration_ms: 642.6147
+  type: 'test'
+  ...
+# Subtest: a fresh company index opens the existing V01 job when V02 is accepted during its refresh
+ok 2 - a fresh company index opens the existing V01 job when V02 is accepted during its refresh
+  ---
+  duration_ms: 765.0899
+  type: 'test'
+  ...
+# Subtest: a signature final transaction cannot discard an edit made while its acknowledgement is pending
+ok 3 - a signature final transaction cannot discard an edit made while its acknowledgement is pending
+  ---
+  duration_ms: 154.1613
+  type: 'test'
+  ...
+# Subtest: a failed signature final transaction restores editing and keeps its unsaved file status honest
+ok 4 - a failed signature final transaction restores editing and keeps its unsaved file status honest
+  ---
+  duration_ms: 155.9136
+  type: 'test'
+  ...
+# Subtest: a signature final transaction waits for the last permitted autosave before committing its document
+ok 5 - a signature final transaction waits for the last permitted autosave before committing its document
+  ---
+  duration_ms: 163.7371
+  type: 'test'
+  ...
+# Subtest: unpersisted attachment navigation to back-overview preserves the detail on cancel and discards only explicitly
+ok 6 - unpersisted attachment navigation to back-overview preserves the detail on cancel and discards only explicitly
+  ---
+  duration_ms: 137.929
+  type: 'test'
+  ...
+# Subtest: unpersisted attachment navigation to uxOffers preserves the detail on cancel and discards only explicitly
+ok 7 - unpersisted attachment navigation to uxOffers preserves the detail on cancel and discards only explicitly
+  ---
+  duration_ms: 123.1406
+  type: 'test'
+  ...
+# Subtest: unpersisted attachment navigation to orderList preserves the detail on cancel and discards only explicitly
+ok 8 - unpersisted attachment navigation to orderList preserves the detail on cancel and discards only explicitly
+  ---
+  duration_ms: 142.3621
+  type: 'test'
+  ...
+# Subtest: unpersisted attachment navigation to uxOffer preserves the detail on cancel and discards only explicitly
+ok 9 - unpersisted attachment navigation to uxOffer preserves the detail on cancel and discards only explicitly
+  ---
+  duration_ms: 153.7509
+  type: 'test'
+  ...
+# Subtest: unpersisted attachment navigation through saved-history restores the current route when cancelled
+ok 10 - unpersisted attachment navigation through saved-history restores the current route when cancelled
+  ---
+  duration_ms: 146.985
+  type: 'test'
+  ...
+# Subtest: unpersisted attachment navigation through offers-hash restores the current route when cancelled
+ok 11 - unpersisted attachment navigation through offers-hash restores the current route when cancelled
+  ---
+  duration_ms: 113.7713
+  type: 'test'
+  ...
+# Subtest: unpersisted attachment navigation through editor-hash restores the current route when cancelled
+ok 12 - unpersisted attachment navigation through editor-hash restores the current route when cancelled
+  ---
+  duration_ms: 133.5392
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3354.618
+
+===== GROUP 2 | tests\contract-date-integrity.test.cjs =====
+TAP version 13
+# Subtest: company evidence accepts a corrected acceptance date in a draft but preserves the immutable accepted offer
+ok 1 - company evidence accepts a corrected acceptance date in a draft but preserves the immutable accepted offer
+  ---
+  duration_ms: 61.2722
+  type: 'test'
+  ...
+# Subtest: company evidence preserves appended reconciliation history for signed contract metadata
+ok 2 - company evidence preserves appended reconciliation history for signed contract metadata
+  ---
+  duration_ms: 40.7979
+  type: 'test'
+  ...
+# Subtest: a closed contract cannot return to draft and unlock its acceptance date while work phases remain reversible
+ok 3 - a closed contract cannot return to draft and unlock its acceptance date while work phases remain reversible
+  ---
+  duration_ms: 31.9469
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 313.339
+
+===== GROUP 2 | tests\contract-full-template.test.cjs =====
+TAP version 13
+# Subtest: full original text, nine articles and both appendices replace outline
+ok 1 - full original text, nine articles and both appendices replace outline
+  ---
+  duration_ms: 2.4999
+  type: 'test'
+  ...
+# Subtest: new contract uses complete default, custom text survives and variables expand
+ok 2 - new contract uses complete default, custom text survives and variables expand
+  ---
+  duration_ms: 12.1471
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 139.0492
+
+===== GROUP 2 | tests\contract-preparation-fix.test.cjs =====
+TAP version 13
+# Subtest: imported mail is excluded from contractual contacts but source remains intact
+ok 1 - imported mail is excluded from contractual contacts but source remains intact
+  ---
+  duration_ms: 4.7966
+  type: 'test'
+  ...
+# Subtest: legacy contact and explicit empty fields
+ok 2 - legacy contact and explicit empty fields
+  ---
+  duration_ms: 1.3996
+  type: 'test'
+  ...
+# Subtest: summary and generated document use filtered contacts and optional version does not produce false
+ok 3 - summary and generated document use filtered contacts and optional version does not produce false
+  ---
+  duration_ms: 3.5943
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 154.8457
+
+===== GROUP 2 | tests\contract-review-ui.test.cjs =====
+TAP version 13
+# Subtest: contract screen has a compact accepted financial summary, both parties and one confirmation
+ok 1 - contract screen has a compact accepted financial summary, both parties and one confirmation
+  ---
+  duration_ms: 234.1194
+  type: 'test'
+  ...
+# Subtest: full contract preview is read only and its frozen sections produce the downloaded PDF
+ok 2 - full contract preview is read only and its frozen sections produce the downloaded PDF
+  ---
+  duration_ms: 176.2672
+  type: 'test'
+  ...
+# Subtest: contract states the accepted Neplátce mode and no advance without inventing a tax rate
+ok 3 - contract states the accepted Neplátce mode and no advance without inventing a tax rate
+  ---
+  duration_ms: 133.2593
+  type: 'test'
+  ...
+# Subtest: contract states the accepted Přenesení daňové povinnosti mode and no advance without inventing a tax rate
+ok 4 - contract states the accepted Přenesení daňové povinnosti mode and no advance without inventing a tax rate
+  ---
+  duration_ms: 134.3305
+  type: 'test'
+  ...
+# Subtest: a historical advance with no percentage keeps the stored amount and identifies the missing percentage
+ok 5 - a historical advance with no percentage keeps the stored amount and identifies the missing percentage
+  ---
+  duration_ms: 137.0515
+  type: 'test'
+  ...
+# Subtest: editing contract data refreshes the compact card and invalidates an already open review
+ok 6 - editing contract data refreshes the compact card and invalidates an already open review
+  ---
+  duration_ms: 304.9361
+  type: 'test'
+  ...
+# Subtest: email preparation first shows the same full contract review and then attaches its PDF and original offer
+ok 7 - email preparation first shows the same full contract review and then attaches its PDF and original offer
+  ---
+  duration_ms: 183.1074
+  type: 'test'
+  ...
+# Subtest: an existing signed contract previews and downloads its original bytes without generating or replacing a document
+ok 8 - an existing signed contract previews and downloads its original bytes without generating or replacing a document
+  ---
+  duration_ms: 121.7836
+  type: 'test'
+  ...
+# Subtest: a contract changed while PDF generation is pending is not downloaded under the old review
+ok 9 - a contract changed while PDF generation is pending is not downloaded under the old review
+  ---
+  duration_ms: 140.8566
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2092.965
+
+===== GROUP 2 | tests\contract-template.test.cjs =====
+TAP version 13
+# Subtest: Šablona doplní schválenou částku a zpracuje vložené hodnoty jako prostý text
+ok 1 - Šablona doplní schválenou částku a zpracuje vložené hodnoty jako prostý text
+  ---
+  duration_ms: 4.4475
+  type: 'test'
+  ...
+# Subtest: Nastavení uloží vlastní vzor odděleně podle dodavatele a výchozí lze bezpečně obnovit
+ok 2 - Nastavení uloží vlastní vzor odděleně podle dodavatele a výchozí lze bezpečně obnovit
+  ---
+  duration_ms: 429.9753
+  type: 'test'
+  ...
+# Subtest: Import TXT zachová český text a odmítne nepodporované nebo poškozené soubory
+ok 3 - Import TXT zachová český text a odmítne nepodporované nebo poškozené soubory
+  ---
+  duration_ms: 2.4434
+  type: 'test'
+  ...
+# Subtest: Firemní synchronizace přenese vzory obou dodavatelů v existujícím záznamu nastavení
+ok 4 - Firemní synchronizace přenese vzory obou dodavatelů v existujícím záznamu nastavení
+  ---
+  duration_ms: 308.5105
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1245.5419
+
+===== GROUP 2 | tests\contract-toolbar.test.cjs =====
+TAP version 13
+# Subtest: four primary actions, one PDF, overflow and hidden edit
+ok 1 - four primary actions, one PDF, overflow and hidden edit
+  ---
+  duration_ms: 3.6502
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 117.4712
+
+===== GROUP 2 | tests\contract-version-flow.test.cjs =====
+TAP version 13
+# Subtest: Smlouva opens one editable preparation directly, permits missing billing and validates the field before preview
+ok 1 - Smlouva opens one editable preparation directly, permits missing billing and validates the field before preview
+  ---
+  duration_ms: 663.2502
+  type: 'test'
+  ...
+# Subtest: accepted V01 remains the source of the contract, PDF and link after a differently priced V02 is issued
+ok 2 - accepted V01 remains the source of the contract, PDF and link after a differently priced V02 is issued
+  ---
+  duration_ms: 1006.5125
+  type: 'test'
+  ...
+# Subtest: legacy accepted versions are derived by archiveId without changing the historical frozen snapshot
+ok 3 - legacy accepted versions are derived by archiveId without changing the historical frozen snapshot
+  ---
+  duration_ms: 8.1894
+  type: 'test'
+  ...
+# Subtest: a change after attaching signed PDF requires explicit reconciliation and preserves original metadata and bytes
+ok 4 - a change after attaching signed PDF requires explicit reconciliation and preserves original metadata and bytes
+  ---
+  duration_ms: 220.6805
+  type: 'test'
+  ...
+# Subtest: legacy signed PDF needs review; a replacement signature appends history and binds the current data
+ok 5 - legacy signed PDF needs review; a replacement signature appends history and binds the current data
+  ---
+  duration_ms: 170.4526
+  type: 'test'
+  ...
+# Subtest: a signature selected before an asynchronous file read keeps that original snapshot when fields change meanwhile
+ok 6 - a signature selected before an asynchronous file read keeps that original snapshot when fields change meanwhile
+  ---
+  duration_ms: 135.5259
+  type: 'test'
+  ...
+# Subtest: metadata changed during closure PDF generation is kept as a draft and cannot be silently confirmed
+ok 7 - metadata changed during closure PDF generation is kept as a draft and cannot be silently confirmed
+  ---
+  duration_ms: 123.1689
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2871.6904
+
+===== GROUP 2 | tests\customer-contacts.test.cjs =====
+TAP version 13
+# Subtest: legacy contact migration separates only clear channels, preserves its text and keeps quote content equivalent
+ok 1 - legacy contact migration separates only clear channels, preserves its text and keeps quote content equivalent
+  ---
+  duration_ms: 20.8138
+  type: 'test'
+  ...
+# Subtest: ambiguous legacy contacts and extra instructions survive without selecting or inventing a phone or email
+ok 2 - ambiguous legacy contacts and extra instructions survive without selecting or inventing a phone or email
+  ---
+  duration_ms: 4.4023
+  type: 'test'
+  ...
+# Subtest: explicit clearing survives synchronization, backup, reload and contact links without reviving old channels
+ok 3 - explicit clearing survives synchronization, backup, reload and contact links without reviving old channels
+  ---
+  duration_ms: 4.5652
+  type: 'test'
+  ...
+# Subtest: loading and saving an issued legacy concept keeps it archived and leaves its history and PDF untouched
+ok 4 - loading and saving an issued legacy concept keeps it archived and leaves its history and PDF untouched
+  ---
+  duration_ms: 21.0005
+  type: 'test'
+  ...
+# Subtest: structured contacts reach offer HTML, PDF data and an independent job snapshot without changing prices
+ok 5 - structured contacts reach offer HTML, PDF data and an independent job snapshot without changing prices
+  ---
+  duration_ms: 6.2825
+  type: 'test'
+  ...
+# Subtest: a duplicate clears every customer contact field while a revision preserves the selected source
+ok 6 - a duplicate clears every customer contact field while a revision preserves the selected source
+  ---
+  duration_ms: 1.6126
+  type: 'test'
+  ...
+# Subtest: the applicator projection retains separated contacts and the legacy fallback
+ok 7 - the applicator projection retains separated contacts and the legacy fallback
+  ---
+  duration_ms: 7.085
+  type: 'test'
+  ...
+# Subtest: new version display metadata uses V while previously stored PDF metadata is not rewritten
+ok 8 - new version display metadata uses V while previously stored PDF metadata is not rewritten
+  ---
+  duration_ms: 3.7009
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 260.9407
+
+===== GROUP 2 | tests\customer-editor.test.cjs =====
+TAP version 13
+# Subtest: legacy combined contacts populate separate fields while preserving the original text and ambiguous notes
+ok 1 - legacy combined contacts populate separate fields while preserving the original text and ambiguous notes
+  ---
+  duration_ms: 379.5306
+  type: 'test'
+  ...
+# Subtest: phone and email can be edited independently and both survive reopening the same draft
+ok 2 - phone and email can be edited independently and both survive reopening the same draft
+  ---
+  duration_ms: 563.0598
+  type: 'test'
+  ...
+# Subtest: deleting a migrated phone does not resurrect it from the legacy combined contact on later edits or reloads
+ok 3 - deleting a migrated phone does not resurrect it from the legacy combined contact on later edits or reloads
+  ---
+  duration_ms: 374.1644
+  type: 'test'
+  ...
+# Subtest: IČO, DIČ and the billing address are visible in the customer tab without expanding details
+ok 4 - IČO, DIČ and the billing address are visible in the customer tab without expanding details
+  ---
+  duration_ms: 107.5547
+  type: 'test'
+  ...
+# Subtest: editing and reopening the billing address leaves the worksite, route and calculated distance unchanged
+ok 5 - editing and reopening the billing address leaves the worksite, route and calculated distance unchanged
+  ---
+  duration_ms: 400.3162
+  type: 'test'
+  ...
+# Subtest: a private customer can issue a fixed offer with blank optional phone, email and business identifiers
+ok 6 - a private customer can issue a fixed offer with blank optional phone, email and business identifiers
+  ---
+  duration_ms: 550.906
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2880.7396
+
+===== GROUP 2 | tests\customer-green.test.cjs =====
+TAP version 13
+# Subtest: annual and monthly results use the same estimate, independent of price and support validation
+ok 1 - annual and monthly results use the same estimate, independent of price and support validation
+  ---
+  duration_ms: 552.1787
+  type: 'test'
+  ...
+# Subtest: the draft uses the selected supplier and public specification, never the customer record or internal figures
+ok 2 - the draft uses the selected supplier and public specification, never the customer record or internal figures
+  ---
+  duration_ms: 499.5346
+  type: 'test'
+  ...
+# Subtest: changing dimensions cancels a pending direct PDF to avoid stale downloads
+ok 3 - changing dimensions cancels a pending direct PDF to avoid stale downloads
+  ---
+  duration_ms: 352.3107
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1886.5647
+
+===== GROUP 3 | tests\customers.test.cjs =====
+TAP version 13
+# [customer-save] ms=0 snapshot=miss
+# [customer-save] ms=0 snapshot=miss
+# Subtest: Directory groups shared contacts, links archived jobs and preserves unnamed distinct records
+ok 1 - Directory groups shared contacts, links archived jobs and preserves unnamed distinct records
+  ---
+  duration_ms: 24.9729
+  type: 'test'
+  ...
+# Subtest: Contact persists, deduplicates and rejects stale revisions
+ok 2 - Contact persists, deduplicates and rejects stale revisions
+  ---
+  duration_ms: 14.1048
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 153.8715
+
+===== GROUP 3 | tests\drafts-revisions.test.cjs =====
+TAP version 13
+# Subtest: new offer preserves the previous draft including the latest in-memory edits and restores it by ID
+ok 1 - new offer preserves the previous draft including the latest in-memory edits and restores it by ID
+  ---
+  duration_ms: 27.0384
+  type: 'test'
+  ...
+# Subtest: two tabs editing different concepts preserve both, but competing edits of the same concept are rejected
+ok 2 - two tabs editing different concepts preserve both, but competing edits of the same concept are rejected
+  ---
+  duration_ms: 19.8019
+  type: 'test'
+  ...
+# Subtest: draft snapshots and historical revisions never replace company rates without an explicit settings save
+ok 3 - draft snapshots and historical revisions never replace company rates without an explicit settings save
+  ---
+  duration_ms: 15.1947
+  type: 'test'
+  ...
+# Subtest: autosave does not acknowledge unrelated company rate changes before explicit settings conflict checks
+ok 4 - autosave does not acknowledge unrelated company rate changes before explicit settings conflict checks
+  ---
+  duration_ms: 5.3675
+  type: 'test'
+  ...
+# Subtest: archived completed drafts stay closed during navigation and reopen only when content changes
+ok 5 - archived completed drafts stay closed during navigation and reopen only when content changes
+  ---
+  duration_ms: 7.6498
+  type: 'test'
+  ...
+# Subtest: revision identity is reserved before PDF work, local races preserve both source concepts and original PDF
+ok 6 - revision identity is reserved before PDF work, local races preserve both source concepts and original PDF
+  ---
+  duration_ms: 10.9432
+  type: 'test'
+  ...
+# Subtest: remote simultaneous revisions have distinct visible identities and preserve all archived bytes
+ok 7 - remote simultaneous revisions have distinct visible identities and preserve all archived bytes
+  ---
+  duration_ms: 12.7656
+  type: 'test'
+  ...
+# Subtest: duplicating an offer retains technical work and rates, clears identity and route, and starts a new series
+ok 8 - duplicating an offer retains technical work and rates, clears identity and route, and starts a new series
+  ---
+  duration_ms: 3.7543
+  type: 'test'
+  ...
+# Subtest: corrupt concept collections are preserved until explicit recovery; healthy drafts do not replace corrupt settings
+ok 9 - corrupt concept collections are preserved until explicit recovery; healthy drafts do not replace corrupt settings
+  ---
+  duration_ms: 9.9389
+  type: 'test'
+  ...
+# Subtest: backup preserves pending company settings separately from historical rates and restores them only explicitly
+ok 10 - backup preserves pending company settings separately from historical rates and restores them only explicitly
+  ---
+  duration_ms: 13.5557
+  type: 'test'
+  ...
+# Subtest: legacy backup date API remains compatible and malformed optional company settings fail visibly
+ok 11 - legacy backup date API remains compatible and malformed optional company settings fail visibly
+  ---
+  duration_ms: 2.1285
+  type: 'test'
+  ...
+# Subtest: removing the first legacy revision preserves the remaining lineage, rates, PDF and newer explicit revisions
+ok 12 - removing the first legacy revision preserves the remaining lineage, rates, PDF and newer explicit revisions
+  ---
+  duration_ms: 10.443
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 333.4532
+
+===== GROUP 3 | tests\editor-ux.test.cjs =====
+TAP version 13
+# Subtest: incomplete drafts autosave while fixed versions explain each missing identity field and link to it
+ok 1 - incomplete drafts autosave while fixed versions explain each missing identity field and link to it
+  ---
+  duration_ms: 511.7019
+  type: 'test'
+  ...
+# Subtest: new offer keeps the previous draft and opening it restores its customer and calculation
+ok 2 - new offer keeps the previous draft and opening it restores its customer and calculation
+  ---
+  duration_ms: 519.4392
+  type: 'test'
+  ...
+# Subtest: revising a saved offer preserves its rates until explicit repricing, without changing company settings or history
+ok 3 - revising a saved offer preserves its rates until explicit repricing, without changing company settings or history
+  ---
+  duration_ms: 680.5684
+  type: 'test'
+  ...
+# Subtest: duplicate for another customer clears identity and starts a distinct offer series
+ok 4 - duplicate for another customer clears identity and starts a distinct offer series
+  ---
+  duration_ms: 509.541
+  type: 'test'
+  ...
+# Subtest: a storage failure prevents switching to a new draft and retains the unsaved current inputs
+ok 5 - a storage failure prevents switching to a new draft and retains the unsaved current inputs
+  ---
+  duration_ms: 319.3679
+  type: 'test'
+  ...
+# Subtest: new immutable PDF models expose revision metadata, while draft previews and legacy models stay distinct
+ok 6 - new immutable PDF models expose revision metadata, while draft previews and legacy models stay distinct
+  ---
+  duration_ms: 9.8518
+  type: 'test'
+  ...
+# Subtest: only an untouched first draft adopts the first incoming company rates
+ok 7 - only an untouched first draft adopts the first incoming company rates
+  ---
+  duration_ms: 628.1114
+  type: 'test'
+  ...
+# Subtest: incoming company settings and successful background sync preserve an unsaved customer edit
+ok 8 - incoming company settings and successful background sync preserve an unsaved customer edit
+  ---
+  duration_ms: 153.5076
+  type: 'test'
+  ...
+# Subtest: a backup preserves unsaved company settings separately from a historical rate snapshot
+ok 9 - a backup preserves unsaved company settings separately from a historical rate snapshot
+  ---
+  duration_ms: 588.4362
+  type: 'test'
+  ...
+# Subtest: global origin edits never invalidate the preserved route of a historical revision
+ok 10 - global origin edits never invalidate the preserved route of a historical revision
+  ---
+  duration_ms: 350.7376
+  type: 'test'
+  ...
+# Subtest: PDF completion blocks draft switches and reload, preserves later edits, and navigates only for unchanged content
+ok 11 - PDF completion blocks draft switches and reload, preserves later edits, and navigates only for unchanged content
+  ---
+  duration_ms: 678.7029
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5485.2764
+
+===== GROUP 3 | tests\evidence-server.test.cjs =====
+TAP version 13
+# Subtest: Evidence requires a session and advertises the UI only when configured
+ok 1 - Evidence requires a session and advertises the UI only when configured
+  ---
+  duration_ms: 131.1542
+  type: 'test'
+  ...
+# Subtest: Evidence adds and restores the exact PDF, validates inputs, and redacts adapter errors
+ok 2 - Evidence adds and restores the exact PDF, validates inputs, and redacts adapter errors
+  ---
+  duration_ms: 87.8812
+  type: 'test'
+  ...
+# Subtest: Google stage encodes a validated attachment and checks the returned identifiers
+ok 3 - Google stage encodes a validated attachment and checks the returned identifiers
+  ---
+  duration_ms: 4.8239
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 367.5564
+
+===== GROUP 3 | tests\field-archive.test.cjs =====
+TAP version 13
+# Subtest: Aplikátor vidí jen přidělenou realizaci a její povolené přílohy
+ok 1 - Aplikátor vidí jen přidělenou realizaci a její povolené přílohy
+  ---
+  duration_ms: 19.6969
+  type: 'test'
+  ...
+# Subtest: Uložení sloučí skutečnost a podepsaný protokol. Podvržené kancelářské údaje zůstanou beze změny
+ok 2 - Uložení sloučí skutečnost a podepsaný protokol. Podvržené kancelářské údaje zůstanou beze změny
+  ---
+  duration_ms: 5.5106
+  type: 'test'
+  ...
+# Subtest: Změna stavu smlouvy, mazání a přidání nepovolených dokumentů jsou odmítnuté
+ok 3 - Změna stavu smlouvy, mazání a přidání nepovolených dokumentů jsou odmítnuté
+  ---
+  duration_ms: 2.6043
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 147.5357
+
+===== GROUP 3 | tests\field-name.test.cjs =====
+TAP version 13
+# Subtest: authenticated applicator page supplies the configured display name as text
+ok 1 - authenticated applicator page supplies the configured display name as text
+  ---
+  duration_ms: 111.2358
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 621.086
+
+===== GROUP 3 | tests\final-ux.integration.test.cjs =====
+TAP version 13
+# Subtest: returning from the signature preview leaves one handover action in phase 3
+ok 1 - returning from the signature preview leaves one handover action in phase 3
+  ---
+  duration_ms: 275.3951
+  type: 'test'
+  ...
+# Subtest: missing kilometers have one full explanation and a compact action focusing Km tam
+ok 2 - missing kilometers have one full explanation and a compact action focusing Km tam
+  ---
+  duration_ms: 528.4554
+  type: 'test'
+  ...
+# Subtest: a different calculation error stays concise and its action opens the folded input
+ok 3 - a different calculation error stays concise and its action opens the folded input
+  ---
+  duration_ms: 475.47
+  type: 'test'
+  ...
+# Subtest: missing customer and worksite stay explicit and focus the corresponding customer fields
+ok 4 - missing customer and worksite stay explicit and focus the corresponding customer fields
+  ---
+  duration_ms: 548.0033
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2333.9646
+
+===== GROUP 3 | tests\google-archive.test.cjs =====
+TAP version 13
+# Subtest: Přenos zakázky zachová cykly, verzi a PDF. Klíč neputuje za přesměrováním.
+ok 1 - Přenos zakázky zachová cykly, verzi a PDF. Klíč neputuje za přesměrováním.
+  ---
+  duration_ms: 60.1747
+  type: 'test'
+  ...
+# Subtest: Přemosťovací služba odmítá jiné cíle a nezobrazuje vzdálené odpovědi v chybě
+ok 2 - Přemosťovací služba odmítá jiné cíle a nezobrazuje vzdálené odpovědi v chybě
+  ---
+  duration_ms: 1.6825
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 254.6693
+
+===== GROUP 3 | tests\input-validation.test.cjs =====
+TAP version 13
+# Subtest: 35 m², 250 mm S500 and Krnov explain the cleared distance and focus Km tam instead of valid quantities
+ok 1 - 35 m², 250 mm S500 and Krnov explain the cleared distance and focus Km tam instead of valid quantities
+  ---
+  duration_ms: 476.5212
+  type: 'test'
+  ...
+# Subtest: distance validation distinguishes missing and invalid values from explicit zero and fractional kilometers
+ok 2 - distance validation distinguishes missing and invalid values from explicit zero and fractional kilometers
+  ---
+  duration_ms: 4.0213
+  type: 'test'
+  ...
+# Subtest: clearing or making kilometers negative blocks the price and valid input removes the error and restores output
+ok 3 - clearing or making kilometers negative blocks the price and valid input removes the error and restores output
+  ---
+  duration_ms: 550.164
+  type: 'test'
+  ...
+# Subtest: reopening a draft preserves missing kilometers and later preserves an explicit zero without substituting defaults
+ok 4 - reopening a draft preserves missing kilometers and later preserves an explicit zero without substituting defaults
+  ---
+  duration_ms: 600.8718
+  type: 'test'
+  ...
+# Subtest: valid cycles with an inactive blank area still send a missing-distance correction to Km tam
+ok 5 - valid cycles with an inactive blank area still send a missing-distance correction to Km tam
+  ---
+  duration_ms: 508.1105
+  type: 'test'
+  ...
+# Subtest: missing, zero, negative and nonnumeric active quantities remain blocked and focus their own controls
+ok 6 - missing, zero, negative and nonnumeric active quantities remain blocked and focus their own controls
+  ---
+  duration_ms: 4110.2308
+  type: 'test'
+  ...
+# Subtest: invalid trips, nights, meal days and bags open every containing detail and focus the actual field
+ok 7 - invalid trips, nights, meal days and bags open every containing detail and focus the actual field
+  ---
+  duration_ms: 2216.7261
+  type: 'test'
+  ...
+# Subtest: URSA with explicit test rates uses the same missing and negative kilometer errors and accepts zero
+ok 8 - URSA with explicit test rates uses the same missing and negative kilometer errors and accepts zero
+  ---
+  duration_ms: 667.4426
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9656.9655
+
+===== GROUP 3 | tests\job-workflow-pro.test.cjs =====
+TAP version 13
+# Subtest: osm jedinečných etap
+ok 1 - osm jedinečných etap
+  ---
+  duration_ms: 1.641
+  type: 'test'
+  ...
+# Subtest: stav zálohy a předání
+ok 2 - stav zálohy a předání
+  ---
+  duration_ms: 0.2827
+  type: 'test'
+  ...
+# Subtest: samostatné panely a jediná evidence plateb
+ok 3 - samostatné panely a jediná evidence plateb
+  ---
+  duration_ms: 0.6943
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 144.527
+
+===== GROUP 4 | tests\labor-time.test.cjs =====
+TAP version 13
+# Subtest: finishing and site conditions affect labor even within a single reservation bracket
+ok 1 - finishing and site conditions affect labor even within a single reservation bracket
+  ---
+  duration_ms: 6.0327
+  type: 'test'
+  ...
+# Subtest: crossing day boundaries charges extra equipment and travel only when applicable
+ok 2 - crossing day boundaries charges extra equipment and travel only when applicable
+  ---
+  duration_ms: 2.4878
+  type: 'test'
+  ...
+# Subtest: an exact day and a partial day charge actual labor for one or two people
+ok 3 - an exact day and a partial day charge actual labor for one or two people
+  ---
+  duration_ms: 1.1652
+  type: 'test'
+  ...
+# Subtest: price follows labor in all units and thicknesses, while agreed prices keep the new margin
+ok 4 - price follows labor in all units and thicknesses, while agreed prices keep the new margin
+  ---
+  duration_ms: 17.2309
+  type: 'test'
+  ...
+# Subtest: old saved offers and backups retain full days until the user converts the working copy
+ok 5 - old saved offers and backups retain full days until the user converts the working copy
+  ---
+  duration_ms: 603.9804
+  type: 'test'
+  ...
+# Subtest: current drafts keep all inputs and recalculate instantly on the next finish change
+ok 6 - current drafts keep all inputs and recalculate instantly on the next finish change
+  ---
+  duration_ms: 257.6205
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1402.258
+
+===== GROUP 4 | tests\local-input-guards.test.cjs =====
+TAP version 13
+# Subtest: a malformed optional email stays in the draft and blocks issuing until corrected, with a field-specific action
+ok 1 - a malformed optional email stays in the draft and blocks issuing until corrected, with a field-specific action
+  ---
+  duration_ms: 575.855
+  type: 'test'
+  ...
+# Subtest: blank optional email and ambiguous historic contact notes remain usable
+ok 2 - blank optional email and ambiguous historic contact notes remain usable
+  ---
+  duration_ms: 312.7664
+  type: 'test'
+  ...
+# Subtest: close and reload warn only for locally unsaved editor data and stop warning after retry succeeds
+ok 3 - close and reload warn only for locally unsaved editor data and stop warning after retry succeeds
+  ---
+  duration_ms: 385.7385
+  type: 'test'
+  ...
+# Subtest: remote-only pending or conflict states do not prompt on exit; local job writes and offer PDF work do
+ok 4 - remote-only pending or conflict states do not prompt on exit; local job writes and offer PDF work do
+  ---
+  duration_ms: 100.8939
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1960.7865
+
+===== GROUP 4 | tests\mail-attachment.test.cjs =====
+TAP version 13
+# Subtest: attachment inline
+ok 1 - attachment inline
+  ---
+  duration_ms: 40.8646
+  type: 'test'
+  ...
+# Subtest: attachment external
+ok 2 - attachment external
+  ---
+  duration_ms: 0.8246
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 162.1173
+
+===== GROUP 4 | tests\mail-business.test.cjs =====
+TAP version 13
+# Subtest: business capture requires confirmation, stable link and account isolation
+ok 1 - business capture requires confirmation, stable link and account isolation
+  ---
+  duration_ms: 31.4112
+  type: 'test'
+  ...
+# Subtest: directory uses actual quote and draft records, deduplicates contacts
+ok 2 - directory uses actual quote and draft records, deduplicates contacts
+  ---
+  duration_ms: 1.1224
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 191.2486
+
+===== GROUP 4 | tests\mail-client.test.cjs =====
+TAP version 13
+# Subtest: live folders, pagination and label isolation
+ok 1 - live folders, pagination and label isolation
+  ---
+  duration_ms: 72.8371
+  type: 'test'
+  ...
+# Subtest: folders, search and custom labels
+ok 2 - folders, search and custom labels
+  ---
+  duration_ms: 3.3553
+  type: 'test'
+  ...
+# Subtest: bulk changes, validation and partial trash result
+ok 3 - bulk changes, validation and partial trash result
+  ---
+  duration_ms: 6.4824
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 207.294
+
+===== GROUP 4 | tests\mail-cloud.test.cjs =====
+TAP version 13
+# Subtest: cloud vault persists encrypted data across adapter instances and clears
+ok 1 - cloud vault persists encrypted data across adapter instances and clears
+  ---
+  duration_ms: 58.3564
+  type: 'test'
+  ...
+# Subtest: settings script compiles and controls exist
+ok 2 - settings script compiles and controls exist
+  ---
+  duration_ms: 1.8159
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 194.4429
+
+===== GROUP 4 | tests\mail-compose.test.cjs =====
+TAP version 13
+# Subtest: MIME addresses, Unicode, attachment, formatting and injection
+ok 1 - MIME addresses, Unicode, attachment, formatting and injection
+  ---
+  duration_ms: 21.5575
+  type: 'test'
+  ...
+# Subtest: draft create, update, send and permission gate
+ok 2 - draft create, update, send and permission gate
+  ---
+  duration_ms: 3.7165
+  type: 'test'
+  ...
+# Subtest: reply all excludes own address and supports threading
+ok 3 - reply all excludes own address and supports threading
+  ---
+  duration_ms: 1.4728
+  type: 'test'
+  ...
+# Subtest: offer composer uses the archived recipient, number, company signature and original PDF identity
+ok 4 - offer composer uses the archived recipient, number, company signature and original PDF identity
+  ---
+  duration_ms: 1.5647
+  type: 'test'
+  ...
+# Subtest: offer composer markup and boot script expose archived PDF preview inside mail client
+ok 5 - offer composer markup and boot script expose archived PDF preview inside mail client
+  ---
+  duration_ms: 1.9053
+  type: 'test'
+  ...
+# Subtest: offer send is durably claimed once and status prevents a repeated send
+ok 6 - offer send is durably claimed once and status prevents a repeated send
+  ---
+  duration_ms: 4.7198
+  type: 'test'
+  ...
+# Subtest: uncertain offer send stays blocked and rejects a substituted PDF
+ok 7 - uncertain offer send stays blocked and rejects a substituted PDF
+  ---
+  duration_ms: 2.0251
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 162.3978
+
+===== GROUP 4 | tests\mail-core.test.cjs =====
+TAP version 13
+# Subtest: imports are idempotent and mailbox-specific
+ok 1 - imports are idempotent and mailbox-specific
+  ---
+  duration_ms: 11.6825
+  type: 'test'
+  ...
+# Subtest: draft revision conflict, exact PDF binding, duplicate send intent
+ok 2 - draft revision conflict, exact PDF binding, duplicate send intent
+  ---
+  duration_ms: 5.3567
+  type: 'test'
+  ...
+# Subtest: Gmail reader enforces label and OAuth state
+ok 3 - Gmail reader enforces label and OAuth state
+  ---
+  duration_ms: 1.999
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 134.4394
+
+===== GROUP 4 | tests\mail-desktop-start.test.cjs =====
+TAP version 13
+# Subtest: early route only redirects default authenticated mail launch
+ok 1 - early route only redirects default authenticated mail launch
+  ---
+  duration_ms: 22.6584
+  type: 'test'
+  ...
+# Subtest: service worker does not substitute calculator for protected routes
+ok 2 - service worker does not substitute calculator for protected routes
+  ---
+  duration_ms: 2.3915
+  type: 'test'
+  ...
+# Subtest: mail page exposes manifest and desktop panels
+ok 3 - mail page exposes manifest and desktop panels
+  ---
+  duration_ms: 25.536
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 203.2548
+
+===== GROUP 4 | tests\mail-image-fix.test.cjs =====
+TAP version 13
+# Subtest: nested MIME, attachment HTML and CID, invalid raster and SVG
+ok 1 - nested MIME, attachment HTML and CID, invalid raster and SVG
+  ---
+  duration_ms: 26.876
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 142.1013
+
+===== GROUP 5 | tests\mail-image-tabs.test.cjs =====
+TAP version 13
+# Subtest: unified tabs and single document picker
+ok 1 - unified tabs and single document picker
+  ---
+  duration_ms: 42.6609
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 152.6362
+
+===== GROUP 5 | tests\mail-inbox.test.cjs =====
+TAP version 13
+# Subtest: label-scoped inbox import, replay, explicit case assignment
+ok 1 - label-scoped inbox import, replay, explicit case assignment
+  ---
+  duration_ms: 62.8144
+  type: 'test'
+  ...
+# Subtest: UI script parses
+ok 2 - UI script parses
+  ---
+  duration_ms: 1.7975
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 195.138
+
+===== GROUP 5 | tests\mail-layout.test.cjs =====
+TAP version 13
+# Subtest: three panels, unique identifiers and script order
+ok 1 - three panels, unique identifiers and script order
+  ---
+  duration_ms: 29.618
+  type: 'test'
+  ...
+# Subtest: embedded editor sends, unlocks close and removes unload guard
+ok 2 - embedded editor sends, unlocks close and removes unload guard
+  ---
+  duration_ms: 7.1325
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 150.7826
+
+===== GROUP 5 | tests\mail-microsoft.test.cjs =====
+TAP version 13
+# Subtest: Microsoft OAuth checks state and account, renews and disconnects
+ok 1 - Microsoft OAuth checks state and account, renews and disconnects
+  ---
+  duration_ms: 18.9484
+  type: 'test'
+  ...
+# Subtest: Microsoft folder delta imports only allowed folder, persists cursor and deduplicates
+ok 2 - Microsoft folder delta imports only allowed folder, persists cursor and deduplicates
+  ---
+  duration_ms: 63.7207
+  type: 'test'
+  ...
+# Subtest: Microsoft page script syntax
+ok 3 - Microsoft page script syntax
+  ---
+  duration_ms: 1.6844
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 234.2858
+
+===== GROUP 5 | tests\mail-oauth.test.cjs =====
+TAP version 13
+# Subtest: OAuth uses one-time state, PKCE, and encrypted refresh token vault
+ok 1 - OAuth uses one-time state, PKCE, and encrypted refresh token vault
+  ---
+  duration_ms: 32.2293
+  type: 'test'
+  ...
+# Subtest: OAuth refuses missing refresh token and expired state
+ok 2 - OAuth refuses missing refresh token and expired state
+  ---
+  duration_ms: 2.0748
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 162.2412
+
+===== GROUP 5 | tests\mail-offer.test.cjs =====
+TAP version 13
+# Subtest: offer pilot sends exact PDF once per revision and rejects changed PDF
+ok 1 - offer pilot sends exact PDF once per revision and rejects changed PDF
+  ---
+  duration_ms: 77.2451
+  type: 'test'
+  ...
+# Subtest: offer MIME prevents header injection and script parses
+ok 2 - offer MIME prevents header injection and script parses
+  ---
+  duration_ms: 3.6563
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 234.0826
+
+===== GROUP 5 | tests\mail-pilot-http.test.cjs =====
+TAP version 13
+# Subtest: pilot HTTP routes require office session and same-origin mutations
+ok 1 - pilot HTTP routes require office session and same-origin mutations
+  ---
+  duration_ms: 165.0297
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 296.1068
+
+===== GROUP 5 | tests\mail-professional-ab.test.cjs =====
+TAP version 13
+# Subtest: AB scripts compile and controls exist
+ok 1 - AB scripts compile and controls exist
+  ---
+  duration_ms: 29.6655
+  type: 'test'
+  ...
+# Subtest: rich text rejects executable nodes and unsafe links and styles
+ok 2 - rich text rejects executable nodes and unsafe links and styles
+  ---
+  duration_ms: 2.3351
+  type: 'test'
+  ...
+# Subtest: inline MIME uses related and CID, rejects SVG
+ok 3 - inline MIME uses related and CID, rejects SVG
+  ---
+  duration_ms: 7.6616
+  type: 'test'
+  ...
+# Subtest: repeated create operation updates existing draft
+ok 4 - repeated create operation updates existing draft
+  ---
+  duration_ms: 2.9539
+  type: 'test'
+  ...
+# Subtest: reopen Gmail draft with HTML and attachment
+ok 5 - reopen Gmail draft with HTML and attachment
+  ---
+  duration_ms: 2.3253
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 167.4744
+
+===== GROUP 5 | tests\mail-professional-cd.test.cjs =====
+TAP version 13
+# Subtest: HTML body extraction excludes attachments and limits input
+ok 1 - HTML body extraction excludes attachments and limits input
+  ---
+  duration_ms: 4.2779
+  type: 'test'
+  ...
+# Subtest: safe mail reconstruction blocks active content and remote images
+ok 2 - safe mail reconstruction blocks active content and remote images
+  ---
+  duration_ms: 4.2252
+  type: 'test'
+  ...
+# Subtest: client script compiles with list and HTML renderer
+ok 3 - client script compiles with list and HTML renderer
+  ---
+  duration_ms: 23.1054
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 157.0844
+
+===== GROUP 5 | tests\mail-professional-e.test.cjs =====
+TAP version 13
+# Subtest: office script compiles and contains editor controls
+ok 1 - office script compiles and contains editor controls
+  ---
+  duration_ms: 8.4428
+  type: 'test'
+  ...
+# Subtest: OOXML copy changes only requested entries and preserves original
+ok 2 - OOXML copy changes only requested entries and preserves original
+  ---
+  duration_ms: 3.655
+  type: 'test'
+  ...
+# Subtest: advanced office controls are included in executable script
+ok 3 - advanced office controls are included in executable script
+  ---
+  duration_ms: 0.5418
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 126.2149
+
+===== GROUP 6 | tests\mail-thread.test.cjs =====
+TAP version 13
+# Subtest: thread mapping is account-specific and refuses ambiguous quotes
+ok 1 - thread mapping is account-specific and refuses ambiguous quotes
+  ---
+  duration_ms: 14.2149
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 129.9715
+
+===== GROUP 6 | tests\maps.test.cjs =====
+TAP version 13
+# Subtest: Mapy adapter loads as a browser global without making any requests
+ok 1 - Mapy adapter loads as a browser global without making any requests
+  ---
+  duration_ms: 5.0533
+  type: 'test'
+  ...
+# Subtest: geocoding uses documented CZ filters and keeps candidates separate without exposing the key in URLs
+ok 2 - geocoding uses documented CZ filters and keeps candidates separate without exposing the key in URLs
+  ---
+  duration_ms: 3.583
+  type: 'test'
+  ...
+# Subtest: municipality lookup remains exact and refuses ambiguous matches
+ok 3 - municipality lookup remains exact and refuses ambiguous matches
+  ---
+  duration_ms: 1.0274
+  type: 'test'
+  ...
+# Subtest: geocoding distinguishes no match from malformed or disallowed results
+ok 4 - geocoding distinguishes no match from malformed or disallowed results
+  ---
+  duration_ms: 3.3236
+  type: 'test'
+  ...
+# Subtest: invalid input or a missing key does not start a network request
+ok 5 - invalid input or a missing key does not start a network request
+  ---
+  duration_ms: 2.5142
+  type: 'test'
+  ...
+# Subtest: routing converts documented metre/second values and preserves exact coordinates and restricted access
+ok 6 - routing converts documented metre/second values and preserves exact coordinates and restricted access
+  ---
+  duration_ms: 0.8029
+  type: 'test'
+  ...
+# Subtest: routing rejects API errors even in HTTP 200 and never substitutes an air-distance estimate
+ok 7 - routing rejects API errors even in HTTP 200 and never substitutes an air-distance estimate
+  ---
+  duration_ms: 1.5
+  type: 'test'
+  ...
+# Subtest: HTTP and native errors are translated without echoing keys, URLs or response text
+ok 8 - HTTP and native errors are translated without echoing keys, URLs or response text
+  ---
+  duration_ms: 1.6644
+  type: 'test'
+  ...
+# Subtest: caller cancellation is immediate and does not expose a caller-provided abort reason
+ok 9 - caller cancellation is immediate and does not expose a caller-provided abort reason
+  ---
+  duration_ms: 0.7161
+  type: 'test'
+  ...
+# Subtest: timeout covers a stalled response body and aborts the underlying request
+ok 10 - timeout covers a stalled response body and aborts the underlying request
+  ---
+  duration_ms: 16.6109
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 155.687
+
+===== GROUP 6 | tests\offer-numbering.test.cjs =====
+TAP version 13
+# Subtest: first draft reserves N0001 before the editor saves, and reopening or refreshing preserves it
+ok 1 - first draft reserves N0001 before the editor saves, and reopening or refreshing preserves it
+  ---
+  duration_ms: 25.0671
+  type: 'test'
+  ...
+# Subtest: existing unnumbered legacy and collection drafts receive a number, while manual numbers retain their exact text
+ok 2 - existing unnumbered legacy and collection drafts receive a number, while manual numbers retain their exact text
+  ---
+  duration_ms: 8.3092
+  type: 'test'
+  ...
+# Subtest: allocation considers every draft and archive, uses at least four digits, and never lowers its counter
+ok 3 - allocation considers every draft and archive, uses at least four digits, and never lowers its counter
+  ---
+  duration_ms: 9.0302
+  type: 'test'
+  ...
+# Subtest: removing a legacy archive remembers its number even before any automatic allocation
+ok 4 - removing a legacy archive remembers its number even before any automatic allocation
+  ---
+  duration_ms: 1.2254
+  type: 'test'
+  ...
+# Subtest: a revision retains its offer number; a duplicate receives a new one without altering old records
+ok 5 - a revision retains its offer number; a duplicate receives a new one without altering old records
+  ---
+  duration_ms: 7.5738
+  type: 'test'
+  ...
+# Subtest: a revision of a historical unnumbered offer gets a number only in its new draft
+ok 6 - a revision of a historical unnumbered offer gets a number only in its new draft
+  ---
+  duration_ms: 0.8426
+  type: 'test'
+  ...
+# Subtest: known collisions are rejected before PDF reservation and again after a remote offer arrives
+ok 7 - known collisions are rejected before PDF reservation and again after a remote offer arrives
+  ---
+  duration_ms: 6.2357
+  type: 'test'
+  ...
+# Subtest: optional backup numbering preserves a deleted high-water mark and old backups remain supported
+ok 8 - optional backup numbering preserves a deleted high-water mark and old backups remain supported
+  ---
+  duration_ms: 3.0932
+  type: 'test'
+  ...
+# Subtest: counter corruption and failed writes do not prevent reading or backing up existing data
+ok 9 - counter corruption and failed writes do not prevent reading or backing up existing data
+  ---
+  duration_ms: 6.1056
+  type: 'test'
+  ...
+# Subtest: editor starts numbered and supports new, duplicate, revision, refresh, and correction of a collision
+ok 10 - editor starts numbered and supports new, duplicate, revision, refresh, and correction of a collision
+  ---
+  duration_ms: 1044.9229
+  type: 'test'
+  ...
+# Subtest: first numbered load still yields to company settings and does not publish an untouched starter
+ok 11 - first numbered load still yields to company settings and does not publish an untouched starter
+  ---
+  duration_ms: 78.7517
+  type: 'test'
+  ...
+# Subtest: explicit counter recovery keeps the greatest healthy draft, archive, backup or local counter value
+ok 12 - explicit counter recovery keeps the greatest healthy draft, archive, backup or local counter value
+  ---
+  duration_ms: 4.3943
+  type: 'test'
+  ...
+# Subtest: confirmed backup restores customer data after the local number counter is corrupted
+ok 13 - confirmed backup restores customer data after the local number counter is corrupted
+  ---
+  duration_ms: 276.1201
+  type: 'test'
+  ...
+# Subtest: confirmed backup repairs a corrupt concept collection and assigns a number from healthy remaining sources
+ok 14 - confirmed backup repairs a corrupt concept collection and assigns a number from healthy remaining sources
+  ---
+  duration_ms: 228.696
+  type: 'test'
+  ...
+# Subtest: backup on a fresh device replaces only its pristine starter, so the imported number is immediately usable
+ok 15 - backup on a fresh device replaces only its pristine starter, so the imported number is immediately usable
+  ---
+  duration_ms: 1067.2322
+  type: 'test'
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3405.0055
+
+===== GROUP 6 | tests\offer-register-ui.test.cjs =====
+TAP version 13
+# Subtest: drafts and issued offers share compact records without group headings and retain their actions
+ok 1 - drafts and issued offers share compact records without group headings and retain their actions
+  ---
+  duration_ms: 903.6082
+  type: 'test'
+  ...
+# Subtest: register search and filters keep incomplete drafts available and never turn missing prices into zero
+ok 2 - register search and filters keep incomplete drafts available and never turn missing prices into zero
+  ---
+  duration_ms: 1137.9404
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2568.1995
+
+===== GROUP 6 | tests\offers.test.cjs =====
+TAP version 13
+# Subtest: summary quantity uses exact area and the base unit price, with a separate surcharge
+ok 1 - summary quantity uses exact area and the base unit price, with a separate surcharge
+  ---
+  duration_ms: 22.6095
+  type: 'test'
+  ...
+# Subtest: detailed prices are assigned in cents and add to the same sales price as the summary
+ok 2 - detailed prices are assigned in cents and add to the same sales price as the summary
+  ---
+  duration_ms: 6.1101
+  type: 'test'
+  ...
+# Subtest: detailed accommodation uses calculated nights and ignores stale manual nights during automatic commuting
+ok 3 - detailed accommodation uses calculated nights and ignores stale manual nights during automatic commuting
+  ---
+  duration_ms: 6.1432
+  type: 'test'
+  ...
+# Subtest: detailed preparation describes the actual calculator quantities in both document views
+ok 4 - detailed preparation describes the actual calculator quantities in both document views
+  ---
+  duration_ms: 9.5328
+  type: 'test'
+  ...
+# Subtest: largest remainders get haléře first and equal remainders follow the item order
+ok 5 - largest remainders get haléře first and equal remainders follow the item order
+  ---
+  duration_ms: 1.1496
+  type: 'test'
+  ...
+# Subtest: zero work weights fall back to the base line, and a zero-price active surcharge stays explicit
+ok 6 - zero work weights fall back to the base line, and a zero-price active surcharge stays explicit
+  ---
+  duration_ms: 0.6677
+  type: 'test'
+  ...
+# Subtest: all four VAT modes use the calculated rates and the same Czech wording in HTML and PDF
+ok 7 - all four VAT modes use the calculated rates and the same Czech wording in HTML and PDF
+  ---
+  duration_ms: 13.4746
+  type: 'test'
+  ...
+# Subtest: optional alternatives keep actual thickness, resistance, net and gross prices, and identify the main offer
+ok 8 - optional alternatives keep actual thickness, resistance, net and gross prices, and identify the main offer
+  ---
+  duration_ms: 6.1667
+  type: 'test'
+  ...
+# Subtest: the optional energy panel uses the comparison inputs, without changing price or exporting company figures
+ok 9 - the optional energy panel uses the comparison inputs, without changing price or exporting company figures
+  ---
+  duration_ms: 5.4818
+  type: 'test'
+  ...
+# Subtest: missing tariff or invalid grant never produces a made-up payback
+ok 10 - missing tariff or invalid grant never produces a made-up payback
+  ---
+  duration_ms: 5.1179
+  type: 'test'
+  ...
+# Subtest: the main price panel gives the billed quantity and base rate even in a detailed offer
+ok 11 - the main price panel gives the billed quantity and base rate even in a detailed offer
+  ---
+  duration_ms: 8.5808
+  type: 'test'
+  ...
+# Subtest: snapshot is deeply frozen and detached from later edits to job, rates and calculations
+ok 12 - snapshot is deeply frozen and detached from later edits to job, rates and calculations
+  ---
+  duration_ms: 1.3194
+  type: 'test'
+  ...
+# Subtest: HTML escapes fields and preserves customer, contact, scope, bank and custom multiline terms
+ok 13 - HTML escapes fields and preserves customer, contact, scope, bank and custom multiline terms
+  ---
+  duration_ms: 7.9678
+  type: 'test'
+  ...
+# Subtest: imported inquiry text stays out of archived offer address and contact sections
+ok 14 - imported inquiry text stays out of archived offer address and contact sections
+  ---
+  duration_ms: 1.2762
+  type: 'test'
+  ...
+# Subtest: logo accepts image data only and appears in both outputs
+ok 15 - logo accepts image data only and appears in both outputs
+  ---
+  duration_ms: 6.7394
+  type: 'test'
+  ...
+# Subtest: incomplete or damaged PNG and JPEG data are left out of the snapshot with a warning
+ok 16 - incomplete or damaged PNG and JPEG data are left out of the snapshot with a warning
+  ---
+  duration_ms: 8.9175
+  type: 'test'
+  ...
+# Subtest: the browser adapter returns a real PDF blob from vendored pdfmake and Roboto fonts
+ok 17 - the browser adapter returns a real PDF blob from vendored pdfmake and Roboto fonts
+  ---
+  duration_ms: 704.7781
+  type: 'test'
+  ...
+# Subtest: malformed logos preserve a real PDF and produce a visible-warning message
+ok 18 - malformed logos preserve a real PDF and produce a visible-warning message
+  ---
+  duration_ms: 260.3406
+  type: 'test'
+  ...
+1..18
+# tests 18
+# suites 0
+# pass 18
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1627.7009
+
+===== GROUP 6 | tests\order-contacts-ui.test.cjs =====
+TAP version 13
+# Subtest: separate customer contacts reach the job call action and prepared email recipient
+ok 1 - separate customer contacts reach the job call action and prepared email recipient
+  ---
+  duration_ms: 222.947
+  type: 'test'
+  ...
+# Subtest: older job snapshots retain their contact actions, while deliberately cleared contacts do not return
+ok 2 - older job snapshots retain their contact actions, while deliberately cleared contacts do not return
+  ---
+  duration_ms: 260.0244
+  type: 'test'
+  ...
+# Subtest: offer detail opens the four-panel mail composer for the archived quote
+ok 3 - offer detail opens the four-panel mail composer for the archived quote
+  ---
+  duration_ms: 119.1096
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1126.2419
+
+===== GROUP 6 | tests\order-version-compare.test.cjs =====
+TAP version 13
+# Subtest: comparison ignores local revision metadata and property ordering
+ok 1 - comparison ignores local revision metadata and property ordering
+  ---
+  duration_ms: 2.4606
+  type: 'test'
+  ...
+# Subtest: comparison reports payment arrays atomically and missing values
+ok 2 - comparison reports payment arrays atomically and missing values
+  ---
+  duration_ms: 0.6078
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 173.7126
+
+===== GROUP 6 | tests\orders-ui.integration.test.cjs =====
+TAP version 13
+# Subtest: job heading reports its own persistence, exposes retry and preserves the unsaved work
+ok 1 - job heading reports its own persistence, exposes retry and preserves the unsaved work
+  ---
+  duration_ms: 281.242
+  type: 'test'
+  ...
+# Subtest: actual scope must be confirmed before a customer preview in area
+ok 2 - actual scope must be confirmed before a customer preview in area
+  ---
+  duration_ms: 157.6696
+  type: 'test'
+  ...
+# Subtest: actual scope must be confirmed before a customer preview in volume
+ok 3 - actual scope must be confirmed before a customer preview in volume
+  ---
+  duration_ms: 173.8112
+  type: 'test'
+  ...
+# Subtest: actual scope must be confirmed before a customer preview in cycles
+ok 4 - actual scope must be confirmed before a customer preview in cycles
+  ---
+  duration_ms: 158.4451
+  type: 'test'
+  ...
+# Subtest: completed handover puts the result, objections and protocol above closed details
+ok 5 - completed handover puts the result, objections and protocol above closed details
+  ---
+  duration_ms: 130.9222
+  type: 'test'
+  ...
+# Subtest: job contact links work and photo previews release resources when leaving the job
+ok 6 - job contact links work and photo previews release resources when leaving the job
+  ---
+  duration_ms: 145.9148
+  type: 'test'
+  ...
+# Subtest: only a supplied field account name is prefilled and the worker can change it
+ok 7 - only a supplied field account name is prefilled and the worker can change it
+  ---
+  duration_ms: 133.4573
+  type: 'test'
+  ...
+# Subtest: editor and register keep a second customer draft while issuing and browsing a revision
+ok 8 - editor and register keep a second customer draft while issuing and browsing a revision
+  ---
+  duration_ms: 847.0641
+  type: 'test'
+  ...
+# Subtest: converted offers remain searchable with a link to their job and original PDF
+ok 9 - converted offers remain searchable with a link to their job and original PDF
+  ---
+  duration_ms: 435.3533
+  type: 'test'
+  ...
+# Subtest: an incomplete historical offer opens a new revision before a contract can be created
+ok 10 - an incomplete historical offer opens a new revision before a contract can be created
+  ---
+  duration_ms: 190.1182
+  type: 'test'
+  ...
+# Subtest: offer register explains a pending PDF and shows its completion without changing drafts
+ok 11 - offer register explains a pending PDF and shows its completion without changing drafts
+  ---
+  duration_ms: 400.0967
+  type: 'test'
+  ...
+# Subtest: offer register explains a pending PDF and shows its failure without changing drafts
+ok 12 - offer register explains a pending PDF and shows its failure without changing drafts
+  ---
+  duration_ms: 339.0385
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3945.7196
+
+===== GROUP 6 | tests\orders-unsaved-local.test.cjs =====
+TAP version 13
+# Subtest: local edits remain unsaved through the write queue and an error, then retry clears the guard
+ok 1 - local edits remain unsaved through the write queue and an error, then retry clears the guard
+  ---
+  duration_ms: 244.2152
+  type: 'test'
+  ...
+# Subtest: selected signature bytes are unsaved during file reading and failed commit, then clear after a successful upload
+ok 2 - selected signature bytes are unsaved during file reading and failed commit, then clear after a successful upload
+  ---
+  duration_ms: 165.2499
+  type: 'test'
+  ...
+# Subtest: a remote-only company write does not trigger the local-unsaved guard
+ok 3 - a remote-only company write does not trigger the local-unsaved guard
+  ---
+  duration_ms: 184.0287
+  type: 'test'
+  ...
+# Subtest: a hand-drawn customer signature is unsaved until it is stored or explicitly cleared
+ok 4 - a hand-drawn customer signature is unsaved until it is stored or explicitly cleared
+  ---
+  duration_ms: 150.7453
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1293.0986
+
+===== GROUP 6 | tests\orders-ux.test.cjs =====
+TAP version 13
+# Subtest: Job visual states distinguish rejection, reservations, cancellation and successful handover
+ok 1 - Job visual states distinguish rejection, reservations, cancellation and successful handover
+  ---
+  duration_ms: 1.4708
+  type: 'test'
+  ...
+# Subtest: Contact actions use a valid standalone phone and an encoded place, never arbitrary href text
+ok 2 - Contact actions use a valid standalone phone and an encoded place, never arbitrary href text
+  ---
+  duration_ms: 5.9876
+  type: 'test'
+  ...
+# Subtest: Parallel visits warn only about a shared team or applicator, with unknown allocation distinguished
+ok 3 - Parallel visits warn only about a shared team or applicator, with unknown allocation distinguished
+  ---
+  duration_ms: 1.7913
+  type: 'test'
+  ...
+# Subtest: Scope confirmation survives reload only for the exact confirmed values; historical signed records remain readable
+ok 4 - Scope confirmation survives reload only for the exact confirmed values; historical signed records remain readable
+  ---
+  duration_ms: 0.5997
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 185.1343
+
+===== GROUP 7 | tests\orders.test.cjs =====
+TAP version 13
+# Subtest: An accepted offer retains its own rates, price adjustment, site, terms and deposit
+ok 1 - An accepted offer retains its own rates, price adjustment, site, terms and deposit
+  ---
+  duration_ms: 11.9239
+  type: 'test'
+  ...
+# Subtest: Archived pricing mismatch and incomplete identity stop a conversion
+ok 2 - Archived pricing mismatch and incomplete identity stop a conversion
+  ---
+  duration_ms: 6.1411
+  type: 'test'
+  ...
+# Subtest: Orders preserve the commercial unit independently of estimated area and material
+ok 3 - Orders preserve the commercial unit independently of estimated area and material
+  ---
+  duration_ms: 5.7862
+  type: 'test'
+  ...
+# Subtest: Calendar overlap includes boundary days but ignores self, closed and cancelled cases
+ok 4 - Calendar overlap includes boundary days but ignores self, closed and cancelled cases
+  ---
+  duration_ms: 3.5025
+  type: 'test'
+  ...
+# Subtest: Missing total cost is distinct from zero. Recorded usage cannot reprice a job.
+ok 5 - Missing total cost is distinct from zero. Recorded usage cannot reprice a job.
+  ---
+  duration_ms: 1.4885
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 225.8819
+
+===== GROUP 7 | tests\payments-readiness.test.cjs =====
+TAP version 13
+# Subtest: partial payments, cents and reversals
+ok 1 - partial payments, cents and reversals
+  ---
+  duration_ms: 3.6796
+  type: 'test'
+  ...
+# Subtest: reject invalid amounts and dates
+ok 2 - reject invalid amounts and dates
+  ---
+  duration_ms: 1.5901
+  type: 'test'
+  ...
+# Subtest: readiness and payment status change without modifying job phase
+ok 3 - readiness and payment status change without modifying job phase
+  ---
+  duration_ms: 0.7125
+  type: 'test'
+  ...
+# Subtest: missing price is unknown not zero
+ok 4 - missing price is unknown not zero
+  ---
+  duration_ms: 0.2252
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 181.368
+
+===== GROUP 7 | tests\pedropur.test.cjs =====
+TAP version 13
+# Subtest: time-based labor preserves calibration and the unit rounding rules for area and cycles
+ok 1 - time-based labor preserves calibration and the unit rounding rules for area and cycles
+  ---
+  duration_ms: 5.72
+  type: 'test'
+  ...
+# Subtest: summary cycle quantity, manual CZK/cycle and surcharge agree in preview, PDF, SMS and after restart
+ok 2 - summary cycle quantity, manual CZK/cycle and surcharge agree in preview, PDF, SMS and after restart
+  ---
+  duration_ms: 853.3211
+  type: 'test'
+  ...
+# Subtest: detailed cycle quantity, manual CZK/cycle and surcharge agree in preview, PDF, SMS and after restart
+ok 3 - detailed cycle quantity, manual CZK/cycle and surcharge agree in preview, PDF, SMS and after restart
+  ---
+  duration_ms: 862.573
+  type: 'test'
+  ...
+# Subtest: bad mode or calibration never bills the dormant area and incomplete cycles stay editable
+ok 4 - bad mode or calibration never bills the dormant area and incomplete cycles stay editable
+  ---
+  duration_ms: 316.6369
+  type: 'test'
+  ...
+# Subtest: the two supplier profiles isolate edits, bank, terms, logo and contact without changing pricing or tax
+ok 5 - the two supplier profiles isolate edits, bank, terms, logo and contact without changing pricing or tax
+  ---
+  duration_ms: 595.6164
+  type: 'test'
+  ...
+# Subtest: the customer panel shows no idle archive or offer option explanations
+ok 6 - the customer panel shows no idle archive or offer option explanations
+  ---
+  duration_ms: 345.6156
+  type: 'test'
+  ...
+# Subtest: sent or job-linked offers cannot be removed and failed checks preserve the offer
+ok 7 - sent or job-linked offers cannot be removed and failed checks preserve the offer
+  ---
+  duration_ms: 1062.6543
+  type: 'test'
+  ...
+# Subtest: IČO fills empty company fields, preserves manual input and restores the result after reopening
+ok 8 - IČO fills empty company fields, preserves manual input and restores the result after reopening
+  ---
+  duration_ms: 359.257
+  type: 'test'
+  ...
+# Subtest: archive keeps immutable snapshots, escapes HTML, neutralizes CSV formulas and quotes separators
+ok 9 - archive keeps immutable snapshots, escapes HTML, neutralizes CSV formulas and quotes separators
+  ---
+  duration_ms: 700.1808
+  type: 'test'
+  ...
+# Subtest: corrupt archive or storage quota cannot erase the draft or falsely report success
+ok 10 - corrupt archive or storage quota cannot erase the draft or falsely report success
+  ---
+  duration_ms: 307.7597
+  type: 'test'
+  ...
+# Subtest: heat comparison uses actual area estimate, measured resistance and manual support only
+ok 11 - heat comparison uses actual area estimate, measured resistance and manual support only
+  ---
+  duration_ms: 1.1402
+  type: 'test'
+  ...
+# Subtest: copy uses the displayed quote, supports a blocked clipboard and never sends a message
+ok 12 - copy uses the displayed quote, supports a blocked clipboard and never sends a message
+  ---
+  duration_ms: 288.5288
+  type: 'test'
+  ...
+# Subtest: opening an archive record cannot partially replace a protected or concurrently edited draft
+ok 13 - opening an archive record cannot partially replace a protected or concurrently edited draft
+  ---
+  duration_ms: 571.9143
+  type: 'test'
+  ...
+# Subtest: every cycle alternative keeps its own rate and estimate in both representations
+ok 14 - every cycle alternative keeps its own rate and estimate in both representations
+  ---
+  duration_ms: 220.3979
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7063.9362
+
+===== GROUP 7 | tests\pilot-customer-save.test.cjs =====
+TAP version 13
+# [customer-save] ms=0 snapshot=hit
+# [customer-save] ms=0 snapshot=hit
+# [customer-save] ms=1 snapshot=miss
+# Subtest: preview snapshot removes extra read and job list; confirmed write remains
+ok 1 - preview snapshot removes extra read and job list; confirmed write remains
+  ---
+  duration_ms: 5.9102
+  type: 'test'
+  ...
+# Subtest: concurrent remote change cannot be overwritten by snapshot
+ok 2 - concurrent remote change cannot be overwritten by snapshot
+  ---
+  duration_ms: 10.0221
+  type: 'test'
+  ...
+# Subtest: createOnly cannot overwrite existing contact
+ok 3 - createOnly cannot overwrite existing contact
+  ---
+  duration_ms: 0.7833
+  type: 'test'
+  ...
+# Subtest: no preview uses fresh read
+ok 4 - no preview uses fresh read
+  ---
+  duration_ms: 0.5531
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 148.0973
+
+===== GROUP 7 | tests\pilot-fix04.test.cjs =====
+TAP version 13
+# Subtest: actual app startup guard tolerates missing location.search
+ok 1 - actual app startup guard tolerates missing location.search
+  ---
+  duration_ms: 8.1841
+  type: 'test'
+  ...
+# Subtest: Gmail status distinguishes configured and granted modify access without exposing credentials
+ok 2 - Gmail status distinguishes configured and granted modify access without exposing credentials
+  ---
+  duration_ms: 9.6995
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 138.7366
+
+===== GROUP 7 | tests\pilot-fix05.test.cjs =====
+TAP version 13
+# Subtest: navigation settings: undefined
+ok 1 - navigation settings: undefined
+  ---
+  duration_ms: 2.907
+  type: 'test'
+  ...
+# Subtest: navigation settings: 
+ok 2 - navigation settings: 
+  ---
+  duration_ms: 2.6059
+  type: 'test'
+  ...
+# Subtest: navigation settings: ?settings
+ok 3 - navigation settings: ?settings
+  ---
+  duration_ms: 1.2135
+  type: 'test'
+  ...
+# Subtest: navigation settings: ?x=settings
+ok 4 - navigation settings: ?x=settings
+  ---
+  duration_ms: 0.9169
+  type: 'test'
+  ...
+# Subtest: navigation settings: ?settings=1
+ok 5 - navigation settings: ?settings=1
+  ---
+  duration_ms: 0.9426
+  type: 'test'
+  ...
+# Subtest: navigation settings: ?other=1&settings
+ok 6 - navigation settings: ?other=1&settings
+  ---
+  duration_ms: 1.003
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 155.3802
+
+===== GROUP 7 | tests\pilot-mail-stability.test.cjs =====
+TAP version 13
+# Subtest: saved contacts are available without workspace or jobs
+ok 1 - saved contacts are available without workspace or jobs
+  ---
+  duration_ms: 4.7491
+  type: 'test'
+  ...
+# Subtest: trash failure is reported and restore uses untrash
+ok 2 - trash failure is reported and restore uses untrash
+  ---
+  duration_ms: 25.306
+  type: 'test'
+  ...
+# Subtest: customer modal binds actual element, progressive load and rejects zero-completion UI
+ok 3 - customer modal binds actual element, progressive load and rejects zero-completion UI
+  ---
+  duration_ms: 4.3578
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 193.716
+
+===== GROUP 7 | tests\preparation-planning.test.cjs =====
+TAP version 13
+# Subtest: both views use shared planner fields and same save path
+ok 1 - both views use shared planner fields and same save path
+  ---
+  duration_ms: 1.6303
+  type: 'test'
+  ...
+# Subtest: preparation stays pending without crew
+ok 2 - preparation stays pending without crew
+  ---
+  duration_ms: 1.6141
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 132.0339
+
+===== GROUP 7 | tests\preview.test.cjs =====
+TAP version 13
+# Subtest: Chráněný test vyžaduje heslo také pro soubory, odmítá cizí původ a ukončí relaci
+ok 1 - Chráněný test vyžaduje heslo také pro soubory, odmítá cizí původ a ukončí relaci
+  ---
+  duration_ms: 133.9758
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 260.7089
+
+===== GROUP 7 | tests\pricing-advance.test.cjs =====
+TAP version 13
+# Subtest: one pricing group preserves each strategy ID, rate and VAT
+ok 1 - one pricing group preserves each strategy ID, rate and VAT
+  ---
+  duration_ms: 613.3618
+  type: 'test'
+  ...
+# Subtest: old draft retains custom rates and the 30% advance while read-only labels are unified
+ok 2 - old draft retains custom rates and the 30% advance while read-only labels are unified
+  ---
+  duration_ms: 104.8981
+  type: 'test'
+  ...
+# Subtest: advance rounds half cents once and leaves the exact remainder even at the limits
+ok 3 - advance rounds half cents once and leaves the exact remainder even at the limits
+  ---
+  duration_ms: 0.4815
+  type: 'test'
+  ...
+# Subtest: invalid active advances block the offer and archive, unchecked ones are omitted
+ok 4 - invalid active advances block the offer and archive, unchecked ones are omitted
+  ---
+  duration_ms: 661.94
+  type: 'test'
+  ...
+# Subtest: a custom advance survives draft, supplier switch, preview, PDF, message and archive
+ok 5 - a custom advance survives draft, supplier switch, preview, PDF, message and archive
+  ---
+  duration_ms: 849.223
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2772.4005
+
+===== GROUP 8 | tests\release.test.cjs =====
+TAP version 13
+# Subtest: static entry references existing local assets and no duplicate element IDs
+ok 1 - static entry references existing local assets and no duplicate element IDs
+  ---
+  duration_ms: 34.5455
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 519.8949
+
+===== GROUP 8 | tests\routing.test.cjs =====
+TAP version 13
+# Subtest: the exact website uses the shared key automatically without touching storage, HTML or drafts
+ok 1 - the exact website uses the shared key automatically without touching storage, HTML or drafts
+  ---
+  duration_ms: 28.3519
+  type: 'test'
+  ...
+# Subtest: personal keys take priority, can be removed and leave the shared key and manual km intact
+ok 2 - personal keys take priority, can be removed and leave the shared key and manual km intact
+  ---
+  duration_ms: 5.8943
+  type: 'test'
+  ...
+# Subtest: copies on another host, scheme or port and invalid config keep manual entry working
+ok 3 - copies on another host, scheme or port and invalid config keep manual entry working
+  ---
+  duration_ms: 7.719
+  type: 'test'
+  ...
+# Subtest: an explicit loopback test build can use a shared key even if browser storage is blocked
+ok 4 - an explicit loopback test build can use a shared key even if browser storage is blocked
+  ---
+  duration_ms: 2.1984
+  type: 'test'
+  ...
+# Subtest: routing preserves the metre boundary, saves verified endpoints and shows the actual route
+ok 5 - routing preserves the metre boundary, saves verified endpoints and shows the actual route
+  ---
+  duration_ms: 2.2891
+  type: 'test'
+  ...
+# Subtest: without a key the controller opens settings without making calls or clearing manual km
+ok 6 - without a key the controller opens settings without making calls or clearing manual km
+  ---
+  duration_ms: 1.178
+  type: 'test'
+  ...
+# Subtest: keys remain in the separate storage slot and never refill DOM or serializable job state
+ok 7 - keys remain in the separate storage slot and never refill DOM or serializable job state
+  ---
+  duration_ms: 5.5898
+  type: 'test'
+  ...
+# Subtest: blocked storage supports a session-only key and displays no raw storage error
+ok 8 - blocked storage supports a session-only key and displays no raw storage error
+  ---
+  duration_ms: 2.557
+  type: 'test'
+  ...
+# Subtest: one click on an ambiguous destination immediately calculates its route and candidate text cannot create HTML
+ok 9 - one click on an ambiguous destination immediately calculates its route and candidate text cannot create HTML
+  ---
+  duration_ms: 18.2624
+  type: 'test'
+  ...
+# Subtest: a different municipality is never silently selected even if it is the only origin result
+ok 10 - a different municipality is never silently selected even if it is the only origin result
+  ---
+  duration_ms: 4.2949
+  type: 'test'
+  ...
+# Subtest: latest address wins over a late response to the previous route
+ok 11 - latest address wins over a late response to the previous route
+  ---
+  duration_ms: 6.6448
+  type: 'test'
+  ...
+# Subtest: manual km cancel routing and a late success or failure cannot replace them
+    # Subtest: success
+    ok 1 - success
+      ---
+      duration_ms: 3.433
+      type: 'test'
+      ...
+    # Subtest: failure
+    ok 2 - failure
+      ---
+      duration_ms: 5.9639
+      type: 'test'
+      ...
+    1..2
+ok 12 - manual km cancel routing and a late success or failure cannot replace them
+  ---
+  duration_ms: 10.4404
+  type: 'test'
+  ...
+# Subtest: rebuilding the form for a new job aborts work and prevents old state or UI updates
+ok 13 - rebuilding the form for a new job aborts work and prevents old state or UI updates
+  ---
+  duration_ms: 3.7083
+  type: 'test'
+  ...
+# Subtest: changing the origin invalidates a Mapy route but preserves deliberate manual distance
+ok 14 - changing the origin invalidates a Mapy route but preserves deliberate manual distance
+  ---
+  duration_ms: 2.3177
+  type: 'test'
+  ...
+# Subtest: key replacement cancels an active request and only the new key is used next
+ok 15 - key replacement cancels an active request and only the new key is used next
+  ---
+  duration_ms: 3.9729
+  type: 'test'
+  ...
+# Subtest: address blur starts one lookup even after repeated attach and a simultaneous explicit request
+ok 16 - address blur starts one lookup even after repeated attach and a simultaneous explicit request
+  ---
+  duration_ms: 2.8334
+  type: 'test'
+  ...
+# Subtest: persisted route renders without fetching and invalidated persisted route cannot retain old km
+ok 17 - persisted route renders without fetching and invalidated persisted route cannot retain old km
+  ---
+  duration_ms: 4.2045
+  type: 'test'
+  ...
+# Subtest: a failed refresh restores the verified saved route and price with an explicit cached-data warning
+ok 18 - a failed refresh restores the verified saved route and price with an explicit cached-data warning
+  ---
+  duration_ms: 7.2578
+  type: 'test'
+  ...
+# Subtest: failure for an actually changed address never restores the earlier route
+ok 19 - failure for an actually changed address never restores the earlier route
+  ---
+  duration_ms: 1.7378
+  type: 'test'
+  ...
+# Subtest: a delayed refresh failure cannot restore old data over a later edit or another job
+    # Subtest: address
+    ok 1 - address
+      ---
+      duration_ms: 3.6425
+      type: 'test'
+      ...
+    # Subtest: origin
+    ok 2 - origin
+      ---
+      duration_ms: 2.4848
+      type: 'test'
+      ...
+    # Subtest: manual km
+    ok 3 - manual km
+      ---
+      duration_ms: 2.6801
+      type: 'test'
+      ...
+    # Subtest: new job
+    ok 4 - new job
+      ---
+      duration_ms: 2.1515
+      type: 'test'
+      ...
+    1..4
+ok 20 - a delayed refresh failure cannot restore old data over a later edit or another job
+  ---
+  duration_ms: 11.8917
+  type: 'test'
+  ...
+# Subtest: empty results and API errors stay Czech, sanitized, and leave the distance missing
+    # Subtest: no origin
+    ok 1 - no origin
+      ---
+      duration_ms: 1.5686
+      type: 'test'
+      ...
+    # Subtest: no destination
+    ok 2 - no destination
+      ---
+      duration_ms: 0.8947
+      type: 'test'
+      ...
+    # Subtest: authorization
+    ok 3 - authorization
+      ---
+      duration_ms: 0.7697
+      type: 'test'
+      ...
+    # Subtest: rate limit
+    ok 4 - rate limit
+      ---
+      duration_ms: 0.749
+      type: 'test'
+      ...
+    # Subtest: timeout
+    ok 5 - timeout
+      ---
+      duration_ms: 0.8512
+      type: 'test'
+      ...
+    # Subtest: abort
+    ok 6 - abort
+      ---
+      duration_ms: 0.9072
+      type: 'test'
+      ...
+    # Subtest: unknown
+    ok 7 - unknown
+      ---
+      duration_ms: 0.815
+      type: 'test'
+      ...
+    1..7
+ok 21 - empty results and API errors stay Czech, sanitized, and leave the distance missing
+  ---
+  duration_ms: 7.5781
+  type: 'test'
+  ...
+# Subtest: malformed adapter responses cannot enter job distance or persisted route metadata
+    # Subtest: rounded km
+    ok 1 - rounded km
+      ---
+      duration_ms: 0.9926
+      type: 'test'
+      ...
+    # Subtest: nonfinite length
+    ok 2 - nonfinite length
+      ---
+      duration_ms: 0.7912
+      type: 'test'
+      ...
+    # Subtest: negative duration
+    ok 3 - negative duration
+      ---
+      duration_ms: 0.7505
+      type: 'test'
+      ...
+    # Subtest: malformed restricted flag
+    ok 4 - malformed restricted flag
+      ---
+      duration_ms: 0.7679
+      type: 'test'
+      ...
+    1..4
+ok 22 - malformed adapter responses cannot enter job distance or persisted route metadata
+  ---
+  duration_ms: 3.96
+  type: 'test'
+  ...
+# Subtest: typing waits 650 ms after the last edit and an exact city resolves without a click
+ok 23 - typing waits 650 ms after the last edit and an exact city resolves without a click
+  ---
+  duration_ms: 9.8468
+  type: 'test'
+  ...
+# Subtest: typing, blur and Enter without a key make no automatic requests and do not open settings
+ok 24 - typing, blur and Enter without a key make no automatic requests and do not open settings
+  ---
+  duration_ms: 1.3121
+  type: 'test'
+  ...
+# Subtest: blur, Enter and the explicit button flush the pending lookup without duplicate paid calls
+    # Subtest: blur
+    ok 1 - blur
+      ---
+      duration_ms: 2.1714
+      type: 'test'
+      ...
+    # Subtest: Enter
+    ok 2 - Enter
+      ---
+      duration_ms: 1.9263
+      type: 'test'
+      ...
+    # Subtest: button
+    ok 3 - button
+      ---
+      duration_ms: 1.8404
+      type: 'test'
+      ...
+    1..3
+ok 25 - blur, Enter and the explicit button flush the pending lookup without duplicate paid calls
+  ---
+  duration_ms: 6.7654
+  type: 'test'
+  ...
+# Subtest: a completed automatic failure is not retried on blur, while an explicit retry remains available
+ok 26 - a completed automatic failure is not retried on blur, while an explicit retry remains available
+  ---
+  duration_ms: 2.3936
+  type: 'test'
+  ...
+# Subtest: the origin is reused for another destination but a changed city requires a new lookup
+ok 27 - the origin is reused for another destination but a changed city requires a new lookup
+  ---
+  duration_ms: 2.9581
+  type: 'test'
+  ...
+# Subtest: saving a key immediately loads a missing distance without another user action
+ok 28 - saving a key immediately loads a missing distance without another user action
+  ---
+  duration_ms: 1.8832
+  type: 'test'
+  ...
+# Subtest: queued lookups cannot run after manual km, a shortened address, key removal or a new form
+    # Subtest: manual km
+    ok 1 - manual km
+      ---
+      duration_ms: 1.6691
+      type: 'test'
+      ...
+    # Subtest: short address
+    ok 2 - short address
+      ---
+      duration_ms: 1.4235
+      type: 'test'
+      ...
+    # Subtest: remove key
+    ok 3 - remove key
+      ---
+      duration_ms: 1.2544
+      type: 'test'
+      ...
+    # Subtest: new job
+    ok 4 - new job
+      ---
+      duration_ms: 1.0578
+      type: 'test'
+      ...
+    # Subtest: reattach
+    ok 5 - reattach
+      ---
+      duration_ms: 1.3216
+      type: 'test'
+      ...
+    1..5
+ok 29 - queued lookups cannot run after manual km, a shortened address, key removal or a new form
+  ---
+  duration_ms: 8.0791
+  type: 'test'
+  ...
+# Subtest: an old automatic geocode response cannot replace the newer address or show stale choices
+ok 30 - an old automatic geocode response cannot replace the newer address or show stale choices
+  ---
+  duration_ms: 7.3107
+  type: 'test'
+  ...
+# Subtest: duplicate exact city matches remain explicit and destination choices are limited to five
+    # Subtest: 2 candidates
+    ok 1 - 2 candidates
+      ---
+      duration_ms: 2.3181
+      type: 'test'
+      ...
+    # Subtest: 7 candidates
+    ok 2 - 7 candidates
+      ---
+      duration_ms: 2.0915
+      type: 'test'
+      ...
+    1..2
+ok 31 - duplicate exact city matches remain explicit and destination choices are limited to five
+  ---
+  duration_ms: 5.11
+  type: 'test'
+  ...
+# Subtest: an ambiguous origin advances directly to the destination and the selected city is reused
+ok 32 - an ambiguous origin advances directly to the destination and the selected city is reused
+  ---
+  duration_ms: 3.6734
+  type: 'test'
+  ...
+# Subtest: route details and warnings remain visible if the optional separate containers are absent
+ok 33 - route details and warnings remain visible if the optional separate containers are absent
+  ---
+  duration_ms: 1.3024
+  type: 'test'
+  ...
+1..33
+# tests 60
+# suites 0
+# pass 60
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 752.228
+
+===== GROUP 8 | tests\save-status-ui.test.cjs =====
+TAP version 13
+# Subtest: editor and job details each expose one compact save status and retain the full message for the account
+ok 1 - editor and job details each expose one compact save status and retain the full message for the account
+  ---
+  duration_ms: 253.7118
+  type: 'test'
+  ...
+# Subtest: a delayed error for job A stays out of job B and reopening A exposes its own working retry action
+ok 2 - a delayed error for job A stays out of job B and reopening A exposes its own working retry action
+  ---
+  duration_ms: 254.9954
+  type: 'test'
+  ...
+# Subtest: returning to the editor keeps its own status when a hidden company job write completes later
+ok 3 - returning to the editor keeps its own status when a hidden company job write completes later
+  ---
+  duration_ms: 206.2066
+  type: 'test'
+  ...
+# Subtest: calculator cloud callbacks never overwrite the tooltip or persistence identity of the open job
+ok 4 - calculator cloud callbacks never overwrite the tooltip or persistence identity of the open job
+  ---
+  duration_ms: 129.9035
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1383.9072
+
+===== GROUP 8 | tests\service-worker.test.cjs =====
+TAP version 13
+# Subtest: app shell installs atomically and serves the same version online and offline
+ok 1 - app shell installs atomically and serves the same version online and offline
+  ---
+  duration_ms: 112.0131
+  type: 'test'
+  ...
+# Subtest: a PDF asset unavailable at install is cached after its first successful use
+ok 2 - a PDF asset unavailable at install is cached after its first successful use
+  ---
+  duration_ms: 24.2514
+  type: 'test'
+  ...
+# Subtest: an accepted update activates and cleans only this app cache and known legacy cache
+ok 3 - an accepted update activates and cleans only this app cache and known legacy cache
+  ---
+  duration_ms: 26.7724
+  type: 'test'
+  ...
+# Subtest: ARES, Mapy API, unrelated paths and writes are never intercepted
+ok 4 - ARES, Mapy API, unrelated paths and writes are never intercepted
+  ---
+  duration_ms: 1.2716
+  type: 'test'
+  ...
+# Subtest: a previous-release tab shares from its DOM offline after cache cleanup under pdf
+ok 5 - a previous-release tab shares from its DOM offline after cache cleanup under pdf
+  ---
+  duration_ms: 406.5376
+  type: 'test'
+  ...
+# Subtest: a previous-release tab shares from its DOM offline after cache cleanup under public/pdf
+ok 6 - a previous-release tab shares from its DOM offline after cache cleanup under public/pdf
+  ---
+  duration_ms: 114.3778
+  type: 'test'
+  ...
+# Subtest: the current app loads its model adapter while the previous-release worker controls the page
+ok 7 - the current app loads its model adapter while the previous-release worker controls the page
+  ---
+  duration_ms: 168.2025
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1360.2827
+
+===== GROUP 8 | tests\settlement-management.test.cjs =====
+TAP version 13
+# Subtest: only approved extras affect settlement and balance; original totals stay unchanged
+ok 1 - only approved extras affect settlement and balance; original totals stay unchanged
+  ---
+  duration_ms: 1.997
+  type: 'test'
+  ...
+# Subtest: unknown costs and zero costs differ; invalid extras rejected
+ok 2 - unknown costs and zero costs differ; invalid extras rejected
+  ---
+  duration_ms: 0.4868
+  type: 'test'
+  ...
+# Subtest: dashboard excludes cancelled jobs and counts offer series once
+ok 3 - dashboard excludes cancelled jobs and counts offer series once
+  ---
+  duration_ms: 0.589
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 175.1061
+
+===== GROUP 8 | tests\shared-numbering-conflicts.test.cjs =====
+TAP version 13
+# Subtest: an offline number collision reaches the active editor and manual correction completes real shared synchronization
+ok 1 - an offline number collision reaches the active editor and manual correction completes real shared synchronization
+  ---
+  duration_ms: 482.8825
+  type: 'test'
+  ...
+# Subtest: a different central number for the same series is reported without changing the historical offer or PDF reference
+ok 2 - a different central number for the same series is reported without changing the historical offer or PDF reference
+  ---
+  duration_ms: 202.8072
+  type: 'test'
+  ...
+# Subtest: OFFER_NUMBER_CONFLICT: the explicit recovery action corrects only the unpublished active draft
+ok 3 - OFFER_NUMBER_CONFLICT: the explicit recovery action corrects only the unpublished active draft
+  ---
+  duration_ms: 271.1654
+  type: 'test'
+  ...
+# Subtest: OFFER_NUMBER_MISMATCH: the explicit recovery action corrects only the unpublished active draft
+ok 4 - OFFER_NUMBER_MISMATCH: the explicit recovery action corrects only the unpublished active draft
+  ---
+  duration_ms: 287.1433
+  type: 'test'
+  ...
+# Subtest: a late number-recovery response cannot renumber a version issued meanwhile in another tab
+ok 5 - a late number-recovery response cannot renumber a version issued meanwhile in another tab
+  ---
+  duration_ms: 265.9972
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2013.1824
+
+===== GROUP 8 | tests\shared-numbering.test.cjs =====
+TAP version 13
+# Subtest: shared reservation caches a series, preserves manual numbers and rejects a different owner
+ok 1 - shared reservation caches a series, preserves manual numbers and rejects a different owner
+  ---
+  duration_ms: 40.7062
+  type: 'test'
+  ...
+# Subtest: concurrent requests for the same series are combined and a lost response retries the durable reservation
+ok 2 - concurrent requests for the same series are combined and a lost response retries the durable reservation
+  ---
+  duration_ms: 1.5216
+  type: 'test'
+  ...
+# Subtest: malformed reply, cache quota and inherited-property series IDs never produce a false confirmation
+ok 3 - malformed reply, cache quota and inherited-property series IDs never produce a false confirmation
+  ---
+  duration_ms: 3.0636
+  type: 'test'
+  ...
+# Subtest: shared bootstrap adopts company rates before allocating a number and never publishes default rates
+ok 4 - shared bootstrap adopts company rates before allocating a number and never publishes default rates
+  ---
+  duration_ms: 362.4837
+  type: 'test'
+  ...
+# Subtest: late reservation for draft A does not assign its number to draft B and both can be reopened
+ok 5 - late reservation for draft A does not assign its number to draft B and both can be reopened
+  ---
+  duration_ms: 474.1977
+  type: 'test'
+  ...
+# Subtest: offline shared draft remains editable and is never issued with a locally invented number
+ok 6 - offline shared draft remains editable and is never issued with a locally invented number
+  ---
+  duration_ms: 323.4418
+  type: 'test'
+  ...
+# Subtest: delayed publication confirms number before PDF and freezes matching customer, scope and calculation
+ok 7 - delayed publication confirms number before PDF and freezes matching customer, scope and calculation
+  ---
+  duration_ms: 505.0995
+  type: 'test'
+  ...
+# Subtest: standalone storage keeps local numbering while shared loads can explicitly defer allocation
+ok 8 - standalone storage keeps local numbering while shared loads can explicitly defer allocation
+  ---
+  duration_ms: 7.6357
+  type: 'test'
+  ...
+# Subtest: a rejected final number confirmation leaves no fixed PDF or archive and keeps the editable draft
+ok 9 - a rejected final number confirmation leaves no fixed PDF or archive and keeps the editable draft
+  ---
+  duration_ms: 351.7528
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2589.238
+
+===== GROUP 8 | tests\solo.test.cjs =====
+TAP version 13
+# Subtest: solo percentage follows the adjusted two-person norm at each thickness in all units
+ok 1 - solo percentage follows the adjusted two-person norm at each thickness in all units
+  ---
+  duration_ms: 10.6581
+  type: 'test'
+  ...
+# Subtest: one worker changes paid days, trips and price without scaling the machine
+ok 2 - one worker changes paid days, trips and price without scaling the machine
+  ---
+  duration_ms: 0.6742
+  type: 'test'
+  ...
+# Subtest: unset solo costs keep valid planning but never produce a quote, explicit zero is allowed
+ok 3 - unset solo costs keep valid planning but never produce a quote, explicit zero is allowed
+  ---
+  duration_ms: 1.1842
+  type: 'test'
+  ...
+# Subtest: manual output, cavities, layers and old saved manual quotes do not rescale performance
+ok 4 - manual output, cavities, layers and old saved manual quotes do not rescale performance
+  ---
+  duration_ms: 4.9494
+  type: 'test'
+  ...
+# Subtest: the first solo setup is saved, two-person jobs remain unchanged and older archive prices are stable
+ok 5 - the first solo setup is saved, two-person jobs remain unchanged and older archive prices are stable
+  ---
+  duration_ms: 1362.5027
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1893.0033
+
+===== GROUP 8 | tests\stage2.test.cjs =====
+TAP version 13
+# Subtest: volume requires its own reference area and keeps the billed volume across thicknesses
+ok 1 - volume requires its own reference area and keeps the billed volume across thicknesses
+  ---
+  duration_ms: 8.9496
+  type: 'test'
+  ...
+# Subtest: summary volume rate survives reopening, PDF, SMS, archive and mode changes
+ok 2 - summary volume rate survives reopening, PDF, SMS, archive and mode changes
+  ---
+  duration_ms: 1159.6188
+  type: 'test'
+  ...
+# Subtest: detailed volume rate survives reopening, PDF, SMS, archive and mode changes
+ok 3 - detailed volume rate survives reopening, PDF, SMS, archive and mode changes
+  ---
+  duration_ms: 1038.6015
+  type: 'test'
+  ...
+# Subtest: custom margin changes only the job, preset buttons keep the chosen VAT
+ok 4 - custom margin changes only the job, preset buttons keep the chosen VAT
+  ---
+  duration_ms: 423.4049
+  type: 'test'
+  ...
+# Subtest: agreed total reconciles quantity × rounded rate and a separate surcharge in all units
+ok 5 - agreed total reconciles quantity × rounded rate and a separate surcharge in all units
+  ---
+  duration_ms: 1309.4396
+  type: 'test'
+  ...
+# Subtest: cavities require explicit performance and omit cutting overlap, even after restart
+ok 6 - cavities require explicit performance and omit cutting overlap, even after restart
+  ---
+  duration_ms: 410.0845
+  type: 'test'
+  ...
+# Subtest: customer view returns to the previous form without exposing the pricing strategy
+ok 7 - customer view returns to the previous form without exposing the pricing strategy
+  ---
+  duration_ms: 318.5839
+  type: 'test'
+  ...
+# Subtest: customer dimensions, foam and site options reuse the live fields and survive a restart
+ok 8 - customer dimensions, foam and site options reuse the live fields and survive a restart
+  ---
+  duration_ms: 845.7482
+  type: 'test'
+  ...
+# Subtest: customer errors do not reveal internal rates or work rules, including browser print
+ok 9 - customer errors do not reveal internal rates or work rules, including browser print
+  ---
+  duration_ms: 292.2827
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6443.3468
+
+===== GROUP 8 | tests\storage.test.cjs =====
+TAP version 13
+# Subtest: legacy settings and draft migrate without losing zeroes, nulls or ARES metadata
+ok 1 - legacy settings and draft migrate without losing zeroes, nulls or ARES metadata
+  ---
+  duration_ms: 26.763
+  type: 'test'
+  ...
+# Subtest: new offer retains all rates and document preferences but clears customer identity
+ok 2 - new offer retains all rates and document preferences but clears customer identity
+  ---
+  duration_ms: 1.0067
+  type: 'test'
+  ...
+# Subtest: backup round-trip preserves settings and excludes unknown keys
+ok 3 - backup round-trip preserves settings and excludes unknown keys
+  ---
+  duration_ms: 3.1304
+  type: 'test'
+  ...
+# Subtest: only pre-existing jobs migrate to manual logistics and keep their explicit trips
+ok 4 - only pre-existing jobs migrate to manual logistics and keep their explicit trips
+  ---
+  duration_ms: 10.9316
+  type: 'test'
+  ...
+# Subtest: route text normalizes without dropping distance metadata or resetting explicit logistics settings
+ok 5 - route text normalizes without dropping distance metadata or resetting explicit logistics settings
+  ---
+  duration_ms: 0.7902
+  type: 'test'
+  ...
+# Subtest: imports preserve invalid distance sources for validation and only missing legacy sources become manual
+ok 6 - imports preserve invalid distance sources for validation and only missing legacy sources become manual
+  ---
+  duration_ms: 5.9474
+  type: 'test'
+  ...
+# Subtest: imported malformed route restrictions remain invalid instead of becoming unrestricted
+ok 7 - imported malformed route restrictions remain invalid instead of becoming unrestricted
+  ---
+  duration_ms: 5.3685
+  type: 'test'
+  ...
+# Subtest: corrupt saved data produces a visible warning without being overwritten on load
+ok 8 - corrupt saved data produces a visible warning without being overwritten on load
+  ---
+  duration_ms: 2.8812
+  type: 'test'
+  ...
+# Subtest: numeric identifiers in an old backup become text as displayed in the form
+ok 9 - numeric identifiers in an old backup become text as displayed in the form
+  ---
+  duration_ms: 0.6624
+  type: 'test'
+  ...
+# Subtest: partial save failure rolls back the complete previous state
+ok 10 - partial save failure rolls back the complete previous state
+  ---
+  duration_ms: 4.5835
+  type: 'test'
+  ...
+# Subtest: legacy migration preserves original bytes and later draft-only edits keep the exact settings bytes
+ok 11 - legacy migration preserves original bytes and later draft-only edits keep the exact settings bytes
+  ---
+  duration_ms: 4.5115
+  type: 'test'
+  ...
+# Subtest: historical missing or empty draft timestamps sort deterministically without rewriting stored records
+ok 12 - historical missing or empty draft timestamps sort deterministically without rewriting stored records
+  ---
+  duration_ms: 21.1376
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 224.9228
+
+===== GROUP 9 | tests\ursa.test.cjs =====
+TAP version 13
+# Subtest: URSA loose fill uses installed volume and declared settled R, with no second settlement factor
+ok 1 - URSA loose fill uses installed volume and declared settled R, with no second settlement factor
+  ---
+  duration_ms: 5.0174
+  type: 'test'
+  ...
+# Subtest: All 36 manufacturer rows respect both the mass and the tabular package minimum
+ok 2 - All 36 manufacturer rows respect both the mass and the tabular package minimum
+  ---
+  duration_ms: 12.9443
+  type: 'test'
+  ...
+# Subtest: A closed cavity uses the specified full depth and a separate daily output
+ok 3 - A closed cavity uses the specified full depth and a separate daily output
+  ---
+  duration_ms: 1.1953
+  type: 'test'
+  ...
+# Subtest: No made-up R or unit conversion for an unsuitable roof, density, depth or area
+ok 4 - No made-up R or unit conversion for an unsuitable roof, density, depth or area
+  ---
+  duration_ms: 0.8111
+  type: 'test'
+  ...
+# Subtest: Missing URSA prices never fall back to PUR, including manual pricing or a single worker
+ok 5 - Missing URSA prices never fall back to PUR, including manual pricing or a single worker
+  ---
+  duration_ms: 1.7237
+  type: 'test'
+  ...
+# Subtest: Graco units, layers, performance, materials and overrides never leak into an URSA document or CSV
+ok 6 - Graco units, layers, performance, materials and overrides never leak into an URSA document or CSV
+  ---
+  duration_ms: 171.5885
+  type: 'test'
+  ...
+# Subtest: Switching insulation preserves the PUR draft, independent prices, and auto-saved URSA input
+ok 7 - Switching insulation preserves the PUR draft, independent prices, and auto-saved URSA input
+  ---
+  duration_ms: 730.626
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1443.933
+
+===== GROUP 9 | tests\worker.test.cjs =====
+TAP version 13
+# Subtest: Sites accepts only same-origin Mapy POSTs with a fixed schema and a configured secret
+ok 1 - Sites accepts only same-origin Mapy POSTs with a fixed schema and a configured secret
+  ---
+  duration_ms: 57.4871
+  type: 'test'
+  ...
+# Subtest: the client sends only the address or endpoints to Sites and the server alone sees its key
+ok 2 - the client sends only the address or endpoints to Sites and the server alone sees its key
+  ---
+  duration_ms: 8.0943
+  type: 'test'
+  ...
+# Subtest: Worker transport uses compatible fetch options and never passes the shared key through a redirect
+ok 3 - Worker transport uses compatible fetch options and never passes the shared key through a redirect
+  ---
+  duration_ms: 2.8612
+  type: 'test'
+  ...
+# Subtest: Sites strips upstream errors, limits bursts and preserves the HTTP status used for manual fallback
+ok 4 - Sites strips upstream errors, limits bursts and preserves the HTTP status used for manual fallback
+  ---
+  duration_ms: 20.8812
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 217.998
+
+===== GROUP 9 | tests\workflow-stability.test.cjs =====
+TAP version 13
+# Subtest: archived PDF is returned without recalculation
+ok 1 - archived PDF is returned without recalculation
+  ---
+  duration_ms: 2.3316
+  type: 'test'
+  ...
+# Subtest: legacy PDF refuses price drift
+ok 2 - legacy PDF refuses price drift
+  ---
+  duration_ms: 1.6343
+  type: 'test'
+  ...
+# Subtest: realization completed before handover
+ok 3 - realization completed before handover
+  ---
+  duration_ms: 16.1889
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 135.5915
+
+===== GROUP 9 | tests\workspace-metadata-boundary.test.cjs =====
+TAP version 13
+# Subtest: the adapter refuses malformed draft metadata before writing to Google
+ok 1 - the adapter refuses malformed draft metadata before writing to Google
+  ---
+  duration_ms: 15.3375
+  type: 'test'
+  ...
+# Subtest: Apps Script rejects malformed draft metadata without committing any workspace record
+ok 2 - Apps Script rejects malformed draft metadata without committing any workspace record
+  ---
+  duration_ms: 5.7146
+  type: 'test'
+  ...
+# Subtest: the adapter rejects malformed metadata received from a provider snapshot
+ok 3 - the adapter rejects malformed metadata received from a provider snapshot
+  ---
+  duration_ms: 38.8662
+  type: 'test'
+  ...
+# Subtest: legacy absent or empty timestamps and boolean archive flags survive the complete Google round trip
+ok 4 - legacy absent or empty timestamps and boolean archive flags survive the complete Google round trip
+  ---
+  duration_ms: 9.1
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 220.3465
+
+===== GROUP 9 | tests\workspace-sync.test.cjs =====
+TAP version 13
+# Subtest: startup defaults for the same selected draft yield to cloud while unrelated keys are ignored
+ok 1 - startup defaults for the same selected draft yield to cloud while unrelated keys are ignored
+  ---
+  duration_ms: 64.2314
+  type: 'test'
+  ...
+# Subtest: first local records publish to empty cloud and deleted quotes restore as tombstones
+ok 2 - first local records publish to empty cloud and deleted quotes restore as tombstones
+  ---
+  duration_ms: 33.3856
+  type: 'test'
+  ...
+# Subtest: startup defaults stay recognizable after an offline restart and migrated local records are protected
+ok 3 - startup defaults stay recognizable after an offline restart and migrated local records are protected
+  ---
+  duration_ms: 4.648
+  type: 'test'
+  ...
+# Subtest: opening a first empty workspace does not publish an untouched form
+ok 4 - opening a first empty workspace does not publish an untouched form
+  ---
+  duration_ms: 3.9366
+  type: 'test'
+  ...
+# Subtest: both sides changing the draft preserves local edits until explicit confirmation against the current conflict
+ok 5 - both sides changing the draft preserves local edits until explicit confirmation against the current conflict
+  ---
+  duration_ms: 4.9192
+  type: 'test'
+  ...
+# Subtest: draft conflict permits independent quotes and allows deliberate use of the local version
+ok 6 - draft conflict permits independent quotes and allows deliberate use of the local version
+  ---
+  duration_ms: 6.4723
+  type: 'test'
+  ...
+# Subtest: retries reuse the request ID before write and recover an acknowledged version after a lost response and restart
+ok 7 - retries reuse the request ID before write and recover an acknowledged version after a lost response and restart
+  ---
+  duration_ms: 3.1866
+  type: 'test'
+  ...
+# Subtest: another tab editing while cloud reads leaves the edits intact and prevents overwriting the cloud
+ok 8 - another tab editing while cloud reads leaves the edits intact and prevents overwriting the cloud
+  ---
+  duration_ms: 1.6095
+  type: 'test'
+  ...
+# Subtest: recovery rolls back earlier writes if an updated setting no longer fits in local storage
+ok 9 - recovery rolls back earlier writes if an updated setting no longer fits in local storage
+  ---
+  duration_ms: 1.7896
+  type: 'test'
+  ...
+# Subtest: bulk migration splits both record and request limits without losing later offers
+ok 10 - bulk migration splits both record and request limits without losing later offers
+  ---
+  duration_ms: 868.1184
+  type: 'test'
+  ...
+# Subtest: a missing local quote PDF leaves that quote pending and does not block the rest of the evidence
+ok 11 - a missing local quote PDF leaves that quote pending and does not block the rest of the evidence
+  ---
+  duration_ms: 3.7694
+  type: 'test'
+  ...
+# Subtest: automatic sync observes meaningful local changes after startup without exposing unrelated storage
+ok 12 - automatic sync observes meaningful local changes after startup without exposing unrelated storage
+  ---
+  duration_ms: 18.3257
+  type: 'test'
+  ...
+# Subtest: colleagues work on independent draft IDs and remote changes never select another active draft
+ok 13 - colleagues work on independent draft IDs and remote changes never select another active draft
+  ---
+  duration_ms: 8.254
+  type: 'test'
+  ...
+# Subtest: legacy shared draft is preserved once as a selectable concept, without overriding active work or legacy source
+ok 14 - legacy shared draft is preserved once as a selectable concept, without overriding active work or legacy source
+  ---
+  duration_ms: 3.0968
+  type: 'test'
+  ...
+# Subtest: restoring remote sibling drafts preserves the active concept rate snapshot
+ok 15 - restoring remote sibling drafts preserves the active concept rate snapshot
+  ---
+  duration_ms: 15.7149
+  type: 'test'
+  ...
+# Subtest: deleted last concept cannot resurrect from the compatibility cache on reload or synchronization
+ok 16 - deleted last concept cannot resurrect from the compatibility cache on reload or synchronization
+  ---
+  duration_ms: 10.3194
+  type: 'test'
+  ...
+# Subtest: archived concepts stay archived after cloud restore and are not silently recreated by an unchanged open tab
+ok 17 - archived concepts stay archived after cloud restore and are not silently recreated by an unchanged open tab
+  ---
+  duration_ms: 8.3353
+  type: 'test'
+  ...
+# Subtest: corrupt local concept collection is never overwritten by cloud recovery
+ok 18 - corrupt local concept collection is never overwritten by cloud recovery
+  ---
+  duration_ms: 1.6073
+  type: 'test'
+  ...
+# Subtest: numbering and attachment 409 errors preserve their code and do not retry an identical workspace write
+    # Subtest: OFFER_NUMBER_CONFLICT
+    ok 1 - OFFER_NUMBER_CONFLICT
+      ---
+      duration_ms: 3.7446
+      type: 'test'
+      ...
+    # Subtest: OFFER_NUMBER_MISMATCH
+    ok 2 - OFFER_NUMBER_MISMATCH
+      ---
+      duration_ms: 1.9466
+      type: 'test'
+      ...
+    # Subtest: MISSING_FILE
+    ok 3 - MISSING_FILE
+      ---
+      duration_ms: 1.3403
+      type: 'test'
+      ...
+    # Subtest: IDEMPOTENCY_CONFLICT
+    ok 4 - IDEMPOTENCY_CONFLICT
+      ---
+      duration_ms: 1.5095
+      type: 'test'
+      ...
+    1..4
+ok 19 - numbering and attachment 409 errors preserve their code and do not retry an identical workspace write
+  ---
+  duration_ms: 9.8461
+  type: 'test'
+  ...
+# Subtest: bootstrap readiness is not reported before a successful remote read and applied restoration
+ok 20 - bootstrap readiness is not reported before a successful remote read and applied restoration
+  ---
+  duration_ms: 1.4005
+  type: 'test'
+  ...
+# Subtest: a genuine workspace version 409 still re-reads the competing version and preserves local work
+ok 21 - a genuine workspace version 409 still re-reads the competing version and preserves local work
+  ---
+  duration_ms: 1.7933
+  type: 'test'
+  ...
+# Subtest: synchronized remote draft and quote numbers survive later tombstones in the local high-water counter
+ok 22 - synchronized remote draft and quote numbers survive later tombstones in the local high-water counter
+  ---
+  duration_ms: 1.8809
+  type: 'test'
+  ...
+# Subtest: number preservation and restored records roll back together when either write exceeds quota
+ok 23 - number preservation and restored records roll back together when either write exceeds quota
+  ---
+  duration_ms: 2.6194
+  type: 'test'
+  ...
+# Subtest: an older low counter is advanced before a remote tombstone removes its last local numbered source
+ok 24 - an older low counter is advanced before a remote tombstone removes its last local numbered source
+  ---
+  duration_ms: 2.1733
+  type: 'test'
+  ...
+# Subtest: a newer counter written by another tab during restore is retained while the sync retries its guarded write
+ok 25 - a newer counter written by another tab during restore is retained while the sync retries its guarded write
+  ---
+  duration_ms: 1.708
+  type: 'test'
+  ...
+1..25
+# tests 29
+# suites 0
+# pass 29
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1249.0558
+
+===== GROUP 9 | google-storage\mail.test.cjs =====
+TAP version 13
+# Subtest: persistent mail ledger keeps revisions and claims only once
+ok 1 - persistent mail ledger keeps revisions and claims only once
+  ---
+  duration_ms: 55.6111
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 180.396
+
+===== GROUP 9 | google-storage\storage.test.cjs =====
+TAP version 13
+# Subtest: legacy settings and draft migrate without losing zeroes, nulls or ARES metadata
+ok 1 - legacy settings and draft migrate without losing zeroes, nulls or ARES metadata
+  ---
+  duration_ms: 23.1679
+  type: 'test'
+  ...
+# Subtest: new offer retains all rates and document preferences but clears customer identity
+ok 2 - new offer retains all rates and document preferences but clears customer identity
+  ---
+  duration_ms: 1.494
+  type: 'test'
+  ...
+# Subtest: backup round-trip preserves settings and excludes unknown keys
+ok 3 - backup round-trip preserves settings and excludes unknown keys
+  ---
+  duration_ms: 3.5213
+  type: 'test'
+  ...
+# Subtest: only pre-existing jobs migrate to manual logistics and keep their explicit trips
+ok 4 - only pre-existing jobs migrate to manual logistics and keep their explicit trips
+  ---
+  duration_ms: 9.5928
+  type: 'test'
+  ...
+# Subtest: route text normalizes without dropping distance metadata or resetting explicit logistics settings
+ok 5 - route text normalizes without dropping distance metadata or resetting explicit logistics settings
+  ---
+  duration_ms: 0.6236
+  type: 'test'
+  ...
+# Subtest: imports preserve invalid distance sources for validation and only missing legacy sources become manual
+ok 6 - imports preserve invalid distance sources for validation and only missing legacy sources become manual
+  ---
+  duration_ms: 7.0354
+  type: 'test'
+  ...
+# Subtest: imported malformed route restrictions remain invalid instead of becoming unrestricted
+ok 7 - imported malformed route restrictions remain invalid instead of becoming unrestricted
+  ---
+  duration_ms: 5.2863
+  type: 'test'
+  ...
+# Subtest: corrupt saved data produces a visible warning without being overwritten on load
+ok 8 - corrupt saved data produces a visible warning without being overwritten on load
+  ---
+  duration_ms: 2.7339
+  type: 'test'
+  ...
+# Subtest: numeric identifiers in an old backup become text as displayed in the form
+ok 9 - numeric identifiers in an old backup become text as displayed in the form
+  ---
+  duration_ms: 0.5978
+  type: 'test'
+  ...
+# Subtest: partial save failure rolls back the complete previous state
+ok 10 - partial save failure rolls back the complete previous state
+  ---
+  duration_ms: 5.4935
+  type: 'test'
+  ...
+# Subtest: legacy migration preserves original bytes and later draft-only edits keep the exact settings bytes
+ok 11 - legacy migration preserves original bytes and later draft-only edits keep the exact settings bytes
+  ---
+  duration_ms: 4.9041
+  type: 'test'
+  ...
+# Subtest: historical missing or empty draft timestamps sort deterministically without rewriting stored records
+ok 12 - historical missing or empty draft timestamps sort deterministically without rewriting stored records
+  ---
+  duration_ms: 21.412
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 221.0014
+
+
+===== PYTHON RELEASE TESTS =====
+..
+----------------------------------------------------------------------
+Ran 2 tests in 0.400s
+
+OK
+
+===== BUILD =====
+
+> pur-kalkulacka@2.0.0 build
+> node sites/build.mjs . dist/worker.mjs
+
+PUR Worker: 38 assets, 2825089 bytes

@@ -69,6 +69,7 @@ for (const selectedRevision of [1, 2]) {
     delayIndex = true;
     await h.act('refresh-register');
     await h.settle(() => Boolean(finishIndex));
+    await h.act('ux-info-' + selected.id);
     h.root.querySelector('[data-act="quote-accept-' + selected.id + '"]').click();
     await h.settle(() => h.document.getElementById('ordersRoot').hasAttribute('aria-busy'));
     finishIndex();
@@ -246,7 +247,7 @@ for (const destination of ['back-overview', 'uxOffers', 'orderList', 'uxOffer'])
     assert.equal(h.jobs.get(record.id).documents.length, 0);
     const active = destination === 'uxOffers' ? 'uxOffers' : destination === 'uxOffer' ? 'uxOffer' : 'orderList';
     assert.equal(h.document.getElementById(active).getAttribute('aria-current'), 'page');
-    if (destination === 'uxOffer') assert.equal(h.document.getElementById('ordersRoot').hidden, true);
+    if (destination === 'uxOffer') assert.equal(h.document.getElementById('purEditorDialog')?.open, true);
     else {
       assert.ok(h.by('entries'));
       assert.equal(h.by('stage').hasAttribute('data-offers'), destination === 'uxOffers');
@@ -295,7 +296,7 @@ for (const destination of ['saved-history', 'offers-hash', 'editor-hash']) {
     assert.equal(selected.files.length, 0);
     assert.equal(h.window.purOrders.hasUnsavedLocal(), false);
     if (destination === 'editor-hash') {
-      assert.equal(h.document.getElementById('ordersRoot').hidden, true);
+      assert.equal(h.document.getElementById('purEditorDialog')?.open, true);
       assert.equal(h.document.getElementById('uxOffer').getAttribute('aria-current'), 'page');
     } else {
       assert.ok(h.by('entries'));

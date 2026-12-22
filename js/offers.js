@@ -273,6 +273,8 @@
     }
     const profile = supplierFor(job, rates);
     const customerContact = storage.customerContact(job);
+    const publicContactNote = customerContact.note.split(/(?:^|\n)\s*(?:Poptávka:|Zdroj:\s*gmail:)/i)[0].trim();
+    const publicContact = customerContact.contact.split(/(?:^|\n)\s*(?:Poptávka:|Zdroj:\s*gmail:)/i)[0].trim();
     const logo = logoDataUrl(profile.logo);
     const payment = calculator.advancePayment(job, calculation.total);
     if (payment?.error) throw new RangeError(payment.error);
@@ -334,8 +336,8 @@
         dic: formText(job.customerDic),
         phone: customerContact.phone,
         email: customerContact.email,
-        contactNote: customerContact.note,
-        contact: customerContact.contact,
+        contactNote: publicContactNote,
+        contact: publicContact,
         worksite: formText(job.address),
       },
       scope,

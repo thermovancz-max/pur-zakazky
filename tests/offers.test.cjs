@@ -252,6 +252,18 @@ test('HTML escapes fields and preserves customer, contact, scope, bank and custo
   assert.doesNotMatch(dom(offer()).body.textContent, /záloh|splatnost|slev/i);
 });
 
+test('imported inquiry text stays out of archived offer address and contact sections', () => {
+  const enquiry = 'Poptávka: Potřebujeme zateplit střechu.\nAdresa stavby: Jeseník\nZdroj: gmail:123';
+  const model = offer({ customerAddress: 'Fakturační 12, Krnov', address: 'Stavba 34, Jeseník',
+    customerEmail: 'klient@example.cz', customerContactNote: enquiry });
+  assert.equal(model.customer.address, 'Fakturační 12, Krnov');
+  assert.equal(model.customer.worksite, 'Stavba 34, Jeseník');
+  assert.equal(model.customer.contactNote, '');
+  assert.doesNotMatch(model.customer.contact, /Poptávka|gmail:123|Potřebujeme zateplit/);
+  for (const rendered of [renderOffer(model), JSON.stringify(buildPdfDefinition(model))])
+    assert.doesNotMatch(rendered, /Poptávka|gmail:123|Potřebujeme zateplit/);
+});
+
 test('logo accepts image data only and appears in both outputs', () => {
   for (const logo of [png, jpeg]) {
     const model = offer({}, { logo });

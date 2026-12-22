@@ -46,3 +46,18 @@ test('older job snapshots retain their contact actions, while deliberately clear
     assert.equal(h.by('mailTo').value, clear ? '' : 'starsi@example.invalid');
   }
 });
+
+test('offer detail opens the four-panel mail composer for the archived quote', async t => {
+  const { record, files } = fixture({ customerEmail: 'novy@example.invalid' });
+  record.archiveId = 'quote-contact';
+  const h = await ordersHarness({ records: [record], files, hash: '#zakazky/' + record.id + '/detail' });
+  t.after(h.dispose);
+  const mailLink = h.document.createElement('a');
+  mailLink.id = 'purMailNav';
+  h.document.body.append(mailLink);
+  let destination = '';
+  h.context.location.assign = url => { destination = url; };
+  await h.act('email-offer');
+  assert.equal(destination, '/mail-client?offerId=quote-contact');
+  assert.equal(h.by('mailTo'), null);
+});

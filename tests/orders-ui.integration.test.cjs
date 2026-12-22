@@ -16,17 +16,32 @@ function fixture({ mode = 'area', phase = 2, id = 'ui-job-1', outcome = '', ...j
   const record = orders.create(orders.snapshot(state), '2026-12-20', id);
   record.updated = '2026-12-20T12:00:00Z';
   record.phase = phase;
-  record.visit = { from: '2026-12-20', to: '2026-12-20', time: '08:00', team: 'Posádka Jeseník', workerId: 'worker-1' };
+  const today = new Date().toISOString().slice(0, 10);
+  record.visit = { from: today, to: today, time: '08:00', team: 'Posádka Jeseník', workerId: 'worker-1' };
   record.form.outcome = outcome;
   return record;
 }
 
+function workerOptions(record) {
+  record.evidence = { version: 1, localVersion: record.version, documents: [] };
+  return {
+    records: [record], fieldId: 'worker-1', evidence: true,
+    fetch: async (url, options = {}) => {
+      if (url === '/api/evidence') return Response.json({ items: [{ id: record.id, version: 1, phase: record.phase, ...record.visit }] });
+      if (url === '/api/evidence/' + record.id && options.method === 'POST') return Response.json({ record, version: 2 });
+      if (url === '/api/evidence/' + record.id) return Response.json({ record, version: 1 });
+      throw Error('Unexpected request: ' + url);
+    },
+  };
+}
+
 test('job heading reports its own persistence, exposes retry and preserves the unsaved work', async t => {
   const record = fixture();
-  const h = await ordersHarness({ records: [record], hash: '#zakazky/' + record.id + '/detail' });
+  const h = await ordersHarness({ ...workerOptions(record), hash: '#zakazky/' + record.id + '/detail' });
   t.after(h.dispose);
+  await h.act('open-' + record.id);
   assert.match(h.by('recordSaveMessage').textContent, /Uloženo/);
-  assert.match(h.by('recordSaveMessage').getAttribute('title'), /Uloženo v tomto zařízení/);
+  assert.match(h.by('recordSaveMessage').getAttribute('title'), /Uloženo ve firmě/);
   assert.match(h.root.querySelector('.orderHeading').textContent, /Zapsat realizaci/);
   h.setCommitError(Error('Nedostatek místa.'));
   await h.orderInput('f-by', 'Petr Nový');
@@ -39,15 +54,16 @@ test('job heading reports its own persistence, exposes retry and preserves the u
   assert.equal(h.jobs.get(record.id).form.by, 'Petr Nový');
   assert.equal(h.by('recordRetry').hidden, true);
   assert.match(h.by('recordSaveMessage').textContent, /Uloženo/);
-  assert.match(h.by('recordSaveMessage').getAttribute('title'), /Uloženo v tomto zařízení/);
+  assert.match(h.by('recordSaveMessage').getAttribute('title'), /Uloženo ve firmě/);
   assert(h.events.some(event => event.type === 'pur-record-status' && event.detail.id === record.id));
 });
 
 for (const mode of ['area', 'volume', 'cycles']) {
   test('actual scope must be confirmed before a customer preview in ' + mode, async t => {
     const record = fixture({ mode });
-    const h = await ordersHarness({ records: [record], hash: '#zakazky/' + record.id + '/detail' });
+    const h = await ordersHarness({ ...workerOptions(record), hash: '#zakazky/' + record.id + '/detail' });
     t.after(h.dispose);
+    await h.act('open-' + record.id);
     await h.orderInput('f-by', 'Petr Nový');
     await h.act('unsigned');
     assert.match(h.by('problem').textContent, /Potvrďte skutečný rozsah/);
@@ -76,8 +92,9 @@ test('completed handover puts the result, objections and protocol above closed d
   const record = fixture({ phase: 4, outcome: 'defect' });
   Object.assign(record.form, { done: '120', depth: '250', person: 'Zkušební zákazník', delivery: '2026-12-20', remark: 'Doplnit okraj', due: '2026-12-23' });
   record.documents.push({ id: 'protocol-1', kind: 'protocol', name: 'protokol.pdf', at: record.updated });
-  const h = await ordersHarness({ records: [record], hash: '#zakazky/' + record.id + '/detail' });
+  const h = await ordersHarness({ ...workerOptions(record), hash: '#zakazky/' + record.id + '/detail' });
   t.after(h.dispose);
+  await h.act('open-' + record.id);
   const summary = h.root.querySelector('.completionSummary');
   assert(summary.classList.contains('defect'));
   assert.match(summary.textContent, /Převzato s výhradami.*Doplnit okraj/s);
@@ -99,7 +116,7 @@ test('job contact links work and photo previews release resources when leaving t
   assert.equal(h.createdUrls.size, 1);
   await h.act('quote');
   assert.deepEqual([...h.revokedUrls], [...h.createdUrls]);
-  assert(h.document.getElementById('ordersRoot').hidden);
+  assert.equal(h.document.getElementById('purEditorDialog')?.open, true);
 });
 
 test('only a supplied field account name is prefilled and the worker can change it', async t => {
@@ -180,6 +197,7 @@ test('converted offers remain searchable with a link to their job and original P
     settingsRates = currentRates;
     loaded.save(state, { writeSettings: true, settingsRates: currentRates });
   })()`);
+  await h.act('ux-info-' + record.id);
   await h.act('quote-accept-' + record.id);
   assert.ok(h.by('officeContract'), 'Smlouva opens its preparation directly');
   assert.equal(h.jobs.size, 1);
@@ -195,6 +213,7 @@ test('converted offers remain searchable with a link to their job and original P
   h.document.getElementById('uxOffers').click();
   await h.settle(() => Boolean(h.root.querySelector('.offerRow')));
   assert.match(h.by('entries').textContent, /Propojeno se zakázkou/);
+  await h.act('ux-info-' + record.id);
   assert(h.root.querySelector('[data-act="offer-job-' + job.id + '"]'));
   h.by('find').value = 'N-2026-102';
   h.by('find').dispatchEvent(new h.dom.Event('input', { bubbles: true }));
@@ -217,6 +236,7 @@ test('an incomplete historical offer opens a new revision before a contract can 
   })()`);
   h.document.getElementById('uxOffers').click();
   await h.settle(() => Boolean(h.root.querySelector('.offerRow')));
+  await h.act('ux-info-' + old.id);
   await h.act('quote-accept-' + old.id);
   assert.match(h.by('modalHeading').textContent, /novou verzi/);
   assert.equal(h.by('acceptedOn'), null);

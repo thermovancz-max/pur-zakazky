@@ -1,0 +1,1 @@
+export const offerComposeBootScript=`(()=>{const offerId=new URLSearchParams(location.search).get('offerId');if(offerId){window.purQueuedOfferId=offerId;document.getElementById('new-mail').click();}})();`;

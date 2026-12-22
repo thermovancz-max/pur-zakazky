@@ -109,8 +109,38 @@ test('the customer panel shows no idle archive or offer option explanations', as
   assert.equal(csv.disabled, false);
   assert.equal(doc.querySelectorAll('.savedJob').length, 1);
   doc.querySelector('[data-remove-job]').click();
+  await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(csv.disabled, true);
   assert.match(doc.getElementById('archiveStatus').textContent, /smazána/);
+});
+
+test('sent or job-linked offers cannot be removed and failed checks preserve the offer', async () => {
+  for (const blocked of ['sent', 'job', 'unavailable']) {
+    let confirmed = 0, statusCalls = 0, offerId = '';
+    const app = appHarness({}, {
+      confirm: () => { confirmed++; return true; },
+      fetch: async (url, options = {}) => {
+        if (url === '/api/evidence/') return { ok: true, json: async () => ({
+          items: blocked === 'job' ? [{ archiveId: offerId }] : [],
+        }) };
+        if (url === '/api/mail/compose/offer-status') {
+          statusCalls++;
+          return blocked === 'unavailable' ? { ok: false } : { ok: true, json: async () => ({ status: blocked === 'sent' ? 'sent' : 'draft' }) };
+        }
+        throw Error('Unexpected request: ' + url + ' ' + JSON.stringify(options));
+      },
+    });
+    offerIdentity(app);
+    await saveVersion(app);
+    offerId = storage.readArchive(app.localStorage)[0].id;
+    app.document.documentElement.setAttribute('data-evidence', '');
+    app.document.querySelector(`[data-remove-job="${offerId}"]`).click();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(storage.readArchive(app.localStorage).some(item => item.id === offerId), true, blocked);
+    assert.equal(confirmed, 0, blocked);
+    assert.match(app.document.getElementById('archiveStatus').textContent, /nelze smazat|nepodařilo ověřit|nezdařilo ověřit/i, blocked);
+    assert.equal(statusCalls, blocked === 'job' ? 0 : 1, blocked);
+  }
 });
 
 test('IČO fills empty company fields, preserves manual input and restores the result after reopening', async () => {
@@ -165,6 +195,7 @@ test('archive keeps immutable snapshots, escapes HTML, neutralizes CSV formulas 
   doc.querySelectorAll('[data-load-job]')[1].click();
   assert.equal(app.read('j.cycleCount'), 2500);
   doc.querySelector('[data-remove-job]').click();
+  await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(storage.readArchive(app.localStorage).length, 1);
   assert.equal(app.read('j.cycleCount'), 2500);
 });

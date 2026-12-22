@@ -1,7 +1,15 @@
-Dílčí oprava potvrzené chyby app.js:2427. Rozbalte, spusťte python apply-fix-04a.py CESTA_K_REPOZITARI nebo ručně nahraďte jediný řádek uvedený níže. Commit a spusťte GitHub Actions. Nemění data ani OAuth. Testy 6 izolovaných případů, nikoli celá regrese. SameSite a Gmail koš nejsou součástí této dílčí opravy.
-
-Původní:
-if(location.search.includes('editor=mail') && !document.getElementById('purEditorDialog')) location.replace('/mail-client?return=1');
-
-Nový:
-if(typeof location.search === 'string' && location.search && new URLSearchParams(location.search).get('editor') === 'mail' && !document.getElementById('purEditorDialog')) location.replace('/mail-client?return=1');
+Aktualizace přes FIX 05. Odesílání je záměrně povoleno pouze při PUR_GMAIL_ENABLE_GENERAL_SEND=1 na Renderu. Ověřte pouze testovací službu; tato volba umožňuje obecné odesílání. Aktualizace zachovává bezpečnostní kontrolu, přidává české chyby a bezpečné logy. Živé odeslání není ověřeno.
+2m✔ safe mail reconstruction blocks active content and remote images [90m(5.806287ms)[39m[39m
+[32m✔ client script compiles with list and HTML renderer [90m(195.486382ms)[39m[39m
+[32m✔ office script compiles and contains editor controls [90m(20.457298ms)[39m[39m
+[32m✔ OOXML copy changes only requested entries and preserves original [90m(11.594184ms)[39m[39m
+[32m✔ advanced office controls are included in executable script [90m(1.853363ms)[39m[39m
+[34mℹ tests 14[39m
+[34mℹ suites 0[39m
+[34mℹ pass 14[39m
+[34mℹ fail 0[39m
+[34mℹ cancelled 0[39m
+[34mℹ skipped 0[39m
+[34mℹ todo 0[39m
+[34mℹ duration_ms 1656.989129[39m
+FIX 07: Uloženou nabídku odešlete z jejího detailu přes čtyřpanelové centrum Pošta. Editor doplní příjemce, předmět, text a podpis z archivované nabídky, připojí původní PDF a nabídne jeho náhled. Samostatný formulář Odeslání nabídky byl odstraněn. Odesílání Gmailu zůstává standardně vypnuté; povolení `PUR_GMAIL_ENABLE_GENERAL_SEND=1` umožní obecné odesílání. Živé doručení nebylo ověřeno.

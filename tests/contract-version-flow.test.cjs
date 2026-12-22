@@ -48,13 +48,17 @@ async function issue(h, changes = {}) {
     Boolean(h.root.querySelector('.offerRow')));
   return plain(h.read('PURStorage.readArchive(storage)[0]'));
 }
+async function acceptOffer(h, id) {
+  await h.act('ux-info-' + id);
+  await h.act('quote-accept-' + id);
+}
 
 test('Smlouva opens one editable preparation directly, permits missing billing and validates the field before preview', async t => {
   const h = await ordersHarness();
   t.after(h.dispose);
   const offer = await issue(h, { number: 'N0001', date: '2025-01-01', customer: 'Jana Nová',
     address: 'Krnov', distance: 40, customerAddress: '' });
-  await h.act('quote-accept-' + offer.id);
+  await acceptOffer(h, offer.id);
   assert.ok(h.by('officeContract'));
   assert.equal(h.by('sheet').open, false, 'there is no intake dialog');
   assert.equal(h.jobs.size, 1);
@@ -83,6 +87,7 @@ test('Smlouva opens one editable preparation directly, permits missing billing a
   h.document.getElementById('uxOffers').click();
   await h.settle(() => Boolean(h.root.querySelector('.offerRow')));
   assert.equal(h.root.querySelector('[data-act="quote-accept-' + offer.id + '"]'), null);
+  await h.act('ux-info-' + offer.id);
   await h.act('offer-job-' + record.id);
   assert.equal(h.jobs.size, 1, 'returning from the same offer reopens its existing draft');
   assert.equal(h.by('f-no').value, 'S-OPRAVA-1');
@@ -96,7 +101,7 @@ test('accepted V01 remains the source of the contract, PDF and link after a diff
   const first = await issue(h, { number: 'N0001', date: '2025-01-01', customer: 'Přijatý zákazník',
     address: 'Krnov', distance: 40, customerAddress: 'Fakturační 12, Krnov', vat: '12 %', advance: true });
   const originalPdf = await h.quoteFiles.get(first.pdf.id).text();
-  await h.act('quote-accept-' + first.id);
+  await acceptOffer(h, first.id);
   const accepted = structuredClone([...h.jobs.values()][0]);
   assert.deepEqual(accepted.s.offerVersion, {
     archiveId: first.id, seriesId: first.seriesId, revision: 1, label: 'V01',
@@ -112,7 +117,6 @@ test('accepted V01 remains the source of the contract, PDF and link after a diff
   assert.match(h.root.querySelector('.convertedNote').textContent, /Zakázka vychází z V01/);
   await h.act('ux-info-' + second.id);
   assert.match(compact(h.by('modal').textContent), /přijaté nabídky N0001 · V01/);
-  await h.act('close');
   await h.act('offer-job-' + accepted.id);
   const current = h.jobs.get(accepted.id);
   assert.deepEqual(current.s, accepted.s);

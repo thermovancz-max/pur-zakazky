@@ -4,10 +4,9 @@ import {businessPage,businessScript} from './mail/business-ui.mjs';
 import {composeAction} from './mail/compose.mjs';
 import {composePage,composeScript} from './mail/compose-ui.mjs';
 import {mailboxContent,mailboxAttachment,mailbox,mailboxLabels,mailboxAction,clientPage,clientScript} from './mail/client.mjs';
+import {offerComposeBootScript} from './mail/offer-compose-boot.mjs';
 import {microsoftOAuth,microsoftInbox} from './mail/microsoft.mjs';
 import {msPage,msScript} from './mail/microsoft-ui.mjs';
-import {offerMail} from './mail/offer-mail.mjs';
-import {offerPage,offerScript} from './mail/offer-ui.mjs';
 import {createInbox} from './mail/inbox.mjs';
 import {inboxPage,inboxScript} from './mail/inbox-ui.mjs';
 // Private Render preview. The static calculator and its local offline copy keep their own entry points.
@@ -215,8 +214,8 @@ function loginForm(fieldEntry, fieldEnabled) {
     .replace('<!--action-->', fieldEntry ? '/aplikator' : '/login');
 }
 
-function mailHubPage({inbox, offers, microsoft}) {
-  return `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PUR | Pošta</title><style>body{font:16px system-ui;background:#f5f6f1;color:#173a2b;margin:0}header{background:#173a2b;color:white;padding:18px}main{max-width:900px;margin:auto;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.card{background:white;padding:20px;border:1px solid #d5ded5;border-radius:10px}a,button{display:inline-block;color:#173a2b;background:#c2ea81;padding:12px;border-radius:7px;border:0;font:inherit;text-decoration:none;cursor:pointer}header a{margin-right:12px}button:disabled{opacity:.5}small{display:block;margin-top:12px}</style></head><body><header><a href="/">PUR – Kalkulačka</a> Obchodní pošta</header><main><h1>Pošta</h1><p><a href="/mail-client">Gmail: Doručená a odeslaná</a></p><div class="grid"><section class="card"><h2>Příchozí zprávy</h2>${inbox?'<a href="/mail-inbox">Poptávky a odpovědi</a><p><button id="sync">Synchronizovat</button></p><label><input id="auto" type="checkbox"> Automaticky obnovovat při otevřené Poště</label><p id="status" role="status" aria-live="polite"></p>':'<p>Příjem není nakonfigurován.</p>'}</section><section class="card"><h2>Nabídky</h2>${offers?'<a href="/mail-offers">Odeslat nabídku s PDF</a>':'<p>Odesílání není nakonfigurováno.</p>'}</section><section class="card"><h2>Nastavení</h2><a href="/mail-settings">Gmail</a> ${microsoft?'<a href="/mail-microsoft">Microsoft 365</a>':''}</section></div><small>Automatická synchronizace běží pouze při otevřené a viditelné stránce Pošta. Importuje pouze nastavený štítek.</small></main><script src="/mail-hub.js" defer></script></body></html>`;
+function mailHubPage({inbox, microsoft}) {
+  return `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PUR | Pošta</title><style>body{font:16px system-ui;background:#f5f6f1;color:#173a2b;margin:0}header{background:#173a2b;color:white;padding:18px}main{max-width:900px;margin:auto;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.card{background:white;padding:20px;border:1px solid #d5ded5;border-radius:10px}a,button{display:inline-block;color:#173a2b;background:#c2ea81;padding:12px;border-radius:7px;border:0;font:inherit;text-decoration:none;cursor:pointer}header a{margin-right:12px}button:disabled{opacity:.5}small{display:block;margin-top:12px}</style></head><body><header><a href="/">PUR – Kalkulačka</a> Obchodní pošta</header><main><h1>Pošta</h1><p><a href="/mail-client">Gmail: Doručená a odeslaná</a></p><div class="grid"><section class="card"><h2>Příchozí zprávy</h2>${inbox?'<a href="/mail-inbox">Poptávky a odpovědi</a><p><button id="sync">Synchronizovat</button></p><label><input id="auto" type="checkbox"> Automaticky obnovovat při otevřené Poště</label><p id="status" role="status" aria-live="polite"></p>':'<p>Příjem není nakonfigurován.</p>'}</section><section class="card"><h2>Nabídky</h2><p>V evidenci nabídek otevřete uloženou verzi a zvolte Odeslat e-mailem. Zpráva se připraví v centru pošty s původním PDF.</p><a href="/#nabidky">Otevřít evidenci nabídek</a></section><section class="card"><h2>Nastavení</h2><a href="/mail-settings">Gmail</a> ${microsoft?'<a href="/mail-microsoft">Microsoft 365</a>':''}</section></div><small>Automatická synchronizace běží pouze při otevřené a viditelné stránce Pošta. Importuje pouze nastavený štítek.</small></main><script src="/mail-hub.js" defer></script></body></html>`;
 }
 const mailHubScript = `(() => {
 const button=document.getElementById('sync'), auto=document.getElementById('auto'), status=document.getElementById('status');
@@ -225,7 +224,7 @@ async function sync(){if(busy)return;busy=true;button.disabled=true;status.textC
 button.addEventListener('click',sync);auto.addEventListener('change',()=>{if(auto.checked&&!document.hidden)sync();});setInterval(()=>{if(auto.checked&&!document.hidden)sync();},120000);
 })();`;
 
-export function preview(worker, { password, origin, mapKey, archive, applicators = [], gmailOAuth, gmailAdminSecret, inbox, offersMail, msOAuth, msInbox, msAdminSecret, gmailGeneralSend = false }) {
+export function preview(worker, { password, origin, mapKey, archive, applicators = [], gmailOAuth, gmailAdminSecret, inbox, msOAuth, msInbox, msAdminSecret, gmailGeneralSend = false }) {
   if (!password || password.trim().length < 20) throw Error('Nastavte PUR_TEST_PASSWORD (alespoň 20 znaků).');
   if (!origin || new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin) {
     throw Error('Chybí HTTPS adresa služby.');
@@ -331,24 +330,21 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
           return send(200,JSON.stringify(result),{'Content-Type':'application/json'});
         }catch(e){return send(e.code==='CONFLICT'?409:400);}
       }
-      if (url.pathname === '/mail-offers' || url.pathname === '/mail-offers.js' || url.pathname.startsWith('/api/mail/offers/')) {
-        if (!session || session.workerId || !offersMail) return send(403);
-        if (req.method==='GET' && url.pathname==='/mail-offers')return send(200,offerPage,{'Content-Type':'text/html; charset=utf-8'});
-        if (req.method==='GET' && url.pathname==='/mail-offers.js')return send(200,offerScript,{'Content-Type':'text/javascript; charset=utf-8'});
-        try {let result;const action=url.pathname.split('/').pop();
-          if(req.method==='GET'&&action==='list')result=await offersMail.offers();
-          else if(req.method==='GET'&&action==='get')result=await offersMail.get(url.searchParams.get('id'));
-          else if(req.method==='GET'&&action==='status')result=await offersMail.status(url.searchParams.get('id'),Number(url.searchParams.get('revision')));
-          else if(post&&['create','save','send'].includes(action)){const body=await bodyOf(req,50000);if(!body)return send(413);const d=JSON.parse(body.toString());result=action==='create'?await offersMail.create(d.quoteId):action==='save'?await offersMail.save(d.id,d.revision,d):await offersMail.send(d.id,d.revision);}
-          else return send(405);return send(200,JSON.stringify(result),{'Content-Type':'application/json'});
-        }catch(e){return send(e.code==='CONFLICT'?409:400);}
+      if (url.pathname === '/mail-offers' && req.method === 'GET') {
+        if (!session || session.workerId || !gmailOAuth) return send(403);
+        const quoteId=url.searchParams.get('quoteId');
+        const target=quoteId?'/mail-client?offerId='+encodeURIComponent(quoteId)+'':'/#nabidky';
+        return send(303,'',{Location:target,'Cache-Control':'no-store'});
+      }
+      if (url.pathname === '/mail-offers.js' || url.pathname.startsWith('/api/mail/offers/')) {
+        return send(404);
       }
       if (url.pathname === '/mail' || url.pathname === '/mail-tools' || url.pathname === '/mail-hub.js') {
         if (!session || session.workerId || !gmailOAuth) return send(403);
         if (req.method !== 'GET') return send(405);
         if (url.pathname === '/mail') return send(303,'',{Location:'/mail-client','Cache-Control':'no-store'});
         if (url.pathname === '/mail-hub.js') return send(200, mailHubScript, {'Content-Type':'text/javascript; charset=utf-8'});
-        return send(200, mailHubPage({inbox: !!inbox, offers: !!offersMail, microsoft: !!msOAuth}), {'Content-Type':'text/html; charset=utf-8'});
+        return send(200, mailHubPage({inbox: !!inbox, microsoft: !!msOAuth}), {'Content-Type':'text/html; charset=utf-8'});
       }
       if (['/mail-business','/mail-business.js'].includes(url.pathname)||url.pathname.startsWith('/api/mail/business/')) {
         if(!session||session.workerId||!gmailOAuth||!archive)return send(403);
@@ -356,12 +352,19 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         if(url.pathname==='/mail-business'||url.pathname==='/mail-business.js'){if(req.method!=='GET')return send(405);return send(200,url.pathname.endsWith('.js')?businessScript:businessPage,{...headers,'Content-Type':url.pathname.endsWith('.js')?'text/javascript; charset=utf-8':'text/html; charset=utf-8'});}
         try{const service=businessMail({archive,oauth:gmailOAuth}),action=url.pathname.split('/').pop();let data;if(req.method==='GET'&&action==='customers')data=url.searchParams.get('view')==='contacts'?await savedCustomers(archive):await customers(archive);else if(req.method==='GET'&&action==='customer')data=await customerDetail(archive,url.searchParams.get('email'));else if(post&&action==='customer'){const body=await bodyOf(req,4096);if(!body)return send(413);data=await saveCustomer(archive,JSON.parse(body.toString()));}else if(req.method==='GET'&&action==='directory')data=await directory(archive);else if(req.method==='GET'&&action==='list')data=await service.list(Number(url.searchParams.get('offset')||0));else if(post&&['capture','complete'].includes(action)){const body=await bodyOf(req,4096);if(!body)return send(413);data=await service[action](JSON.parse(body.toString()));}else return send(405);return send(200,JSON.stringify(data),{...headers,'Content-Type':'application/json'});}catch(e){return send(e.code==='CONFLICT'?409:400,'',headers);}
       }
+      if(url.pathname==='/api/mail/compose/offer-status'){
+        if(!session||session.workerId||!archive)return send(403);
+        if(!post)return send(405);
+        const headers={'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8'};
+        try{const body=await bodyOf(req,4096);if(!body)return send(413);const result=await composeAction({archive,action:'offer-status',data:JSON.parse(body.toString())});return send(200,JSON.stringify(result),headers);}
+        catch{return send(400,JSON.stringify({error:'OFFER_STATUS_UNAVAILABLE',message:'Stav odeslání nabídky se nepodařilo ověřit.'}),headers);}
+      }
       if (['/mail-compose','/mail-compose.js'].includes(url.pathname)||url.pathname.startsWith('/api/mail/compose/')) {
         if(!session||session.workerId||!gmailOAuth)return send(403);
         const headers={'Cache-Control':'no-store'};
         if(url.pathname==='/mail-compose'||url.pathname==='/mail-compose.js'){if(req.method!=='GET')return send(405);return send(200,url.pathname.endsWith('.js')?composeScript:composePage,{...headers,'Content-Type':url.pathname.endsWith('.js')?'text/javascript; charset=utf-8':'text/html; charset=utf-8'});}
         if(!post)return send(405);
-        try{const body=await bodyOf(req,12*1024*1024);if(!body)return send(413);const result=await composeAction({oauth:gmailOAuth,action:url.pathname.split('/').pop(),data:JSON.parse(body.toString()),allowSend:gmailGeneralSend});return send(200,JSON.stringify(result),{...headers,'Content-Type':'application/json'});}catch{return send(400,'',headers);}
+        try{const body=await bodyOf(req,12*1024*1024);if(!body)return send(413);const result=await composeAction({oauth:gmailOAuth,archive,action:url.pathname.split('/').pop(),data:JSON.parse(body.toString()),allowSend:gmailGeneralSend});return send(200,JSON.stringify(result),{...headers,'Content-Type':'application/json'});}catch(e){const message=String(e?.message||'');const known={'General sending disabled':['SEND_DISABLED',403,'Odesílání je na serveru vypnuté. Správce musí povolit PUR_GMAIL_ENABLE_GENERAL_SEND.'],'Invalid recipients':['INVALID_RECIPIENTS',400,'Zkontrolujte e-mailové adresy.'],'Recipient required':['RECIPIENT_REQUIRED',400,'Zadejte příjemce.'],'Invalid message':['INVALID_MESSAGE',400,'Zkontrolujte předmět a text zprávy.'],'Modify permission missing':['MODIFY_REQUIRED',403,'Chybí oprávnění Gmailu k úpravám.']};const match=/^Gmail HTTP (401|403|400|404|429|500|502|503|504)$/.exec(message);const [code,http,detail]=Object.hasOwn(known,message)?known[message]:match?['GMAIL_HTTP_'+match[1],502,'Gmail vrátil chybu '+match[1]+'. Před opakováním zkontrolujte Odeslanou poštu.']:['COMPOSE_FAILED',400,'Operaci se nepodařilo potvrdit. Před opakováním zkontrolujte Odeslanou poštu.'];console.warn('[mail-compose] '+code);return send(http,JSON.stringify({error:code,message:detail}),{...headers,'Content-Type':'application/json'});}
       }
       if(url.pathname==='/api/mail/attachment'){
         if(!session||session.workerId||!gmailOAuth)return send(403);
@@ -378,7 +381,7 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         if(url.pathname==='/api/mail/client/labels'){try{return send(200,JSON.stringify(await mailboxLabels({oauth:gmailOAuth})),{...headers,'Content-Type':'application/json'});}catch{return send(400,'',headers);}}
         if(url.pathname==='/mail-client'){let cacheKey='';try{const identity=await gmailOAuth.cacheIdentity();if(identity)cacheKey=tokenDigest('mail-cache-v1:'+id+':'+identity);}catch{} return send(200,clientPage.replace(/<header>[\s\S]*?<\/header>/,mailHeader()).replace('<meta charset="utf-8">','<meta charset="utf-8"><meta name="pur-mail-cache" content="'+cacheKey+'">'),{...headers,'Content-Type':'text/html; charset=utf-8'});
         }
-        if(url.pathname==='/mail-client.js') return send(200,clientScript,{...headers,'Content-Type':'text/javascript; charset=utf-8'});
+        if(url.pathname==='/mail-client.js') return send(200,clientScript+offerComposeBootScript,{...headers,'Content-Type':'text/javascript; charset=utf-8'});
         try { const data=await mailbox({oauth:gmailOAuth,folder:url.searchParams.get('folder'),pageToken:url.searchParams.get('pageToken'),q:url.searchParams.get('q')||''});return send(200,JSON.stringify(data),{...headers,'Content-Type':'application/json'}); } catch {return send(400,'',{...headers});}
       }
       if (url.pathname === '/mail-inbox' || url.pathname === '/mail-inbox.js' || url.pathname.startsWith('/api/mail/inbox/')) {
@@ -485,7 +488,7 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
           .replace('<html lang="cs">', '<html lang="cs" data-protected' + (archive ? ' data-evidence' : '') +
             (archive?.workspace ? ' data-workspace' : '') + (gmailOAuth && !session.workerId ? ' data-mail-start' : '') + roster + '>')
           .replace('<nav aria-label="Hlavní navigace">', '<nav aria-label="Hlavní navigace">'+(gmailOAuth ? '<a id="purMailNav" href="/mail-client">Pošta</a>' : ''))
-          .replace('<!-- office-logout -->', (msOAuth ? '<a class="btn" href="/mail-microsoft">Microsoft 365</a>' : '') + (offersMail ? '<a class="btn" href="/mail-offers">Odeslat nabídku</a>' : '') + (inbox ? '<a class="btn" href="/mail-inbox">Poptávky z e-mailu</a>' : '') + (gmailOAuth ? '<a class="btn" href="/mail-settings">Nastavení e-mailu</a>' : '') + logout);
+          .replace('<!-- office-logout -->', (msOAuth ? '<a class="btn" href="/mail-microsoft">Microsoft 365</a>' : '') + (inbox ? '<a class="btn" href="/mail-inbox">Poptávky z e-mailu</a>' : '') + (gmailOAuth ? '<a class="btn" href="/mail-settings">Nastavení e-mailu</a>' : '') + logout);
         const embeddedCalculator = url.pathname === '/' && url.searchParams.get('editor') === 'panel' && !!gmailOAuth && !!session && !session.workerId;
         return send(200, embeddedCalculator ? html.replace('data-protected','data-protected data-panel-editor') : html, output, embeddedCalculator);
       }
@@ -527,7 +530,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     msOAuth, msAdminSecret:process.env.PUR_MS_ADMIN_SECRET,
     msInbox: msOAuth && process.env.PUR_MS_FOLDER_ID ? microsoftInbox({archive,oauth:msOAuth,account:process.env.PUR_MS_EXPECTED_EMAIL,folderId:process.env.PUR_MS_FOLDER_ID}) : undefined,
     gmailGeneralSend: process.env.PUR_GMAIL_ENABLE_GENERAL_SEND === '1',
-    offersMail: gmailOAuth && process.env.PUR_GMAIL_PILOT_RECIPIENT ? offerMail({archive,oauth:gmailOAuth,account:process.env.PUR_GMAIL_EXPECTED_EMAIL,allowedRecipient:process.env.PUR_GMAIL_PILOT_RECIPIENT}) : undefined,
     inbox: gmailOAuth && process.env.PUR_GMAIL_LABEL_ID ? createInbox({archive,oauth:gmailOAuth,labelId:process.env.PUR_GMAIL_LABEL_ID,account:process.env.PUR_GMAIL_EXPECTED_EMAIL}) : undefined,
   });
   app.listen(Number(process.env.PORT || 10000), '0.0.0.0');

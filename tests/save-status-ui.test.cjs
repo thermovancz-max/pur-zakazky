@@ -28,7 +28,7 @@ function visibleSaveIndicators(h) {
   if (!top.hidden && top.textContent.trim()) ids.push('cloudStatus');
   const editor = h.document.getElementById('editorSaveState');
   if (!h.document.body.classList.contains('inOrders') && !editor.closest('[hidden]')) ids.push('editorSaveState');
-  if (!h.document.getElementById('ordersRoot').hidden) {
+  if (h.document.body.classList.contains('inOrders')) {
     const record = h.by('recordSaveMessage');
     if (record && !record.closest('[hidden]')) ids.push('recordSaveMessage');
     const footer = h.by('local');
@@ -51,6 +51,7 @@ function deferredEvidence(records) {
   const remote = new Map(records.map(record => [record.id, { record, version: record.evidence.version }]));
   const posts = [];
   let first = null;
+  let failRetry = false;
   function success(request) {
     const version = request.expectedVersion + 1;
     remote.set(request.record.id, { record: request.record, version });
@@ -63,6 +64,7 @@ function deferredEvidence(records) {
       assert.ok(first, 'the test has a pending company save');
       const { resolve, request } = first;
       first = null;
+      failRetry = Boolean(error);
       resolve(error ? Response.json({ message: error }, { status: 503 }) : success(request));
     },
     async fetch(url, options = {}) {
@@ -74,6 +76,10 @@ function deferredEvidence(records) {
         const request = JSON.parse(options.body);
         posts.push(request);
         if (posts.length === 1) return new Promise(resolve => { first = { resolve, request }; });
+        if (failRetry) {
+          failRetry = false;
+          return Response.json({ message: 'Dočasná chyba evidence pro zakázku A.' }, { status: 503 });
+        }
         return success(request);
       }
       if (remote.has(id)) return Response.json(remote.get(id));
@@ -159,8 +165,9 @@ test('a delayed error for job A stays out of job B and reopening A exposes its o
   assert.equal(h.by('retryJob'), null, 'there is no second retry or save-status row');
   assert.equal(h.root.querySelectorAll('[data-act="retry-job"]:not([hidden])').length, 1);
   await h.act('retry-job');
-  assert.equal(api.posts.length, 2);
+  assert.equal(api.posts.length, 3);
   assert.equal(api.posts[1].record.id, a.id);
+  assert.equal(api.posts[2].record.id, a.id);
   assert.equal(h.jobs.get(a.id).evidence.localVersion, h.jobs.get(a.id).version);
   assert.equal(h.by('recordSaveLine').dataset.state, 'saved');
   assert.equal(h.by('recordSaveMessage').textContent, '✓ Uloženo');

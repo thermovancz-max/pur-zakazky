@@ -550,7 +550,7 @@
       '<div class="offerDetailTools">' + btn('quote-revise-' + e(id), 'Vytvořit novou verzi', 'forest', 'edit') +
       btn('ux-saved-pdf-' + e(id), 'Stáhnout PDF', 'secondary', 'file') +
       (linked ? linkedJobButton(item, 'secondary') : btn('quote-accept-' + e(id), 'Vytvořit smlouvu', 'secondary', 'document')) + '</div>' +
-      (document.getElementById('purMailNav')?'<p><a class="button secondary" href="/mail-offers?quoteId='+encodeURIComponent(item.id)+'">Odeslat e-mailem</a></p>':'') +
+      (document.getElementById('purMailNav')?'<p><a class="button secondary" href="/mail-client?offerId='+encodeURIComponent(item.id)+'">Odeslat e-mailem</a></p>':'') +
       '<div id="issuedOfferPreview" class="purIssuedOfferPreview" role="status">Načítám dokument…</div>' +
       '<details><summary>Další možnosti</summary>'+btn('quote-duplicate-' + e(id), 'Duplikovat pro nového zákazníka', 'secondary')+history+
       (!linked ? '<div class="offerDanger">' + btn('ux-remove-' + e(id), 'Odstranit tuto verzi z evidence', 'link small danger') + '</div>' : '')+'</details>');
@@ -895,9 +895,18 @@
   }
   async function ensureUnconverted(id) {
     if (!evidenceEnabled) return;
-    const result = await readEvidenceIndex().catch(() => null);
-    if ((result?.items ?? summaries ?? []).some(item => item.archiveId === id))
+    const result = await readEvidenceIndex();
+    if (result.items.some(item => item.archiveId === id))
       throw Error('Tato nabídka už má smlouvu. Najdete ji v Zakázkách.');
+  }
+  async function ensureOfferUnsent(id) {
+    if (!evidenceEnabled) return;
+    const response = await fetch('/api/mail/compose/offer-status', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ offerId: id }),
+    });
+    if (!response.ok) throw Error('Stav odeslání se nepodařilo ověřit. Nabídka zůstala zachována.');
+    const { status } = await response.json();
+    if (status !== 'draft') throw Error('Odeslanou nabídku ani nabídku s nejistým stavem odeslání nelze smazat.');
   }
   const evidenceRecordPath = (id) => '/' + encodeURIComponent(id);
   const evidenceFilePath = (id, fileId) => evidenceRecordPath(id) + '/files/' + encodeURIComponent(fileId);
@@ -1246,7 +1255,7 @@
     return input && input.value !== (rec.contractTemplate || '');
   }
   function contractA4Editor(fields,tools) {
-    return `<section id="officeContract" class="contractA4Workspace" aria-label="Editor smlouvy A4"><div class="contractA4Toolbar">${btn('contract-a4-save','Uložit','forest','check')}${btn('contract-a4-edit','Upravit','secondary','edit')}${btn('contract-a4-pdf','PDF','secondary','document')}${btn('email-contract','Odeslat','secondary')}<span class="contractToolbarSpacer"></span><label class="contractZoom"><select id="contractA4Zoom" aria-label="Měřítko dokumentu"><option value="0.75">75 %</option><option value="1" selected>100 %</option><option value="1.25">125 %</option></select></label><details class="contractMore"><summary aria-label="Další možnosti" title="Další možnosti">⋯</summary><div class="contractMoreMenu">${btn('contract-a4-docx','Export DOCX','secondary','file')}${btn('contract-a4-version','Uložit verzi PDF','secondary','file')}${tools}</div></details></div><article class="contractA4Paper">${contractA4Body()}<section class="contractA4Editable" id="editContract" hidden><h3>Upravit údaje smlouvy</h3><p class="sub">Identifikační údaje se ukládají průběžně. Smluvní text potvrďte tlačítkem Uložit.</p>${fields}<label class="field"><span>Smluvní ujednání (text vzoru)</span><textarea id="contractA4Template" rows="8" maxlength="40000">${e(rec.contractTemplate || '')}</textarea></label><div class="contractProTools"><label class="button secondary uploadBtn">Importovat DOCX nebo TXT<input id="contractA4Import" type="file" accept=".docx,.txt" aria-label="Importovat smluvní vzor"></label>${btn('contract-a4-outline','Vložit úplný vzor Chytrá pěna','secondary')}</div><p class="sub">Importuje se pouze text. Úplný vzor z roku 2020 obsahuje původní smluvní ustanovení. Před podpisem ověřte jejich aktuálnost a přílohy. Historické hodnoty z importu se automaticky nenahrazují.</p><p class="sub">Dynamická pole ve dvojitých složených závorkách zůstanou zachována. Změny textu potvrďte tlačítkem Uložit.</p><div class="orderActions">${btn('contract-a4-finish','Uložit a zavřít úpravy','forest','check')}${btn('contract-a4-cancel-text','Zrušit neuložený text','secondary')}</div></section></article><details class="contractA4Summary" hidden><summary>Souhrn údajů a ceny</summary>${contractSummary()}</details><p class="sub" id="signedContractStatus" role="status"${signatureNeedsReview()?'':' hidden'}>Údaje karty vyžadují kontrolu podle podepsaného PDF před uzavřením.</p></section>`;
+    return `<section id="officeContract" class="contractA4Workspace" aria-label="Editor smlouvy A4"><div class="contractA4Toolbar contractActions">${btn('contract-a4-save','Uložit','forest','check')}${btn('contract-a4-edit','Upravit','secondary','edit')}${btn('contract-a4-pdf','PDF','secondary','document')}${btn('email-contract','Odeslat','secondary')}<span class="contractToolbarSpacer"></span><label class="contractZoom"><select id="contractA4Zoom" aria-label="Měřítko dokumentu"><option value="0.75">75 %</option><option value="1" selected>100 %</option><option value="1.25">125 %</option></select></label><details class="contractMore"><summary aria-label="Další možnosti" title="Další možnosti">⋯</summary><div class="contractMoreMenu">${btn('contract','Náhled smlouvy','forest','document')}${btn('contract-a4-docx','Export DOCX','secondary','file')}${btn('contract-a4-version','Uložit verzi PDF','secondary','file')}${tools}</div></details></div><article class="contractA4Paper">${contractA4Body()}<section class="contractA4Editable" id="editContract" hidden><h3>Upravit údaje smlouvy</h3><p class="sub">Identifikační údaje se ukládají průběžně. Smluvní text potvrďte tlačítkem Uložit.</p>${fields}<label class="field"><span>Smluvní ujednání (text vzoru)</span><textarea id="contractA4Template" rows="8" maxlength="40000">${e(rec.contractTemplate || '')}</textarea></label><div class="contractProTools"><label class="button secondary uploadBtn">Importovat DOCX nebo TXT<input id="contractA4Import" type="file" accept=".docx,.txt" aria-label="Importovat smluvní vzor"></label>${btn('contract-a4-outline','Vložit úplný vzor Chytrá pěna','secondary')}</div><p class="sub">Importuje se pouze text. Úplný vzor z roku 2020 obsahuje původní smluvní ustanovení. Před podpisem ověřte jejich aktuálnost a přílohy. Historické hodnoty z importu se automaticky nenahrazují.</p><p class="sub">Dynamická pole ve dvojitých složených závorkách zůstanou zachována. Změny textu potvrďte tlačítkem Uložit.</p><div class="orderActions">${btn('contract-a4-finish','Uložit a zavřít úpravy','forest','check')}${btn('contract-a4-cancel-text','Zrušit neuložený text','secondary')}</div></section></article><details class="contractA4Summary" hidden><summary>Souhrn údajů a ceny</summary>${contractSummary()}</details><p class="sub" id="signedContractStatus" role="status"${signatureNeedsReview()?'':' hidden'}>Údaje karty vyžadují kontrolu podle podepsaného PDF před uzavřením.</p></section>`;
   }
   function contractView() {
     const { s, form: f } = rec,
@@ -1503,13 +1512,17 @@ function purLifecycle(record, payment, readiness, flags={}) {
     const expanded = reset ? [] : [...by('stage').querySelectorAll('details[id][open]')].map((el) => el.id);
     remember(rec.id);
     const scope = office?'':`<div class="jobScope">${agreedScope()}</div>`;
+    const contactLinks = office ? PUROrders.contactLinks(s.client) : {};
+    const contactActions = '<div class="contactActions">' +
+      (contactLinks.map ? '<a class="button secondary small" href="' + e(contactLinks.map) + '" target="_blank" rel="noopener noreferrer">' + icon('map', 16) + 'Navigovat v Mapy.com</a>' : '') +
+      (contactLinks.tel ? '<a class="button secondary small" href="' + e(contactLinks.tel) + '">' + icon('phone', 16) + 'Zavolat</a>' : '') + '</div>';
     const realization = !office && showRealization()
       ? `<div id="work">${workView()}</div>${signedOff() ? '' : '<div id="handover">' + deliveryView() + '</div>'}`
       : '';
     const tabPanel=(name,content)=>content?`<section class="purJobPanel" data-job-panel="${name}">${content}</section>`:``;
     const wait='<p class="card pad">Čeká na předchozí kroky zakázky.</p>';
     let layout = office
-      ? tabPanel('Poptávka',card('Kontaktní údaje','document',row('Kontakt',s.client.contact)+row('Fakturační adresa',rec.form.billing||'Neuvedena')+row('Místo realizace',s.client.worksite))+(document.getElementById('purMailNav')?communication23():''))
+      ? tabPanel('Poptávka',card('Kontaktní údaje','document',row('Kontakt',s.client.contact)+contactActions+row('Fakturační adresa',rec.form.billing||'Neuvedena')+row('Místo realizace',s.client.worksite))+(document.getElementById('purMailNav')?communication23():''))
       + tabPanel('Nabídka',overview22())
       + tabPanel('Smlouva',contractView())
       + tabPanel('Záloha','<div id="depositLedger">'+paymentReadinessView()+'</div>')
@@ -2683,6 +2696,7 @@ function purLifecycle(record, payment, readiness, flags={}) {
       const id=a.slice('ux-remove-'.length);
       if(!confirm(evidenceEnabled ? 'Smazat tuto nabídku i z firemního seznamu?' : 'Smazat tuto uloženou nabídku? Rozpracovaná kalkulace zůstane beze změny.'))return;
       await ensureUnconverted(id);
+      await ensureOfferUnsent(id);
       PURStorage.removeFromArchive(storage,id);
       workspaceChanged();
       renderArchive();close();return loadRegister();
@@ -2805,6 +2819,11 @@ function purLifecycle(record, payment, readiness, flags={}) {
     if (office) {
       if (a === 'download-offer') return fileFor(rec.documents.find((f) => f.kind === 'offer').id);
       if (a === 'contract') return openContractReview();
+      if(a==='email-offer'&&document.getElementById('purMailNav')){
+        const quoteId=rec.archiveId||rec.s?.offerVersion?.archiveId;
+        if(!quoteId){notify('Archivovanou nabídku nelze otevřít v centru pošty.');return;}
+        location.assign('/mail-client?offerId='+encodeURIComponent(quoteId));return;
+      }
       if (a === 'email-offer' || a === 'email-contract') return prepareEmail(a.slice('email-'.length));
       if (rec.cancelled) return;
       if (a === 'confirm') return confirmContract();

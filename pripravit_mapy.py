@@ -14,7 +14,7 @@ CONFIG = 'js/mapy-config.js'
 FILES = (
     'index.html', '_headers', 'robots.txt', 'manifest.webmanifest', 'sw.js',
     'styles.css', 'workspace.css', 'client.css', 'offer.css', 'jobs.css', 'navigation.css', 'contract-template.css',
-    'js/navigation.js', 'js/contract-template.js',
+    'js/route-start.js', 'js/navigation.js', 'js/contract-template.js',
     'js/order-store.js', 'js/orders.js',
     'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png',
     'js/app.js', 'js/calculator.js', 'js/customer-contact.js', 'js/storage.js', 'js/workspace-sync.js', 'js/offers.js',
