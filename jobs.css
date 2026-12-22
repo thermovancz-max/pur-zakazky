@@ -1855,3 +1855,6 @@ button.offerFacts{cursor:pointer}
 .contractBrandLogo{display:block;width:100%;height:auto;background:white;margin:0 0 12px}.contractA4Header:has(.contractBrandLogo){padding:12px 16px}.contractProTools{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.contractA4Toolbar .button{white-space:normal}.contractA4Workspace .contractA4Editable{scroll-margin-top:110px}
 
 .contractZoom{display:flex;gap:4px;align-items:center;font-size:12px}.contractA4Workspace{overflow-x:auto}
+
+/* JOB WORKFLOW PRO */
+.purWorkspaceHead .purLifecycle{margin:0 0 8px;padding:6px;background:#f4f7f1}.purWorkspaceHead .purMilestones{display:grid;grid-template-columns:repeat(8,minmax(105px,1fr));overflow-x:auto;gap:5px}.purMilestone[aria-current="true"]{background:#174936;color:white;border-color:#174936}.purMilestone[aria-current="true"] small{color:white}.purJobPanel[hidden]{display:none!important}.purWorkspaceHead .purJobJump{display:block}.purWorkspaceHead .purMilestone{min-height:65px}.purWorkspaceHead .purMilestone strong{white-space:normal}

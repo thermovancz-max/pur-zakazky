@@ -388,7 +388,7 @@
     const source = PUROrders.snapshot(value, archive.quote, archive);
     source.archiveId = archive.id;
     const c = PUROrders.create(source, localDate());
-    c.contractTemplate = PURContractTemplate.capture(PUROffers.supplierFor(c.input.job, PURStorage.readSettings(storage, DEFAULT)).contractTemplate);
+    c.contractTemplate = PURContractTemplate.defaultFor(PUROffers.supplierFor(c.input.job, PURStorage.readSettings(storage, DEFAULT)).contractTemplate);
     const sourcePdf = { model: c.model, number: c.s.no };
     if (archive.pdf) sourcePdf.file = await PURWorkspaceSync.getQuotePdf(archive);
     else await buildPdfFile(sourcePdf, () => true);
@@ -1234,7 +1234,7 @@
     return input && input.value !== (rec.contractTemplate || '');
   }
   function contractA4Editor(fields,tools) {
-    return `<section id="officeContract" class="contractA4Workspace" aria-label="Editor smlouvy A4"><div class="contractA4Toolbar">${btn('contract-a4-save','Uložit koncept','forest','check')}${btn('contract-a4-edit','Upravit text a údaje','secondary','edit')}${btn('contract-a4-pdf','Stránky A4 / PDF','secondary','document')}${btn('contract-a4-docx','Export DOCX','secondary','file')}${btn('contract-a4-version','Uložit verzi PDF','secondary','file')}<label class="contractZoom">Měřítko <select id="contractA4Zoom" aria-label="Měřítko dokumentu"><option value="0.75">75 %</option><option value="1" selected>100 %</option><option value="1.25">125 %</option></select></label>${tools}</div><p class="sub contractA4Help">Údaje upravujte v dokumentu. Cena a rozsah vycházejí z přijaté nabídky. Náhled PDF používá stejné údaje.</p><article class="contractA4Paper">${contractA4Body()}<section class="contractA4Editable" id="editContract"><h3>Upravit údaje smlouvy</h3>${fields}<label class="field"><span>Smluvní ujednání (text vzoru)</span><textarea id="contractA4Template" rows="8" maxlength="40000">${e(rec.contractTemplate || '')}</textarea></label><div class="contractProTools"><label class="button secondary uploadBtn">Importovat DOCX nebo TXT<input id="contractA4Import" type="file" accept=".docx,.txt" aria-label="Importovat smluvní vzor"></label>${btn('contract-a4-outline','Vložit osnovu I–IX','secondary')}</div><p class="sub">Importuje se pouze text. Osnova I–IX není hotovou smlouvou. Doplňte schválená ustanovení a ověřte údaje smluvních stran. Historické hodnoty z importu se automaticky nenahrazují.</p><p class="sub">Dynamická pole ve dvojitých složených závorkách zůstanou zachována. Změny textu potvrďte tlačítkem Uložit koncept.</p></section></article><details class="contractA4Summary"><summary>Souhrn údajů a ceny</summary>${contractSummary()}</details><p class="sub" id="signedContractStatus" role="status"${signatureNeedsReview()?'':' hidden'}>Údaje karty vyžadují kontrolu podle podepsaného PDF před uzavřením.</p></section>`;
+    return `<section id="officeContract" class="contractA4Workspace" aria-label="Editor smlouvy A4"><div class="contractA4Toolbar">${btn('contract-a4-save','Uložit koncept','forest','check')}${btn('contract-a4-edit','Upravit text a údaje','secondary','edit')}${btn('contract-a4-pdf','Stránky A4 / PDF','secondary','document')}${btn('contract-a4-docx','Export DOCX','secondary','file')}${btn('contract-a4-version','Uložit verzi PDF','secondary','file')}<label class="contractZoom">Měřítko <select id="contractA4Zoom" aria-label="Měřítko dokumentu"><option value="0.75">75 %</option><option value="1" selected>100 %</option><option value="1.25">125 %</option></select></label>${tools}</div><p class="sub contractA4Help">Údaje upravujte v dokumentu. Cena a rozsah vycházejí z přijaté nabídky. Náhled PDF používá stejné údaje.</p><article class="contractA4Paper">${contractA4Body()}<section class="contractA4Editable" id="editContract"><h3>Upravit údaje smlouvy</h3>${fields}<label class="field"><span>Smluvní ujednání (text vzoru)</span><textarea id="contractA4Template" rows="8" maxlength="40000">${e(rec.contractTemplate || '')}</textarea></label><div class="contractProTools"><label class="button secondary uploadBtn">Importovat DOCX nebo TXT<input id="contractA4Import" type="file" accept=".docx,.txt" aria-label="Importovat smluvní vzor"></label>${btn('contract-a4-outline','Vložit úplný vzor Chytrá pěna','secondary')}</div><p class="sub">Importuje se pouze text. Úplný vzor z roku 2020 obsahuje původní smluvní ustanovení. Před podpisem ověřte jejich aktuálnost a přílohy. Historické hodnoty z importu se automaticky nenahrazují.</p><p class="sub">Dynamická pole ve dvojitých složených závorkách zůstanou zachována. Změny textu potvrďte tlačítkem Uložit koncept.</p></section></article><details class="contractA4Summary" hidden><summary>Souhrn údajů a ceny</summary>${contractSummary()}</details><p class="sub" id="signedContractStatus" role="status"${signatureNeedsReview()?'':' hidden'}>Údaje karty vyžadují kontrolu podle podepsaného PDF před uzavřením.</p></section>`;
   }
   function contractView() {
     const { s, form: f } = rec,
@@ -1462,24 +1462,27 @@ function purLifecycle(record, payment, readiness, flags={}) {
  const known=v=>typeof v==='number'&&Number.isFinite(v);
  const deposit=known(payment.advance)&&payment.advance===0?'skip':known(payment.advance)&&payment.advance>0&&known(payment.advanceDue)&&payment.advanceDue===0?'done':known(payment.advance)&&payment.advance>0?'active':'unknown';
  const items=[
- ['Poptávka','Dokumenty',flags.inquiry===true?'done':'unknown'],
- ['Nabídka','Přehled',flags.accepted?'done':'active'],
+ ['Poptávka','Poptávka',flags.inquiry===true?'done':'unknown'],
+ ['Nabídka','Nabídka',flags.accepted?'done':'active'],
  ['Smlouva','Smlouva',phase>=2?'done':phase===1?'active':'future'],
- ['Záloha','Finance',deposit],
- ['Příprava','Realizace',flags.scheduled&&readiness.ready?'done':phase>=2?'active':'future'],
+ ['Záloha','Záloha',deposit],
+ ['Příprava','Příprava',flags.scheduled&&readiness.ready?'done':phase>=2?'active':'future'],
  ['Realizace','Realizace',phase>=3?'done':phase===2?'active':'future'],
- ['Předání','Realizace',flags.handed?'done':phase>=3?'active':'future'],
- ['Vyúčtování','Finance',flags.handed&&known(payment.balance)&&payment.balance===0&&(!known(payment.overpaid)||payment.overpaid===0)?'done':flags.handed?'active':'future']];
+ ['Předání','Předání',flags.handed?'done':phase>=3?'active':'future'],
+ ['Vyúčtování','Vyúčtování',flags.handed&&known(payment.balance)&&payment.balance===0&&(!known(payment.overpaid)||payment.overpaid===0)?'done':flags.handed?'active':'future']];
  return items.map(([label,tab,status])=>({label,tab,status:cancelled&&status==='active'?'blocked':status}));
 }
 
-  function overview22(scope){
+  function workflowNav(){
     const p=PUROrders.paymentSummary(rec),r=PUROrders.readinessStatus(rec);
     const items=purLifecycle(rec,p,r,{accepted:!!(rec.archiveId||rec.s?.offerVersion?.archiveId),scheduled:isScheduled(rec),handed:signedOff()});
     const labels={done:'Hotovo',active:'Čeká / probíhá',future:'Čeká na předchozí kroky',skip:'Nevyžadována',unknown:'Neověřeno',blocked:'Zrušeno'};
     const steps=items.map((x,i)=>'<button type="button" class="purMilestone '+x.status+'" data-pur-tab="'+e(x.tab)+'"><span class="purMilestoneDot">'+(x.status==='done'?'✓':i+1)+'</span><strong>'+e(x.label)+'</strong><small>'+e(labels[x.status])+'</small></button>').join('');
+    return '<div class="purLifecycle"><h2>Průběh zakázky</h2><div class="purMilestones">'+steps+'</div></div>';
+  }
+  function overview22(){
     const offer=rec.documents.find(f=>f.kind==='offer');
-    return '<div class="purLifecycle"><h2>Průběh zakázky</h2><div class="purMilestones">'+steps+'</div></div>'+card('Přijatá nabídka','document',row('Číslo',offerReference())+row('Sjednaný rozsah',qty(rec.s))+row('Materiál',rec.s.material||rec.s.type)+row('Cena dle nabídky vč. DPH',Number.isFinite(rec.s.totals?.total)?cash(rec.s.totals.total):'Viz přijatá nabídka')+(offer?btn('doc-'+offer.id,'Stáhnout nabídku (PDF)','secondary','file'):'')+row('Stav zakázky',stateName(rec))) ;
+    return card('Přijatá nabídka','document',row('Číslo',offerReference())+row('Sjednaný rozsah',qty(rec.s))+row('Materiál',rec.s.material||rec.s.type)+row('Cena dle nabídky vč. DPH',Number.isFinite(rec.s.totals?.total)?cash(rec.s.totals.total):'Viz přijatá nabídka')+(offer?btn('doc-'+offer.id,'Stáhnout nabídku (PDF)','secondary','file'):'')+row('Datum přijetí',rec.accepted||'Neuvedeno')+(offer?btn('email-offer','Připravit e-mail s nabídkou','secondary'):'') ) ;
   }
   function render(reset = true) {
     releasePhotoUrls();
@@ -1492,11 +1495,16 @@ function purLifecycle(record, payment, readiness, flags={}) {
       ? `<div id="work">${workView()}</div>${signedOff() ? '' : '<div id="handover">' + deliveryView() + '</div>'}`
       : '';
     const tabPanel=(name,content)=>content?`<section class="purJobPanel" data-job-panel="${name}">${content}</section>`:``;
-    const officeDetails = office
-      ? tabPanel('Smlouva',contractView()) + tabPanel('Finance',financeKpis()+'<div class="purFinance22">'+paymentReadinessView()+settlementView()+'</div>')
-      : '';
+    const wait='<p class="card pad">Čeká na předchozí kroky zakázky.</p>';
     let layout = office
-      ? tabPanel('Přehled',overview22(scope)) + officeDetails + tabPanel('Realizace',scope+(signedOff()?completedSummary():'')+paymentReadinessView(true)+realization)
+      ? tabPanel('Poptávka',card('Kontaktní údaje','document',row('Zákazník',s.client.name)+row('Kontakt',s.client.contact)+row('Místo realizace',s.client.worksite))+(document.getElementById('purMailNav')?communication23():''))
+      + tabPanel('Nabídka',overview22())
+      + tabPanel('Smlouva',contractView())
+      + tabPanel('Záloha','<div id="depositLedger">'+paymentReadinessView()+'</div>')
+      + tabPanel('Příprava',card('Plánování','date',row('Termín',isScheduled(rec)?visitText(visit(rec)):'Bez termínu')+row('Četa',visitTeam(rec)||'Nepřiřazena')+(rec.phase>=2&&!rec.cancelled&&!signedOff()?btn('reschedule','Naplánovat / změnit výjezd','forest','date'):''))+paymentReadinessView(true))
+      + tabPanel('Realizace',showRealization()?'<div id="work">'+workView()+'</div>':wait)
+      + tabPanel('Předání',signedOff()?completedSummary():showRealization()?'<div id="handover">'+deliveryView()+'</div>':wait)
+      + tabPanel('Vyúčtování',financeKpis()+settlementView()+'<div id="finalLedger"></div>')
       : '<div class="stack applicatorStack">' + scope + realization + '</div>';
     if (signedOff() && !office) layout = completedSummary() + (office ? '<div class="completedEconomy">' + economy() + '</div>' : '') +
       '<details id="completedDetails" class="completedDetails"><summary>Podrobnosti zadání a realizace</summary>' + layout + '</details>';
@@ -1506,17 +1514,23 @@ function purLifecycle(record, payment, readiness, flags={}) {
       `${btn('back-overview', detailWindow ? 'Zavřít' : showAllJobs ? 'Zpět na seznam' : 'Zpět do kalendáře', 'link backOverview', 'back')}
  <div class="titlebar orderHeading"><div class="jobIdentity"><h1 id="pageHeading" tabindex="-1">${e(s.client.name)}</h1><div class="jobMeta"><p class="sub">${office ? 'Zakázka' : 'Zakázkový list'} · ${e(rec.reference)}</p>
  <div id="recordSaveLine" class="recordSaveLine" data-state="saved"><span id="recordSaveMessage" role="status" aria-live="polite"></span><button type="button" class="button secondary small" id="recordRetry" data-act="retry-job" hidden>Zopakovat uložení</button></div></div></div>
- <div class="orderActions"><span class="state ${PUROrders.stateStyle(rec)}">${stateName(rec)}</span><span id="nextJobAction">${nextJobAction()}</span>
+ <div class="orderActions"><span class="state ${PUROrders.stateStyle(rec)}">${stateName(rec)}</span><span id="nextJobAction">${office?'':nextJobAction()}</span>${office?'<button type="button" class="button secondary small" data-pur-tab="Dokumenty" data-tab="Dokumenty" title="Archiv dokumentů">'+icon('file',16)+' Archiv</button>':''}
  ${!office && !signedOff() ? btn('job-pdf', 'Zakázkový list PDF', 'secondary', 'file') : ''}</div></div>
  <div id="problem" role="alert" class="failure" tabindex="-1" hidden></div>
  ${layout}
- ${office?tabPanel('Dokumenty',documentsView()+(document.getElementById('purMailNav')?communication23():'')):documentsView()}`;
+ ${office?tabPanel('Dokumenty',documentsView()):documentsView()}`;
     if (office) {
-      const stage=by('stage'),nav=document.createElement('nav'),panels=[...stage.querySelectorAll('.purJobPanel')];
-      nav.className='purJobJump';nav.setAttribute('aria-label','Části zakázky');
-      const select=name=>{stage.dataset.jobTab=name;stage.dataset.jobRecord=rec.id;for(const p of panels)p.hidden=p.dataset.jobPanel!==name;for(const b of nav.children)b.setAttribute('aria-current',String(b.dataset.tab===name));};
-      for(const p of panels){const b=document.createElement('a');b.href='#';b.dataset.tab=p.dataset.jobPanel;b.textContent=b.dataset.tab;b.addEventListener('click',ev=>{ev.preventDefault();select(b.dataset.tab);if(detailWindow)detailWindow.scrollTop=0;const d=p.closest('details');if(d)d.open=true;});nav.append(b);}
-      stage.querySelector('#problem').after(nav);for(const step of stage.querySelectorAll('[data-pur-tab]'))step.addEventListener('click',()=>{const link=[...nav.children].find(b=>b.dataset.tab===step.dataset.purTab);if(link)link.click();});if(detailWindow){const head=document.createElement('div');head.className='purWorkspaceHead';stage.prepend(head);for(const node of [...stage.children]){if(node===head)continue;if(node.classList.contains('purJobPanel'))break;head.append(node);}}select(stage.dataset.jobRecord===rec.id&&panels.some(p=>p.dataset.jobPanel===stage.dataset.jobTab)?stage.dataset.jobTab:(rec.phase===1 && !rec.cancelled ? 'Smlouva' : 'Přehled'));
+      const stage=by('stage'),panels=[...stage.querySelectorAll('.purJobPanel')];
+      stage.querySelector('#problem').insertAdjacentHTML('afterend',workflowNav());
+      const nav=stage.querySelector('.purLifecycle');nav.classList.add('purJobJump');nav.setAttribute('role','navigation');nav.setAttribute('aria-label','Průběh zakázky');
+      const controls=[...stage.querySelectorAll('[data-pur-tab]')];
+      const select=name=>{stage.dataset.jobTab=name;stage.dataset.jobRecord=rec.id;for(const p of panels)p.hidden=p.dataset.jobPanel!==name;for(const b of controls)b.setAttribute('aria-current',String(b.dataset.purTab===name));const ledger=by('commercialPanel'),slot=by(name==='Vyúčtování'?'finalLedger':'depositLedger');if(ledger&&slot)slot.append(ledger);};
+      for(const step of controls){step.dataset.tab=step.dataset.purTab;step.addEventListener('click',()=>{if(stage.dataset.jobTab!==step.dataset.tab&&contractTemplatePending())return warn('Nejdříve uložte změny smluvního textu.');select(step.dataset.tab);if(detailWindow)detailWindow.scrollTop=0;});}
+      if(detailWindow){const head=document.createElement('div');head.className='purWorkspaceHead';stage.prepend(head);for(const node of [...stage.children]){if(node===head)continue;if(node.classList.contains('purJobPanel'))break;head.append(node);}}
+      const p=PUROrders.paymentSummary(rec),r=PUROrders.readinessStatus(rec);
+      const current=rec.phase<1?'Nabídka':rec.phase===1?'Smlouva':signedOff()?'Vyúčtování':rec.phase>=3?'Předání':p.advanceDue>0?'Záloha':!isScheduled(rec)||!r.ready?'Příprava':'Realizace';
+      select(stage.dataset.jobRecord===rec.id&&panels.some(p=>p.dataset.jobPanel===stage.dataset.jobTab)?stage.dataset.jobTab:current);
+
     }
     for (const id of expanded) {
       if (by(id)) by(id).open = true;
@@ -1524,7 +1538,7 @@ function purLifecycle(record, payment, readiness, flags={}) {
     if (rec.cancelled)
       by('stage')
         .querySelectorAll(
-          'input,textarea,button:not([data-act="back-overview"],[data-act^="doc-"],[data-act="download-offer"],[data-act^="email-"],[data-act="evidence-save"],[data-act="contract"])'
+          'input,textarea,button:not([data-pur-tab],[data-act="back-overview"],[data-act^="doc-"],[data-act="download-offer"],[data-act^="email-"],[data-act="evidence-save"],[data-act="contract"])'
         )
         .forEach((el) => (el.disabled = true));
     live();
@@ -1602,6 +1616,7 @@ function purLifecycle(record, payment, readiness, flags={}) {
     problem.hidden = false;
     if (field && by('f-' + field)) {
       const input = by('f-' + field);
+      const panel=input.closest('.purJobPanel');if(panel?.hidden) [...by('stage').querySelectorAll('[data-pur-tab]')].find(b=>b.dataset.purTab===panel.dataset.jobPanel)?.click();
       const details = input.closest('details');
       if (details) details.open = true;
       input.focus();
@@ -1768,6 +1783,11 @@ function purLifecycle(record, payment, readiness, flags={}) {
           cena_s_dph: cash(t.total),
           zaloha: cash(t.advance || 0),
           doplatek: cash(t.balance ?? t.total),
+          zaloha_procent: (Number.isFinite(t.advancePercent) ? n(t.advancePercent) : t.advance == null ? '0' : t.total>0 ? n(t.advance/t.total*100,2) : '0')+' %',
+          rezim_dph: ['Neplátce','Přenesení daňové povinnosti'].includes(t.vatMode) ? t.vatMode : 'vč. DPH',
+          dic_zhotovitele: s.supplier.dic,
+          bankovni_spojeni: contractBank(),
+          email_zhotovitele: String(s.supplier.contact||'').match(/[^\s@]+@[^\s@]+\.[^\s@]+/)?.[0] || '',
           podminky: f.extra,
           podminky_nabidky: s.terms,
         });
@@ -2565,7 +2585,7 @@ function purLifecycle(record, payment, readiness, flags={}) {
     }
     if(a==='contract-a4-outline' && office && rec?.phase===1 && !rec.cancelled && !contractFile()){
       const input=by('contractA4Template');if(!input)return;
-      if(input.value.trim()&&!confirm('Nahradit rozepsaný text osnovou?'))return;
+      if(input.value.trim()&&!confirm('Nahradit rozepsaný text úplným vzorem Chytrá pěna?'))return;
       input.value=PURContractTemplate.outline;input.focus();return;
     }
     if (a==='contract-a4-edit' && office && rec?.phase===1 && !rec.cancelled) { by('editContract')?.scrollIntoView({block:'start'}); by('f-billing')?.focus(); return; }
@@ -2726,7 +2746,7 @@ function purLifecycle(record, payment, readiness, flags={}) {
     if (a === 'jump-work' || a === 'jump-contract' || a === 'edit-scope') {
       const target = by(a === 'jump-work' ? 'work' : a === 'jump-contract' ? 'officeContract' : 'workNotes');
       if (target) {
-        const tab=target.closest('.purJobPanel');if(tab) [...by('stage').querySelectorAll('.purJobJump a')].find(el=>el.dataset.tab===tab.dataset.jobPanel)?.click();
+        const tab=target.closest('.purJobPanel');if(tab) [...by('stage').querySelectorAll('.purJobJump [data-tab]')].find(el=>el.dataset.tab===tab.dataset.jobPanel)?.click();
         const parent = target.closest('details');
         if (parent) parent.open = true;
         if (a === 'edit-scope') target.open = true;
@@ -2839,7 +2859,7 @@ function purLifecycle(record, payment, readiness, flags={}) {
       for (const key of ['done', 'depth', 'workDate']) if (by('f-' + key)) by('f-' + key).value = rec.form[key];
       const badge = by('stage').querySelector('.titlebar .state');
       if (badge) { badge.textContent = stateName(rec); badge.className = 'state ' + PUROrders.stateStyle(rec); }
-      if (by('nextJobAction')) by('nextJobAction').innerHTML = nextJobAction();
+      if (by('nextJobAction')) by('nextJobAction').innerHTML = office?'':nextJobAction();
       live();
       return;
     }
@@ -2866,7 +2886,7 @@ function purLifecycle(record, payment, readiness, flags={}) {
       by('f-delivery').value = rec.form.delivery = el.value;
     const badge = by('stage').querySelector('.titlebar .state');
     if (badge) { badge.textContent = stateName(rec); badge.className = 'state ' + PUROrders.stateStyle(rec); }
-    if (by('nextJobAction')) by('nextJobAction').innerHTML = nextJobAction();
+    if (by('nextJobAction')) by('nextJobAction').innerHTML = office?'':nextJobAction();
     save();
     if (k === 'outcome') {
       render(false);

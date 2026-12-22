@@ -1,0 +1,3 @@
+# JOB WORKFLOW PRO – PUR Thermovan 2.4.2
+Samostatná aktualizace nad CONTRACT A4 EDITOR PRO FULL TEMPLATE. Překryjte soubory projektu, spusťte npm ci, npm test a npm run build, poté ověřte na testovacím Renderu. Poštovní moduly se nemění. Nové závislosti ani migrace dat nejsou nutné.
+Osm etap, trvalá navigace, archiv v hlavičce, společná evidence plateb přesouvaná mezi zálohou a vyúčtováním. Zachován existující smluvní editor. Fakturace a další nové datové modely nejsou součástí této změny. Prohlížečové ověření neprovedeno; úplné odstranění duplicit a všechny návaznosti nejsou potvrzeny. Výsledky cílených testů viz JOB-WORKFLOW-TESTS.log.

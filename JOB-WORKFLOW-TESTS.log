@@ -1,0 +1,256 @@
+$ node --check js/orders.js
+exit=0
+
+$ npm run build
+exit=0
+
+> pur-kalkulacka@2.0.0 build
+> node sites/build.mjs . dist/worker.mjs
+
+PUR Worker: [33m38[39m assets, [33m2817588[39m bytes
+
+$ node --test tests/job-workflow-pro.test.cjs tests/contract-a4-editor.test.cjs tests/contract-a4-pro.test.cjs tests/contract-full-template.test.cjs tests/contract-preparation-fix.test.cjs tests/customer-contacts.test.cjs tests/payments-readiness.test.cjs tests/settlement-management.test.cjs
+exit=1
+[32m✔ A4 view uses PDF document data, safely escapes content and refreshes [90m(15.984163ms)[39m[39m
+[32m✔ editor has save and edit actions and detects unsaved template changes [90m(3.998361ms)[39m[39m
+[31m✖ draft only, shared PDF and persistence guards wired [90m(6.695429ms)[39m[39m
+[32m✔ brand and sample outline are valid and contain dynamic rather than historic values [90m(5.005689ms)[39m[39m
+[32m✔ DOCX exports a ZIP with sample values escaped and a raster logo [90m(34.804615ms)[39m[39m
+[32m✔ PRO actions use same snapshot, signed guard, local importer and archive commit [90m(0.919964ms)[39m[39m
+[32m✔ full original text, nine articles and both appendices replace outline [90m(1.508068ms)[39m[39m
+[32m✔ new contract uses complete default, custom text survives and variables expand [90m(2.967863ms)[39m[39m
+[32m✔ imported mail is excluded from contractual contacts but source remains intact [90m(2.017065ms)[39m[39m
+[32m✔ legacy contact and explicit empty fields [90m(2.402716ms)[39m[39m
+[32m✔ summary and generated document use filtered contacts and optional version does not produce false [90m(6.420169ms)[39m[39m
+[32m✔ legacy contact migration separates only clear channels, preserves its text and keeps quote content equivalent [90m(28.138075ms)[39m[39m
+[32m✔ ambiguous legacy contacts and extra instructions survive without selecting or inventing a phone or email [90m(11.515865ms)[39m[39m
+[32m✔ explicit clearing survives synchronization, backup, reload and contact links without reviving old channels [90m(9.090783ms)[39m[39m
+[32m✔ loading and saving an issued legacy concept keeps it archived and leaves its history and PDF untouched [90m(68.466735ms)[39m[39m
+[32m✔ structured contacts reach offer HTML, PDF data and an independent job snapshot without changing prices [90m(11.112066ms)[39m[39m
+[32m✔ a duplicate clears every customer contact field while a revision preserves the selected source [90m(4.869816ms)[39m[39m
+[32m✔ the applicator projection retains separated contacts and the legacy fallback [90m(19.696168ms)[39m[39m
+[32m✔ new version display metadata uses V while previously stored PDF metadata is not rewritten [90m(46.377244ms)[39m[39m
+[32m✔ osm jedinečných etap [90m(0.857844ms)[39m[39m
+[32m✔ stav zálohy a předání [90m(1.831052ms)[39m[39m
+[32m✔ samostatné panely a jediná evidence plateb [90m(1.695994ms)[39m[39m
+[32m✔ partial payments, cents and reversals [90m(1.424249ms)[39m[39m
+[32m✔ reject invalid amounts and dates [90m(0.479259ms)[39m[39m
+[32m✔ readiness and payment status change without modifying job phase [90m(0.50384ms)[39m[39m
+[32m✔ missing price is unknown not zero [90m(0.205256ms)[39m[39m
+[32m✔ only approved extras affect settlement and balance; original totals stay unchanged [90m(1.241946ms)[39m[39m
+[32m✔ unknown costs and zero costs differ; invalid extras rejected [90m(2.640396ms)[39m[39m
+[32m✔ dashboard excludes cancelled jobs and counts offer series once [90m(0.928531ms)[39m[39m
+[34mℹ tests 29[39m
+[34mℹ suites 0[39m
+[34mℹ pass 28[39m
+[34mℹ fail 1[39m
+[34mℹ cancelled 0[39m
+[34mℹ skipped 0[39m
+[34mℹ todo 0[39m
+[34mℹ duration_ms 2712.642064[39m
+
+[31m✖ failing tests:[39m
+
+test at tests/contract-a4-editor.test.cjs:7:1
+[31m✖ draft only, shared PDF and persistence guards wired [90m(6.695429ms)[39m[39m
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /rec\.phase===1 && !rec\.cancelled \? 'Smlouva'/. Input:
+  
+  '// Job editor for the existing PUR calculator. The closed-over calculator state is only read at intake.\n' +
+    '(() => {\n' +
+    "  'use strict';\n" +
+    "  const host = document.getElementById('ordersRoot');\n" +
+    "  const root = host.attachShadow({ mode: 'open' });\n" +
+    "  const demo = document.documentElement.hasAttribute('data-example');\n" +
+    "  const protectedView = document.documentElement.hasAttribute('data-protected');\n" +
+    "  const fieldId = document.documentElement.dataset.field || '';\n" +
+    "  const staff = JSON.parse(decodeURIComponent(document.documentElement.dataset.crew || '[]'));\n" +
+    '  const clientView = () => !fieldId && clientMode;\n' +
+    "  const applicatorDemo = document.documentElement.dataset.example === 'applicator';\n" +
+    "  const salesDemo = document.documentElement.dataset.example === 'sales';\n" +
+    '  const calendarDemo = applicatorDemo || salesDemo;\n' +
+    "  const evidenceEnabled = document.documentElement.hasAttribute('data-evidence') && !demo;\n" +
+    "  const embedded = document.getElementById('orderTheme');\n" +
+    '  root.innerHTML = `${embedded ? \'<style>\' + embedded.textContent + \'</style>\' : \'<link rel="stylesheet" href="./jobs.css">\'}\n' +
+    '<header class="top"><div class="topinner">\n' +
+    '<div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M2 10 16 3 30 10 16 17Z" fill="currentColor"/><path d="m2 16 14 7 14-7M2 22l14 7 14-7"/></svg><b>PUR</b><span id="orderArea">Zakázky</span></div>\n' +
+    ' <nav class="topend" aria-label="Hlavní navigace">${applicatorDemo || fieldId ? \'\' : \'<button class="button ghost" type="button" data-act="quote">Kalkulačka</button><button class="button ghost" type="button" data-act="jobs-home" id="registerBtn">Zakázky</button>\'}<button class="button ghost" type="button" data-act="list" id="listBtn">Kalendář</button>${fieldId ? \'<form method="post" action="/logout"><button type="submit" class="button ghost">Odhlásit</button></form>\' : \'\'}</nav></div></header>\n' +
+    '<main id="stage"></main><span id="local" hidden></span>\n' +
+    '<dialog id="sheet" aria-labelledby="modalHeading"><div id="modal"></div></dialog>`;\n' +
+    '  const by = (id) => root.getElementById(id);\n' +
+    "  const sheet = by('sheet');\n" +
+    "  const wideCalendar = window.matchMedia('(min-width: 1041px)');\n" +
+    "  const demoDatabase = applicatorDemo ? 'pur-vzor-aplikator-1' : salesDemo ? 'pur-vzor-obchod-1' : 'pur-vzor-zakazky-1';\n" +
+    "  const backupContext = typeof PURBackup !== 'undefined' ? PURBackup.context() : null;\n" +
+    "  const db = PUROrders.repository(fieldId ? 'pur-vyjezdy-' + fieldId : demo ? demoDatabase : 'pur-zakazky-1');\n" +
+    '  let data = { cases: [] },\n' +
+    '    rec,\n' +
+    '    office = false,\n' +
+    '    workerCalendar = Boolean(fieldId || applicatorDemo),\n' +
+    '    calendarDate,\n' +
+    '    calendarMode,\n' +
+    '    showAllJobs = !workerCalendar && !calendarDemo,\n' +
+    '    inkReady = false,\n' +
+    '    working = false,\n' +
+    '    uploading = false,\n' +
+    '    inkPad,\n' +
+    "    currentPreview = '',\n" +
+    '    contractReview = null,\n' +
+    '    contractClosure = null,\n' +
+    '    mailDraft,\n' +
+    '    evidencePreview;\n' +
+    '  let chain = Promise.resolve(),\n' +
+    '    saveError = null,\n' +
+    '    localWrites = 0;\n' +
+    '  const jobSaveStates = new Map();\n' +
+    '  const photoUrls = new Set();\n' +
+    '  let photoGeneration = 0;\n' +
+    '  const calendarEvidence = new Map();\n' +
+    '  const e = (value) =>\n' +
+    "    String(value ?? '').replace(\n" +
+    `      /[<>"'&]/g,\n` +
+    `      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]\n` +
+    '    );\n' +
+    "  const n = (x, digits = 2) => Number(x).toLocaleString('cs-CZ', { maximumFractionDigits: digits });\n" +
+    "  const val = (t) => (t == null || String(t).trim() === '' ? NaN : Number(String(t).replace(',', '.')));\n" +
+    '  const cash = (x) =>\n' +
+    "    Number(x).toLocaleString('cs-CZ', {\n" +
+    '      minimumFractionDigits: Number.isInteger(x) ? 0 : 2,\n' +
+    '      maximumFractionDigits: 2,\n' +
+    "    }) + ' Kč';\n" +
+    "  const day = (d) => (d ? d.split('-').reverse().join('. ') : '—');\n" +
+    '  const legacyTerm = (f) => join([\n' +
+    "    f.from ? 'Zahájení ' + day(f.from) + (f.time ? ' od ' + f.time : '') : '',\n" +
+    "    f.to ? 'dokončení do ' + day(f.to) : '',\n" +
+    '  ]);\n' +
+    '  const localDate = () => {\n' +
+    '    const t = new Date();\n' +
+    '    return new Date(t - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10);\n' +
+    '  };\n' +
+    "  const dateAt = (date) => new Date(date + 'T12:00:00Z');\n" +
+    '  const offerIssuedDate = (c = rec) => {\n' +
+    '    const source = c.input?.job?.date;\n' +
+    "    if (/^\\d{4}-\\d{2}-\\d{2}$/.test(source || '')) return source;\n" +
+    "    const printed = String(c.s.issued || '').match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})$/);\n" +
+    "    return printed ? printed[3] + '-' + printed[2].padStart(2, '0') + '-' + printed[1].padStart(2, '0') : '';\n" +
+    '  };\n' +
+    '  const offsetDate = (date, offset) => {\n' +
+    '    const time = dateAt(date);\n' +
+    '    time.setUTCDate(time.getUTCDate() + offset);\n' +
+    '    return time.toISOString().slice(0, 10);\n' +
+    '  };\n' +
+    '  const firstDayOfWeek = (date) => offsetDate(date, -((dateAt(date).getUTCDay() + 6) % 7));\n' +
+    "  const firstDayOfMonth = (date) => date.slice(0, 7) + '-01';\n" +
+    '  const offsetMonth = (date, offset) => {\n' +
+    '    const time = dateAt(firstDayOfMonth(date));\n' +
+    '    time.setUTCMonth(time.getUTCMonth() + offset);\n' +
+    '    return time.toISOString().slice(0, 10);\n' +
+    '  };\n' +
+    "  const showMonth = () => (calendarMode ?? (wideCalendar.matches ? 'month' : 'week')) === 'month';\n" +
+    "  const monthDate = new Intl.DateTimeFormat('cs-CZ', { month: 'long', year: 'numeric', timeZone: 'UTC' });\n" +
+    "  const shortDate = new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'numeric', timeZone: 'UTC' });\n" +
+    "  const weekday = new Intl.DateTimeFormat('cs-CZ', { weekday: 'short', timeZone: 'UTC' });\n" +
+    "  const join = (xs) => xs.filter((x) => x != null && String(x).trim()).join(' · ');\n" +
+    '  const icon = (name, size = 18) => {\n' +
+    '    const paths = {\n' +
+    "      check: 'M5 12l4 4L19 6',\n" +
+    "      back: 'M19 12H5m7-7-7 7 7 7',\n" +
+    "      next: 'M5 12h14m-7-7 7 7-7 7',\n" +
+    "      info: 'M12 11v6M12 7v.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',\n" +
+    "      document: 'M5 3h10l4 4v14H5zM14 3v6h5M8 13h8M8 17h6',\n" +
+    "      box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10M8 5l9 4',\n" +
+    "      date: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M7 3v5M17 3v5M3 11h18M7 15h2M13 15h3',\n" +
+    "      edit: 'M4 20l5-1L21 7 17 3 5 15zM14 6l4 4M13 20h8',\n" +
+    "      file: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',\n" +
+    "      lock: 'M6 10h12v10H6zM8 10V7a4 4 0 0 1 8 0v3M12 14v2',\n" +
+    "      list: 'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11',\n" +
+    "      money: 'M3 6h18v13H3zM3 10h18M7 15h3',\n" +
+    "      pen: 'M4 16l-1 5 5-1L20 8l-4-4zM14 6l4 4M10 21h11',\n" +
+    '      people:\n' +
+    "        'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0M16 4a3.5 3.5 0 0 1 0 7m2 3a5 5 0 0 1 4 5v2',\n" +
+    "      layer: 'M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4',\n" +
+    "      phone: 'M5 3h4l2 5-3 2a14 14 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2',\n" +
+    "      map: 'M21 3 3 10l7 3 3 8zM10 13l11-10',\n" +
+    '    };\n' +
+    '    return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name] || paths.info}"/></svg>`;\n' +
+    '  };\n' +
+    "  const btn = (action, text, cls = 'secondary', ic = '') =>\n" +
+    '    `<button type="button" class="button ${cls}" data-act="${action}">${ic ? icon(ic, 17) : \'\'}${text}</button>`;\n' +
+    '  const row = (k, v) => `<div class="line"><span>${e(k)}</span><b>${e(v)}</b></div>`;\n' +
+    "  const title = (name, ic, right = '') =>\n" +
+    '    `<div class="cardhead"><h2>${icon(ic, 19)}${e(name)}</h2>${right}</div>`;\n' +
+    "  const card = (name, ic, body, right = '') =>\n" +
+    '    `<section class="card">${title(name, ic, right)}<div class="pad">${body}</div></section>`;\n' +
+    '  const note = (name, txt, warn = false) =>\n' +
+    '    `<div class="tips${warn ? \' warn\' : \'\'}">${icon(warn ? \'info\' : \'lock\', 17)}<div><b>${e(name)}</b>${e(txt)}</div></div>`;\n' +
+    '\n' +
+    '  const stateName = (c) =>\n' +
+    '    c.cancelled\n' +
+    "      ? 'Zrušeno'\n" +
+    '      : c.phase === 1\n' +
+    "        ? 'Návrh smlouvy'\n" +
+    '        : c.phase === 2\n' +
+    '          ? c.form.workDate || c.form.done || c.form.cycles || c.form.packs\n' +
+    "            ? 'V realizaci'\n" +
+    '            : isScheduled(c)\n' +
+    "              ? 'Naplánováno'\n" +
+    "              : 'Bez termínu'\n" +
+    '          : c.phase === 3\n' +
+    "            ? 'Čeká na předání'\n" +
+    "            : c.form.outcome === 'refused'\n" +
+    "              ? 'Nepřevzato'\n" +
+    "              : c.form.outcome === 'defect'\n" +
+    "                ? 'Převzato s výhradami'\n" +
+    "                : 'Předáno';\n" +
+    '  const qty = (s, x = s.qty) =>\n' +
+    '    n(x, 3) +\n' +
+    "    ' ' +\n" +
+    "    (s.u === 'cyklů'\n" +
+    "      ? { one: 'cyklus', few: 'cykly', other: 'cyklů', many: 'cyklu' }[\n" +
+    "          new Intl.PluralRules('cs-CZ').select(Number(x))\n" +
+    '        ]\n' +
+    '      : s.u);\n' +
+    '  const signedOff = () => rec.phase === 4;\n' +
+    '  const scopeConfirmed = () => PUROrders.confirmedScope(rec);\n' +
+    "  const statementLabel = 'Vyjádření zákazníka';\n" +
+    '  const labelFor = (k) =>\n' +
+    "    ({ clean: 'Převzato bez výhrad', defect: 'Převzato s výhradami', refused: 'Nepřevzato' })[k] ||\n" +
+    "    'Nevybráno';\n" +
+    '\n' +
+    '  function currentSaveState() {\n' +
+    '    if (!rec) return null;\n' +
+    "    const selectedFile = [...by('stage').querySelectorAll('input[type=file]')].some(input => input.files?.length);\n" +
+    '    if (selectedFile && !saveError) return {\n' +
+    "      state: uploading ? 'pending' : 'error', retry: false,\n" +
+    "      message: uploading ? 'Ukládám přílohu…' : 'Vybraný soubor není uložený. Zkuste přiložení znovu.',\n" +
+    '    };\n' +
+    '    return jobSaveStates.get(rec.id) || (!evidenceEnabled\n' +
+    "      ? { state: 'saved', message: 'Uloženo v tomto zařízení' }\n" +
+    '      : rec.evidence?.localVersion === rec.version\n' +
+    "        ? { state: 'saved', message: 'Uloženo ve firmě' }\n" +
+    "        : { state: 'pending', message: 'Čeká na uložení ve firmě' });\n" +
+    '  }\n' +
+    '  function updateRecordStatus() {\n' +
+    "    const target = by('recordSaveMessage'), current = currentSaveState();\n" +
+    '    if (host.hidden || !target || !current) return;\n' +
+    "    target.textContent = current.state === 'saved' ? '✓ Uloženo' : current.message;\n" +
+    '    target.title = current.message;\n' +
+    "    target.setAttribute('aria-label', current.message);\n" +
+    "    by('recordSaveLine').dataset.state = current.state;\n" +
+    "    by('recordRetry').textContent = current.state==='conflict'&&office?'Porovnat verze':'Zopakovat uložení';\n" +
+    "    by('recordRetry').hidden = current.retry === false || !['error', 'conflict'].includes(current.state);\n" +
+    '    window.dispatchEvent(new C'... 172819 more characters
+  
+      at TestContext.<anonymous> [90m(/mnt/data/work_thermovan/[39mtests/contract-a4-editor.test.cjs:7:274[90m)[39m
+  [90m    at Test.runInAsyncScope (node:async_hooks:227:14)[39m
+  [90m    at Test.run (node:internal/test_runner/test:1402:25)[39m
+  [90m    at Test.processPendingSubtests (node:internal/test_runner/test:974:18)[39m
+  [90m    at Test.postRun (node:internal/test_runner/test:1542:19)[39m
+  [90m    at Test.run (node:internal/test_runner/test:1467:12)[39m
+  [90m    at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)[39m {
+    generatedMessage: [33mtrue[39m,
+    code: [32m'ERR_ASSERTION'[39m,
+    actual: [32m'// Job editor for the existing PUR calculator. The closed-over calculator state is only read at intake.\n(() => {\n  \'use strict\';\n  const host = document.getElementById(\'ordersRoot\');\n  const root = host.attachShadow({ mode: \'open\' });\n  const demo = document.documentElement.hasAttribute(\'data-example\');\n  const protectedView = document.documentElement.hasAttribute(\'data-protected\');\n  const fieldId = document.documentElement.dataset.field || \'\';\n  const staff = JSON.parse(decodeURIComponent(document.documentElement.dataset.crew || \'[]\'));\n  const clientView = () => !fieldId && clientMode;\n  const applicatorDemo = document.documentElement.dataset.example === \'applicator\';\n  const salesDemo = document.documentElement.dataset.example === \'sales\';\n  const calendarDemo = applicatorDemo || salesDemo;\n  const evidenceEnabled = document.documentElement.hasAttribute(\'data-evidence\') && !demo;\n  const embedded = document.getElementById(\'orderTheme\');\n  root.innerHTML = `${embedded ? \'<style>\' + embedded.textContent + \'</style>\' : \'<link rel="stylesheet" href="./jobs.css">\'}\n<header class="top"><div class="topinner">\n<div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M2 10 16 3 30 10 16 17Z" fill="currentColor"/><path d="m2 16 14 7 14-7M2 22l14 7 14-7"/></svg><b>PUR</b><span id="orderArea">Zakázky</span></div>\n <nav class="topend" aria-label="Hlavní navigace">${applicatorDemo || fieldId ? \'\' : \'<button class="button ghost" type="button" data-act="quote">Kalkulačka</button><button class="button ghost" type="button" data-act="jobs-home" id="registerBtn">Zakázky</button>\'}<button class="button ghost" type="button" data-act="list" id="listBtn">Kalendář</button>${fieldId ? \'<form method="post" action="/logout"><button type="submit" class="button ghost">Odhlásit</button></form>\' : \'\'}</nav></div></header>\n<main id="stage"></main><span id="local" hidden></span>\n<dialog id="sheet" aria-labelledby="modalHeading"><div id="modal"></div></dialog>`;\n  const by = (id) => root.getElementById(id);\n  const sheet = by(\'sheet\');\n  const wideCalendar = window.matchMedia(\'(min-width: 1041px)\');\n  const demoDatabase = applicatorDemo ? \'pur-vzor-aplikator-1\' : salesDemo ? \'pur-vzor-obchod-1\' : \'pur-vzor-zakazky-1\';\n  const backupContext = typeof PURBackup !== \'undefined\' ? PURBackup.context() : null;\n  const db = PUROrders.repository(fieldId ? \'pur-vyjezdy-\' + fieldId : demo ? demoDatabase : \'pur-zakazky-1\');\n  let data = { cases: [] },\n    rec,\n    office = false,\n    workerCalendar = Boolean(fieldId || applicatorDemo),\n    calendarDate,\n    calendarMode,\n    showAllJobs = !workerCalendar && !calendarDemo,\n    inkReady = false,\n    working = false,\n    uploading = false,\n    inkPad,\n    currentPreview = \'\',\n    contractReview = null,\n    contractClosure = null,\n    mailDraft,\n    evidencePreview;\n  let chain = Promise.resolve(),\n    saveError = null,\n    localWrites = 0;\n  const jobSaveStates = new Map();\n  const photoUrls = new Set();\n  let photoGeneration = 0;\n  const calendarEvidence = new Map();\n  const e = (value) =>\n    String(value ?? \'\').replace(\n      /[<>"\'&]/g,\n      (c) => ({ \'&\': \'&amp;\', \'<\': \'&lt;\', \'>\': \'&gt;\', \'"\': \'&quot;\', "\'": \'&#39;\' })[c]\n    );\n  const n = (x, digits = 2) => Number(x).toLocaleString(\'cs-CZ\', { maximumFractionDigits: digits });\n  const val = (t) => (t == null || String(t).trim() === \'\' ? NaN : Number(String(t).replace(\',\', \'.\')));\n  const cash = (x) =>\n    Number(x).toLocaleString(\'cs-CZ\', {\n      minimumFractionDigits: Number.isInteger(x) ? 0 : 2,\n      maximumFractionDigits: 2,\n    }) + \' Kč\';\n  const day = (d) => (d ? d.split(\'-\').reverse().join(\'. \') : \'—\');\n  const legacyTerm = (f) => join([\n    f.from ? \'Zahájení \' + day(f.from) + (f.time ? \' od \' + f.time : \'\') : \'\',\n    f.to ? \'dokončení do \' + day(f.to) : \'\',\n  ]);\n  const localDate = () => {\n    const t = new Date();\n    return new Date(t - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10);\n  };\n  const dateAt = (date) => new Date(date + \'T12:00:00Z\');\n  const offerIssuedDate = (c = rec) => {\n    const source = c.input?.job?.date;\n    if (/^\\d{4}-\\d{2}-\\d{2}$/.test(source || \'\')) return source;\n    const printed = String(c.s.issued || \'\').match(/^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})$/);\n    return printed ? printed[3] + \'-\' + printed[2].padStart(2, \'0\') + \'-\' + printed[1].padStart(2, \'0\') : \'\';\n  };\n  const offsetDate = (date, offset) => {\n    const time = dateAt(date);\n    time.setUTCDate(time.getUTCDate() + offset);\n    return time.toISOString().slice(0, 10);\n  };\n  const firstDayOfWeek = (date) => offsetDate(date, -((dateAt(date).getUTCDay() + 6) % 7));\n  const firstDayOfMonth = (date) => date.slice(0, 7) + \'-01\';\n  const offsetMonth = (date, offset) => {\n    const time = dateAt(firstDayOfMonth(date));\n    time.setUTCMonth(time.getUTCMonth() + offset);\n    return time.toISOString().slice(0, 10);\n  };\n  const showMonth = () => (calendarMode ?? (wideCalendar.matches ? \'month\' : \'week\')) === \'month\';\n  const monthDate = new Intl.DateTimeFormat(\'cs-CZ\', { month: \'long\', year: \'numeric\', timeZone: \'UTC\' });\n  const shortDate = new Intl.DateTimeFormat(\'cs-CZ\', { day: \'numeric\', month: \'numeric\', timeZone: \'UTC\' });\n  const weekday = new Intl.DateTimeFormat(\'cs-CZ\', { weekday: \'short\', timeZone: \'UTC\' });\n  const join = (xs) => xs.filter((x) => x != null && String(x).trim()).join(\' · \');\n  const icon = (name, size = 18) => {\n    const paths = {\n      check: \'M5 12l4 4L19 6\',\n      back: \'M19 12H5m7-7-7 7 7 7\',\n      next: \'M5 12h14m-7-7 7 7-7 7\',\n      info: \'M12 11v6M12 7v.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0\',\n      document: \'M5 3h10l4 4v14H5zM14 3v6h5M8 13h8M8 17h6\',\n      box: \'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10M8 5l9 4\',\n      date: \'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M7 3v5M17 3v5M3 11h18M7 15h2M13 15h3\',\n      edit: \'M4 20l5-1L21 7 17 3 5 15zM14 6l4 4M13 20h8\',\n      file: \'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5\',\n      lock: \'M6 10h12v10H6zM8 10V7a4 4 0 0 1 8 0v3M12 14v2\',\n      list: \'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11\',\n      money: \'M3 6h18v13H3zM3 10h18M7 15h3\',\n      pen: \'M4 16l-1 5 5-1L20 8l-4-4zM14 6l4 4M10 21h11\',\n      people:\n        \'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0M16 4a3.5 3.5 0 0 1 0 7m2 3a5 5 0 0 1 4 5v2\',\n      layer: \'M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4\',\n      phone: \'M5 3h4l2 5-3 2a14 14 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2\',\n      map: \'M21 3 3 10l7 3 3 8zM10 13l11-10\',\n    };\n    return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name] || paths.info}"/></svg>`;\n  };\n  const btn = (action, text, cls = \'secondary\', ic = \'\') =>\n    `<button type="button" class="button ${cls}" data-act="${action}">${ic ? icon(ic, 17) : \'\'}${text}</button>`;\n  const row = (k, v) => `<div class="line"><span>${e(k)}</span><b>${e(v)}</b></div>`;\n  const title = (name, ic, right = \'\') =>\n    `<div class="cardhead"><h2>${icon(ic, 19)}${e(name)}</h2>${right}</div>`;\n  const card = (name, ic, body, right = \'\') =>\n    `<section class="card">${title(name, ic, right)}<div class="pad">${body}</div></section>`;\n  const note = (name, txt, warn = false) =>\n    `<div class="tips${warn ? \' warn\' : \'\'}">${icon(warn ? \'info\' : \'lock\', 17)}<div><b>${e(name)}</b>${e(txt)}</div></div>`;\n\n  const stateName = (c) =>\n    c.cancelled\n      ? \'Zrušeno\'\n      : c.phase === 1\n        ? \'Návrh smlouvy\'\n        : c.phase === 2\n          ? c.form.workDate || c.form.done || c.form.cycles || c.form.packs\n            ? \'V realizaci\'\n            : isScheduled(c)\n              ? \'Naplánováno\'\n              : \'Bez termínu\'\n          : c.phase === 3\n            ? \'Čeká na předání\'\n            : c.form.outcome === \'refused\'\n              ? \'Nepřevzato\'\n              : c.form.outcome === \'defect\'\n                ? \'Převzato s výhradami\'\n                : \'Předáno\';\n  const qty = (s, x = s.qty) =>\n    n(x, 3) +\n    \' \' +\n    (s.u === \'cyklů\'\n      ? { one: \'cyklus\', few: \'cykly\', other: \'cyklů\', many: \'cyklu\' }[\n          new Intl.PluralRules(\'cs-CZ\').select(Number(x))\n        ]\n      : s.u);\n  const signedOff = () => rec.phase === 4;\n  const scopeConfirmed = () => PUROrders.confirmedScope(rec);\n  const statementLabel = \'Vyjádření zákazníka\';\n  const labelFor = (k) =>\n    ({ clean: \'Převzato bez výhrad\', defect: \'Převzato s výhradami\', refused: \'Nepřevzato\' })[k] ||\n    \'Nevybráno\';\n\n  function currentSaveState() {\n    if (!rec) return null;\n    const selectedFile = [...by(\'stage\').querySelectorAll(\'input[type=file]\')].some(input => input.files?.length);\n    if (selectedFile && !saveError) return {\n      state: uploading ? \'pending\' : \'error\', retry: false,\n      message: uploading ? \'Ukládám přílohu…\' : \'Vybraný soubor není uložený. Zkuste přiložení znovu.\',\n    };\n    return jobSaveStates.get(rec.id) || (!evidenceEnabled\n      ? { state: \'saved\', message: \'Uloženo v tomto zařízení\' }\n      : rec.evidence?.localVersion === rec.version\n        ? { state: \'saved\', message: \'Uloženo ve firmě\' }\n        : { state: \'pending\', message: \'Čeká na uložení ve firmě\' });\n  }\n  function updateRecordStatus() {\n    const target = by(\'recordSaveMessage\'), current = currentSaveState();\n    if (host.hidden || !target || !current) return;\n    target.textContent = current.state === \'saved\' ? \'✓ Uloženo\' : current.message;\n    target.title = current.message;\n    target.setAttribute(\'aria-label\', current.message);\n    by(\'recordSaveLine\').dataset.state = current.state;\n    by(\'recordRetry\').textContent = current.state===\'conflict\'&&office?\'Porovnat verze\':\'Zopakovat uložení\';\n    by(\'recordRetry\').hidden = current.retry === false || ![\'error\', \'conflict\'].includes(current.state);\n    window.dispatchEvent(new C'[39m... 172819 more characters,
+    expected: [31m/rec\.phase===1 && !rec\.cancelled \? 'Smlouva'/[39m,
+    operator: [32m'match'[39m,
+    diff: [32m'simple'[39m
+  }
