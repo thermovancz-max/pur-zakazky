@@ -3,7 +3,7 @@ import {businessMail,directory} from './mail/business.mjs';
 import {businessPage,businessScript} from './mail/business-ui.mjs';
 import {composeAction} from './mail/compose.mjs';
 import {composePage,composeScript} from './mail/compose-ui.mjs';
-import {mailboxAttachment,mailbox,mailboxLabels,mailboxAction,clientPage,clientScript} from './mail/client.mjs';
+import {mailboxContent,mailboxAttachment,mailbox,mailboxLabels,mailboxAction,clientPage,clientScript} from './mail/client.mjs';
 import {microsoftOAuth,microsoftInbox} from './mail/microsoft.mjs';
 import {msPage,msScript} from './mail/microsoft-ui.mjs';
 import {offerMail} from './mail/offer-mail.mjs';
@@ -368,12 +368,13 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         if(req.method!=='GET')return send(405);
         try{const index=url.searchParams.get('index');if(!/^\d{1,2}$/.test(index||''))return send(400);const file=await mailboxAttachment({oauth:gmailOAuth,id:url.searchParams.get('id'),index:Number(index)});return send(200,file.data,{'Cache-Control':'no-store','Content-Type':'application/octet-stream','Content-Disposition':"attachment; filename=download; filename*=UTF-8''"+encodeURIComponent(file.name).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16))});}catch{return send(400);}
       }
-      if (['/mail-client','/mail-client.js','/api/mail/client','/api/mail/client/labels','/api/mail/client/action'].includes(url.pathname)) {
+      if (['/mail-client','/mail-client.js','/api/mail/client','/api/mail/client/labels','/api/mail/client/action','/api/mail/client/content'].includes(url.pathname)) {
         if (!session && url.pathname==='/mail-client' && req.method==='GET') return send(303,'',{Location:'/', 'Cache-Control':'no-store'});
         if (!session || session.workerId || !gmailOAuth) return send(403);
         const headers={'Cache-Control':'no-store'};
         if(url.pathname==='/api/mail/client/action'){if(!post)return send(405);try{const body=await bodyOf(req,16384);if(!body)return send(413);const {ids,action,label}=JSON.parse(body.toString());const data=await mailboxAction({oauth:gmailOAuth,ids,action,label});return send(200,JSON.stringify(data),{...headers,'Content-Type':'application/json'});}catch{return send(400,'',headers);}}
         if (req.method !== 'GET') return send(405);
+        if(url.pathname==='/api/mail/client/content'){try{return send(200,JSON.stringify(await mailboxContent({oauth:gmailOAuth,id:url.searchParams.get('id')})),{...headers,'Content-Type':'application/json'});}catch{return send(400,'',headers);}}
         if(url.pathname==='/api/mail/client/labels'){try{return send(200,JSON.stringify(await mailboxLabels({oauth:gmailOAuth})),{...headers,'Content-Type':'application/json'});}catch{return send(400,'',headers);}}
         if(url.pathname==='/mail-client'){let cacheKey='';try{const identity=await gmailOAuth.cacheIdentity();if(identity)cacheKey=tokenDigest('mail-cache-v1:'+id+':'+identity);}catch{} return send(200,clientPage.replace(/<header>[\s\S]*?<\/header>/,mailHeader()).replace('<meta charset="utf-8">','<meta charset="utf-8"><meta name="pur-mail-cache" content="'+cacheKey+'">'),{...headers,'Content-Type':'text/html; charset=utf-8'});
         }

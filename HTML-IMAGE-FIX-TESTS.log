@@ -1,0 +1,23 @@
+Nový test: 1 úspěšný, simulované Gmail API.
+Build: úspěšný.
+Úplná sada: ℹ tests 261, ℹ pass 227, ℹ fail 34, ℹ skipped 0
+Některé testy selhaly, mimo jiné nedostupné závislosti a očekávání SameSite=Strict místo Lax. Úplný výpis není distribuován kvůli testovacím session cookies.
+Syntaxe tří změněných modulů: úspěšná.
+Prohlížečové testy neprovedeny.
+
+Doplnění UI: syntaxe obou modulů a build úspěšné; cílené testy (statická kontrola a simulované API/DOM) návratový kód 0
+✔ nested MIME, attachment HTML and CID, invalid raster and SVG (146.848487ms)
+✔ unified tabs and single document picker (191.668705ms)
+✔ HTML body extraction excludes attachments and limits input (14.068635ms)
+✔ safe mail reconstruction blocks active content and remote images (5.806864ms)
+✔ client script compiles with list and HTML renderer (200.57559ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1372.093922
+
+Úplná sada nebyla po UI změně opakována.
