@@ -302,7 +302,7 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         sessions.delete(id);
         if (sessions.size >= 128) sessions.delete(sessions.keys().next().value);
         sessions.set(token, { end: now + lifetime * 1000, workerId: account?.id });
-        return redirect(token, lifetime, account ? '/aplikator' : '/');
+        return redirect(token, lifetime, account ? '/aplikator' : gmailOAuth ? '/mail-client' : '/');
       }
       if (url.pathname === '/mail-microsoft' || url.pathname === '/mail-microsoft.js' || url.pathname.startsWith('/api/mail/microsoft/')) {
         if(!msOAuth)return send(404);
@@ -369,6 +369,7 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
         try{const index=url.searchParams.get('index');if(!/^\d{1,2}$/.test(index||''))return send(400);const file=await mailboxAttachment({oauth:gmailOAuth,id:url.searchParams.get('id'),index:Number(index)});return send(200,file.data,{'Cache-Control':'no-store','Content-Type':'application/octet-stream','Content-Disposition':"attachment; filename=download; filename*=UTF-8''"+encodeURIComponent(file.name).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16))});}catch{return send(400);}
       }
       if (['/mail-client','/mail-client.js','/api/mail/client','/api/mail/client/labels','/api/mail/client/action'].includes(url.pathname)) {
+        if (!session && url.pathname==='/mail-client' && req.method==='GET') return send(303,'',{Location:'/', 'Cache-Control':'no-store'});
         if (!session || session.workerId || !gmailOAuth) return send(403);
         const headers={'Cache-Control':'no-store'};
         if(url.pathname==='/api/mail/client/action'){if(!post)return send(405);try{const body=await bodyOf(req,16384);if(!body)return send(413);const {ids,action,label}=JSON.parse(body.toString());const data=await mailboxAction({oauth:gmailOAuth,ids,action,label});return send(200,JSON.stringify(data),{...headers,'Content-Type':'application/json'});}catch{return send(400,'',headers);}}
@@ -481,7 +482,7 @@ export function preview(worker, { password, origin, mapKey, archive, applicators
           encodeURIComponent(JSON.stringify(applicators.map(({ id, name }) => ({ id, name })))) + '"' : '';
         const html = (await result.text())
           .replace('<html lang="cs">', '<html lang="cs" data-protected' + (archive ? ' data-evidence' : '') +
-            (archive?.workspace ? ' data-workspace' : '') + roster + '>')
+            (archive?.workspace ? ' data-workspace' : '') + (gmailOAuth && !session.workerId ? ' data-mail-start' : '') + roster + '>')
           .replace('<nav aria-label="Hlavní navigace">', '<nav aria-label="Hlavní navigace">'+(gmailOAuth ? '<a id="purMailNav" href="/mail-client">Pošta</a>' : ''))
           .replace('<!-- office-logout -->', (msOAuth ? '<a class="btn" href="/mail-microsoft">Microsoft 365</a>' : '') + (offersMail ? '<a class="btn" href="/mail-offers">Odeslat nabídku</a>' : '') + (inbox ? '<a class="btn" href="/mail-inbox">Poptávky z e-mailu</a>' : '') + (gmailOAuth ? '<a class="btn" href="/mail-settings">Nastavení e-mailu</a>' : '') + logout);
         const embeddedCalculator = url.pathname === '/' && url.searchParams.get('editor') === 'panel' && !!gmailOAuth && !!session && !session.workerId;

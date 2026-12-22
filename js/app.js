@@ -2425,7 +2425,7 @@ if(panelEditor){
   parent.postMessage({type:'pur-calculator-ready',ok:panelIntakeReady},location.origin);
 }
 if(location.search.includes('editor=mail') && !document.getElementById('purEditorDialog')) location.replace('/mail-client?return=1');
-if(document.getElementById('purMailNav') && !location.hash && !location.search) location.replace('/mail-client');
+// Default mail routing is performed before first paint by route-start.js.
 let clientFrom;
 try { clientFrom = window.sessionStorage?.getItem(clientTabKey); } catch { /* Storage is optional. */ }
 if (!panelEditor && tabNames.includes(clientFrom)) setClientMode(true, clientFrom);

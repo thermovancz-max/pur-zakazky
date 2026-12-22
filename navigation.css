@@ -286,3 +286,6 @@ nav:has(#uxOffers):has(#orderList) #uxOffer:not([aria-current="page"]){display:n
 html.purRouteLoading #workspace,html.purRouteLoading #workspaceHeader{visibility:hidden!important}html.purRouteLoading body{background:#f7f5ed}
 
 html[data-panel-editor] #uxTop{display:none!important}html[data-panel-editor] body{padding:0;margin:0;min-width:0}html[data-panel-editor] #workspaceHeader,html[data-panel-editor] #workspace{max-width:none;margin-inline:0}html[data-panel-editor] #workspace{padding:6px}html[data-panel-editor] #workspaceHeader .bar{position:static}html[data-panel-editor] #ordersRoot{display:none!important}
+
+html.purMailLoading body{visibility:hidden!important}
+body.pur-mail #uxTop .uxRow{max-width:none;margin:0;padding:0 12px;gap:14px;height:52px}

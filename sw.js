@@ -3,7 +3,7 @@
 const ROOT = new URL('./', self.location.href).href;
 const PREFIX = 'pur-pwa-' + encodeURIComponent(new URL(ROOT).pathname) + '-';
 // Change the release suffix whenever an app-shell file changes.
-const RELEASE = 'pur-thermovan-2-3-2';
+const RELEASE = 'pur-thermovan-2-4-2-desktop';
 const CACHE = PREFIX + RELEASE;
 const ASSETS = [
   './js/route-start.js', './navigation.css', './contract-template.css', './js/contract-template.js', './js/navigation.js',
@@ -77,6 +77,8 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || !request.url.startsWith(ROOT)) return;
   if (request.mode === 'navigate') {
+    const url = new URL(request.url);
+    if (url.pathname !== new URL(ROOT).pathname || url.search) return;
     event.respondWith((async () => {
       // Cache-first navigation matches the JS/CSS version installed together.
       const cache = await caches.open(CACHE);

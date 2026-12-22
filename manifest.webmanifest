@@ -1,9 +1,9 @@
 {
   "id": "./",
-  "name": "PUR – Kalkulačka zakázek",
+  "name": "PUR Thermovan",
   "short_name": "PUR",
   "lang": "cs",
-  "description": "Kalkulace PUR izolací a zákaznické nabídky",
+  "description": "Firemní poštovní a obchodní centrum PUR Thermovan",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
