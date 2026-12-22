@@ -1,0 +1,7 @@
+Dílčí oprava potvrzené chyby app.js:2427. Rozbalte, spusťte python apply-fix-04a.py CESTA_K_REPOZITARI nebo ručně nahraďte jediný řádek uvedený níže. Commit a spusťte GitHub Actions. Nemění data ani OAuth. Testy 6 izolovaných případů, nikoli celá regrese. SameSite a Gmail koš nejsou součástí této dílčí opravy.
+
+Původní:
+if(location.search.includes('editor=mail') && !document.getElementById('purEditorDialog')) location.replace('/mail-client?return=1');
+
+Nový:
+if(typeof location.search === 'string' && location.search && new URLSearchParams(location.search).get('editor') === 'mail' && !document.getElementById('purEditorDialog')) location.replace('/mail-client?return=1');
