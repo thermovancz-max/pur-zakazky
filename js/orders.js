@@ -289,7 +289,7 @@
     for(const el of detailBackdrop.querySelectorAll('[id]'))el.removeAttribute('id');
     if(!detailBackdrop.childElementCount)detailBackdrop.textContent='Zakázky';
     stage.before(detailBackdrop);detailWindow=document.createElement('dialog');detailWindow.className='purDetailWindow';detailWindow.setAttribute('aria-labelledby','pageHeading');stage.before(detailWindow);detailWindow.append(stage);
-    detailWindow.addEventListener('cancel',ev=>{ev.preventDefault();if(confirmAttachmentDiscard())run(()=>listCases());});
+    detailWindow.addEventListener('cancel',ev=>{ev.preventDefault();if(contractTemplatePending())return warn('Nejdříve uložte změny smluvního textu.');if(confirmAttachmentDiscard())run(()=>listCases());});
     detailWindow.showModal();
   }
   function closeDetailWindow(){
@@ -516,9 +516,7 @@
       '<button class="offerFacts" data-act="ux-info-' + id + '" type="button" aria-label="Detail nabídky ' + e(r.offer) + ' · ' + e(revisionLabel(record)) + ' · ' + e(r.customer) + '">' +
       offerFactsHtml({ customer: r.customer, number: r.offer, place: r.place, amount: offerAmount(record), insulation: insul(record),
         total: r.total, date: r.issued, badge: '<span class="revisionTag">' + e(revisionLabel(record)) + '</span>', note }) + '</button>' +
-      '<div class="offerTools">' + offerAction('ux-saved-pdf-' + id, 'PDF', 'secondary small', 'file', 'Stáhnout PDF nabídky ' + (r.offer || '') + ' · ' + (r.customer || '')) +
-      (linked ? offerAction('offer-job-' + e(linked.id), 'Zakázka', 'secondary small', 'next', 'Otevřít zakázku ' + (linked.reference || '') + ' · ' + (r.customer || ''))
-        : offerAction('quote-accept-' + id, 'Smlouva', 'forest small', 'document', 'Vytvořit smlouvu z nabídky ' + (r.offer || '') + ' · ' + (r.customer || ''))) + '</div></div>';
+      '<div class="offerTools">'+icon('next',16)+'</div></div>';
   }
   function draftRow(draft) {
     const { job, rates } = draft.state;
@@ -538,24 +536,35 @@
     if (!item) throw Error('Tato nabídka už v seznamu není.');
     return item;
   }
-  function offerDetails(id) {
+  async function offerDetails(id) {
     const item = selectedVersion(id), { job } = item.state, linked = linkedOfferJob(item);
     const revisions = savedOffers.filter(record => seriesOf(record) === seriesOf(item))
       .sort((a, b) => (b.revision || 1) - (a.revision || 1) || String(b.savedAt).localeCompare(String(a.savedAt)));
     const history = '<details class="offerRevisionHistory"><summary>Historie verzí (' + revisions.length + ')</summary><div class="revisionList">' +
       revisions.map(record => '<div class="revisionEntry' + (record.id === item.id ? ' current' : '') + '"><div><strong>' + e(revisionLabel(record)) + '</strong> · ' + e(day(record.state.job.date)) + '<small>' + e(cash(record.quote.total)) + ' včetně DPH' + (record.revisionConflict ? ' · souběžná verze' : '') + '</small></div><div class="orderActions">' +
         btn('ux-info-' + e(record.id), record.id === item.id ? 'Otevřená verze' : 'Zobrazit', 'link small') + btn('ux-saved-pdf-' + e(record.id), 'PDF', 'secondary small', 'file') + '</div></div>').join('') + '</div></details>';
-    dialog('Nabídka ' + e(job.number || 'bez čísla') + ' · ' + e(revisionLabel(item)), '<article class="card"><div class="pad"><h2>' + e(job.customer || 'Zákazník neuveden') + '</h2>' +
-      row('Místo realizace', job.address || '—') + row('Datum nabídky', day(job.date)) + row('Dodavatel', item.quote.supplier) +
-      row('Izolace', insul(item)) + row('Rozsah', offerAmount(item)) + row('Cena bez DPH', cash(item.quote.price)) +
-      row('Cena včetně DPH', cash(item.quote.total)) + '</div></article>' +
+    dialog('Nabídka ' + e(job.number || 'bez čísla') + ' · ' + e(revisionLabel(item)), '' +
       (item.revisionConflict ? '<p class="failure">Souběžné verze mají stejné pořadí. Tato verze má identifikátor ' + e(item.id) + '. Pro novou verzi použijte vybraný podklad.</p>' : '') +
       (linked && linked.archiveId !== item.id ? '<p class="sub">Smlouva zakázky ' + e(linked.reference) + ' vychází z přijaté nabídky ' + e(offerReference(linked, true)) + '. Zobrazená verze její přijaté údaje nemění.</p>' : '') +
       '<div class="offerDetailTools">' + btn('quote-revise-' + e(id), 'Vytvořit novou verzi', 'forest', 'edit') +
-      btn('quote-duplicate-' + e(id), 'Duplikovat pro nového zákazníka', 'secondary') + btn('ux-saved-pdf-' + e(id), 'Stáhnout PDF', 'secondary', 'file') +
+      btn('ux-saved-pdf-' + e(id), 'Stáhnout PDF', 'secondary', 'file') +
       (linked ? linkedJobButton(item, 'secondary') : btn('quote-accept-' + e(id), 'Vytvořit smlouvu', 'secondary', 'document')) + '</div>' +
-      '<p class="sub">Nová verze zachová zákazníka, číslo a ceny z tohoto podkladu. Duplikace založí samostatnou nabídku. Vydané verze a jejich PDF se nepřepisují.</p>' + (document.getElementById('purMailNav')?'<p><a class="button secondary" href="/mail-offers?quoteId='+encodeURIComponent(item.id)+'">Odeslat e-mailem</a></p>':'') + history +
-      (!linked ? '<div class="offerDanger">' + btn('ux-remove-' + e(id), 'Odstranit tuto verzi z evidence', 'link small danger') + '</div>' : ''));
+      (document.getElementById('purMailNav')?'<p><a class="button secondary" href="/mail-offers?quoteId='+encodeURIComponent(item.id)+'">Odeslat e-mailem</a></p>':'') +
+      '<div id="issuedOfferPreview" class="purIssuedOfferPreview" role="status">Načítám dokument…</div>' +
+      '<details><summary>Další možnosti</summary>'+btn('quote-duplicate-' + e(id), 'Duplikovat pro nového zákazníka', 'secondary')+history+
+      (!linked ? '<div class="offerDanger">' + btn('ux-remove-' + e(id), 'Odstranit tuto verzi z evidence', 'link small danger') + '</div>' : '')+'</details>');
+    const target=by('issuedOfferPreview');
+    try {
+      const file=await issuedOfferFile(item);
+      if(!target?.isConnected||!sheet.open)return;
+      if(casePreviewUrl)URL.revokeObjectURL(casePreviewUrl);
+      casePreviewUrl=URL.createObjectURL(file);
+      target.textContent='';
+      const frame=document.createElement('iframe');frame.title='Nabídka PDF';frame.src=casePreviewUrl;target.append(frame);
+      const link=document.createElement('a');link.href=casePreviewUrl;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Otevřít PDF v samostatném okně';target.append(link);
+      if(!item.pdf)target.insertAdjacentHTML('afterbegin','<p class="sub">Náhled z uložené kalkulace; původní PDF nebylo archivováno.</p>');
+    }catch(err){if(target?.isConnected)target.textContent=err.message;}
+
   }
   function offerRegisterRows(words) {
     const filter = by('offerFilter')?.value || offerFilter;
@@ -581,17 +590,17 @@
     by('entryCount').textContent = count + (count === 1 ? ' záznam' : count >= 2 && count <= 4 ? ' záznamy' : ' záznamů');
     if (by('offerExport')) by('offerExport').hidden = !allRecords.length;
   }
-  async function offerDownload(id) {
-    const item=selectedVersion(id);
-    if (item.pdf) return downloadOfferPdf(await PURWorkspaceSync.getQuotePdf(item));
+  async function issuedOfferFile(item) {
+    if (item.pdf) return PURWorkspaceSync.getQuotePdf(item);
     const snapshot=PURStorage.normalize(item.state,DEFAULT,{snapshot:true});
     const calc=PURCalculator.calculate(snapshot.job,snapshot.rates);
     const model=PUROffers.createOffer(snapshot.job,snapshot.rates,calc,PURCalculator.compareVariants(snapshot.job,snapshot.rates));
     if(calc.errors.length || model.totals.total!==item.quote.total || model.totals.price!==item.quote.price) throw Error('Cena při přepočtu nesouhlasí s uloženou nabídkou.');
     const pdf={model,number:model.number};
     await buildPdfFile(pdf,()=>true);
-    downloadOfferPdf(pdf.file);
+    return pdf.file;
   }
+  async function offerDownload(id) { downloadOfferPdf(await issuedOfferFile(selectedVersion(id))); }
   function jobRows() {
     if (!by('entries')) return;
     filters = { query: by('find').value, phase: by('filterPhase')?.value || '' };
@@ -621,7 +630,7 @@
           <span><b>${e(r.reference)}</b><small>${e(r.contract)}</small></span>
           <span class="casePrice">${e(cash(r.total))}<small>včetně DPH</small>${r.balance!=null?'<small>Zbývá: '+e(cash(r.balance/100))+'</small>':''}</span>
           <span class="caseState"><span class="state ${PUROrders.stateStyle(r)}">${e(name)}</span>${r.commercial?'<small class="commercialBadge '+r.commercial.style+'">'+e(r.commercial.text)+'</small>':''}${when?'<small>'+e(when)+'</small>':''}
-          ${evidenceEnabled?'<small class="'+(sync.pending?'notSent':'')+'">'+e(sync.text)+'</small>':''}</span>
+          ${evidenceEnabled&&sync.text!=='Ve firemní evidenci'?'<small class="'+(sync.pending?'notSent':'')+'">'+e(sync.text)+'</small>':''}</span>
           ${icon('next',16)}
         </button>${secondary}</div>`;
     }).join('') || '<p class="empty">' + (rows.length ? 'Zadanému hledání nic neodpovídá.' :
@@ -807,6 +816,8 @@
     remember();
     setNavigation();
     const unscheduled = data.cases.filter((c) => !c.cancelled && c.phase < 4 && !isScheduled(c));
+    delete by('stage').dataset.jobRecord;
+    delete by('stage').dataset.jobPhase;
     by('stage').toggleAttribute('data-offers',offerView);
     by('stage').innerHTML =
       `<div class="titlebar orderHeading"><h1 id="pageHeading" tabindex="-1">${workerCalendar?'Kalendář realizací':offerView?'Nabídky':'Zakázky'}</h1>
@@ -1416,7 +1427,7 @@
   function settlementView(){
     const s=PUROrders.settlement(rec), p=PUROrders.paymentSummary(rec), fmt=v=>v===null?'Nezadáno':cash(v/100);
     const rows=(rec.extras||[]).map(x=>'<tr><td>'+e(x.description)+'</td><td>'+e(fmt(x.net))+'</td><td>'+e(x.vat)+' %</td><td>'+e(fmt(x.gross))+'</td><td>'+(x.voided?'Stornováno':x.approved?'Schváleno '+e(x.approvedAt?.slice(0,10)||''):btn('extra-approve-'+e(x.id),'Potvrdit schválení','secondary small'))+(!x.voided?btn('extra-void-'+e(x.id),'Stornovat','secondary small'):'')+'</td></tr>').join('');
-    return card('Vícepráce a vyúčtování','money','<div class="purFinanceRows">'+row('Původní cena bez DPH',fmt(s.baseNet))+row('Schválené vícepráce bez DPH',fmt(s.extrasNet))+row('Konečná cena bez DPH',fmt(s.net))+row('Skutečné náklady bez DPH',fmt(s.cost))+row('Marže',s.margin===null?'Nezadáno':n(s.margin*100,1)+' %')+row('Plocha / množství plán a skutečnost',qty(rec.s)+' / '+qty(rec.s,rec.form.done))+row('Tloušťka plán / skutečnost',e(String(rec.s.depth||'—'))+' / '+e(String(rec.form.depth||'—'))+' mm')+row('Hodiny plán / skutečnost',n(rec.s.plan.hours)+' / '+(rec.form.hours?n(rec.form.hours):'—'))+row('Materiál skutečnost',rec.s.type==='URSA'?(rec.form.packs||'—')+' balení, zbytek '+(rec.form.rest||'—')+' kg':(rec.form.cycles||'—')+' cyklů, ISO '+(rec.form.iso||'—')+', POLY '+(rec.form.poly||'—'))+'</div><h3>Vícepráce</h3><div class="paymentTable"><table><thead><tr><th>Popis</th><th>Bez DPH</th><th>DPH</th><th>Celkem</th><th>Stav</th></tr></thead><tbody>'+rows+'</tbody></table></div><details class="purEdit" id="extraEdit"><summary>+ Přidat vícepráci</summary><div class="commercialInputs"><label>Popis vícepráce<input id="extraDescription" maxlength="500"></label><label>Cena bez DPH<input id="extraNet" type="number" min="0.01" step="0.01"></label><label>DPH<select id="extraVat"><option value="21">21 %</option><option value="12">12 %</option><option value="0">0 %</option></select></label></div>'+btn('extra-add','Přidat vícepráci','secondary')+'</details><details class="purEdit" id="costEdit"><summary>Upravit skutečné náklady</summary><div class="commercialInputs"><label>Celkové skutečné náklady bez DPH<input id="settlementCost" type="number" min="0" step="0.01" value="'+e(rec.form.actualCost||'')+'"></label></div>'+btn('settlement-cost','Uložit skutečné náklady','secondary')+'</details><p class="sub">Pouze potvrzené vícepráce mění vyúčtování. Původní vydaná nabídka a smlouva zůstávají beze změny. Nejde o daňový doklad.</p>');
+    return card('Vícepráce a vyúčtování','money','<div class="purFinanceRows">'+row('Původní cena bez DPH',fmt(s.baseNet))+row('Schválené vícepráce bez DPH',fmt(s.extrasNet))+row('Konečná cena bez DPH',fmt(s.net))+row('Skutečné náklady bez DPH',fmt(s.cost))+row('Marže',s.margin===null?'Nezadáno':n(s.margin*100,1)+' %')+'</div><h3>Vícepráce</h3><div class="paymentTable"><table><thead><tr><th>Popis</th><th>Bez DPH</th><th>DPH</th><th>Celkem</th><th>Stav</th></tr></thead><tbody>'+rows+'</tbody></table></div><details class="purEdit" id="extraEdit"><summary>+ Přidat vícepráci</summary><div class="commercialInputs"><label>Popis vícepráce<input id="extraDescription" maxlength="500"></label><label>Cena bez DPH<input id="extraNet" type="number" min="0.01" step="0.01"></label><label>DPH<select id="extraVat"><option value="21">21 %</option><option value="12">12 %</option><option value="0">0 %</option></select></label></div>'+btn('extra-add','Přidat vícepráci','secondary')+'</details><details class="purEdit" id="costEdit"><summary>Upravit skutečné náklady</summary><div class="commercialInputs"><label>Celkové skutečné náklady bez DPH<input id="settlementCost" type="number" min="0" step="0.01" value="'+e(rec.form.actualCost||'')+'"></label></div>'+btn('settlement-cost','Uložit skutečné náklady','secondary')+'</details><p class="sub">Pouze potvrzené vícepráce mění vyúčtování. Původní vydaná nabídka a smlouva zůstávají beze změny. Nejde o daňový doklad.</p>');
   }
   function managementView(){
     let offers=[];try{offers=PURStorage.readArchive(storage);}catch{}
@@ -1431,7 +1442,7 @@
     const checks=Object.entries(PUROrders.readinessKeys).map(([k,label])=>'<label class="readinessCheck"><input type="checkbox" id="ready-'+k+'" '+(rec.readiness?.checks?.[k]?'checked':'')+'> '+e(label)+'</label>').join('');
     if(readinessOnly)return '<section class="card"><div class="pad">'+'<h3>Kontrola připravenosti</h3><p>Splněno '+(Object.keys(PUROrders.readinessKeys).length-r.missing.length)+' z '+Object.keys(PUROrders.readinessKeys).length+'</p><div class="readinessGrid">'+checks+'</div><label>Poznámka ke kontrole<textarea id="readinessNote" maxlength="2000">'+e(r.note)+'</textarea></label><p>Poslední potvrzení: '+e(r.checkedAt?new Date(r.checkedAt).toLocaleString('cs-CZ'):'Dosud nepotvrzeno')+'</p><p>Fotografie jsou v sekci dokumentů zakázky.</p>'+btn('readiness-save','Uložit kontrolu připravenosti','secondary')+'<p class="sub">Evidence je ruční; stav nezakládá bankovní potvrzení ani automaticky neposouvá fázi zakázky.</p></div></section>';
 
-    return '<section id="commercialPanel" class="card"><div class="pad"><h2>Evidence plateb</h2><p class="commercialBadge '+state.style+'">'+e(state.text)+'</p><h3>Platby včetně DPH</h3><div class="commercialTotals">'+row('Požadovaná záloha',moneyC(p.advance))+row('Zbývá ze zálohy',moneyC(p.advanceDue))+(p.overpaid?row('Přeplatek',moneyC(p.overpaid)):'')+'</div><div class="paymentTable"><table><thead><tr><th>Datum</th><th>Částka</th><th>Způsob</th><th>Poznámka</th><th>Stav</th></tr></thead><tbody>'+rows+'</tbody></table></div><details class="purEdit" id="paymentEdit"><summary>+ Přidat platbu</summary><div class="commercialInputs"><label>Částka Kč<input id="paymentAmount" type="number" min="0.01" step="0.01"></label><label>Datum<input id="paymentDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></label><label>Způsob<select id="paymentMethod"><option value="bank">Převod</option><option value="cash">Hotovost</option><option value="other">Jiný způsob</option></select></label><label>Poznámka<input id="paymentNote" maxlength="500"></label></div>'+btn('payment-add','Zapsat přijatou platbu','secondary')+'</details></div></section>';
+    return '<section id="commercialPanel" class="card"><div class="pad"><h2>Evidence plateb</h2><p class="commercialBadge '+state.style+'">'+e(state.text)+'</p><h3>Platby včetně DPH</h3><div class="commercialTotals">'+row('Požadovaná záloha',moneyC(p.advance))+row('Přijato celkem',moneyC(p.paid))+row('Zbývá ze zálohy',moneyC(p.advanceDue))+(p.overpaid?row('Přeplatek',moneyC(p.overpaid)):'')+'</div><div class="paymentTable"><table><thead><tr><th>Datum</th><th>Částka</th><th>Způsob</th><th>Poznámka</th><th>Stav</th></tr></thead><tbody>'+rows+'</tbody></table></div><details class="purEdit" id="paymentEdit"><summary>+ Přidat platbu</summary><div class="commercialInputs"><label>Částka Kč<input id="paymentAmount" type="number" min="0.01" step="0.01"></label><label>Datum<input id="paymentDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></label><label>Způsob<select id="paymentMethod"><option value="bank">Převod</option><option value="cash">Hotovost</option><option value="other">Jiný způsob</option></select></label><label>Poznámka<input id="paymentNote" maxlength="500"></label></div>'+btn('payment-add','Zapsat přijatou platbu','secondary')+'</details></div></section>';
   }
 
   let caseMailRows=[], caseMailSource='', caseMailFile=null, casePreviewUrl='';
@@ -1467,7 +1478,7 @@ function purLifecycle(record, payment, readiness, flags={}) {
  ['Smlouva','Smlouva',phase>=2?'done':phase===1?'active':'future'],
  ['Záloha','Záloha',deposit],
  ['Příprava','Příprava',flags.scheduled&&readiness.ready?'done':phase>=2?'active':'future'],
- ['Realizace','Realizace',phase>=3?'done':phase===2?'active':'future'],
+ ['Realizace','Realizace',phase>=3?'done':phase===2&&flags.scheduled&&readiness.ready?'active':'future'],
  ['Předání','Předání',flags.handed?'done':phase>=3?'active':'future'],
  ['Vyúčtování','Vyúčtování',flags.handed&&known(payment.balance)&&payment.balance===0&&(!known(payment.overpaid)||payment.overpaid===0)?'done':flags.handed?'active':'future']];
  return items.map(([label,tab,status])=>({label,tab,status:cancelled&&status==='active'?'blocked':status}));
@@ -1476,13 +1487,13 @@ function purLifecycle(record, payment, readiness, flags={}) {
   function workflowNav(){
     const p=PUROrders.paymentSummary(rec),r=PUROrders.readinessStatus(rec);
     const items=purLifecycle(rec,p,r,{accepted:!!(rec.archiveId||rec.s?.offerVersion?.archiveId),scheduled:isScheduled(rec),handed:signedOff()});
-    const labels={done:'Hotovo',active:'Čeká / probíhá',future:'Čeká na předchozí kroky',skip:'Nevyžadována',unknown:'Neověřeno',blocked:'Zrušeno'};
+    const labels={done:'Hotovo',active:'Probíhá',future:'Čeká',skip:'Nevyžadována',unknown:'Bez ověření',blocked:'Zrušeno'};
     const steps=items.map((x,i)=>'<button type="button" class="purMilestone '+x.status+'" data-pur-tab="'+e(x.tab)+'"><span class="purMilestoneDot">'+(x.status==='done'?'✓':i+1)+'</span><strong>'+e(x.label)+'</strong><small>'+e(labels[x.status])+'</small></button>').join('');
     return '<div class="purLifecycle"><h2>Průběh zakázky</h2><div class="purMilestones">'+steps+'</div></div>';
   }
   function overview22(){
     const offer=rec.documents.find(f=>f.kind==='offer');
-    return card('Přijatá nabídka','document',row('Číslo',offerReference())+row('Sjednaný rozsah',qty(rec.s))+row('Materiál',rec.s.material||rec.s.type)+row('Cena dle nabídky vč. DPH',Number.isFinite(rec.s.totals?.total)?cash(rec.s.totals.total):'Viz přijatá nabídka')+(offer?btn('doc-'+offer.id,'Stáhnout nabídku (PDF)','secondary','file'):'')+row('Datum přijetí',rec.accepted||'Neuvedeno')+(offer?btn('email-offer','Připravit e-mail s nabídkou','secondary'):'') ) ;
+    return card('Přijatá nabídka','document',row('Číslo',offerReference())+row('Sjednaný rozsah',qty(rec.s))+row('Materiál',rec.s.material||rec.s.type)+row('Cena dle nabídky vč. DPH',Number.isFinite(rec.s.totals?.total)?cash(rec.s.totals.total):'Viz přijatá nabídka')+(offer?btn('doc-preview-'+offer.id,'Zobrazit nabídku','forest','document')+btn('doc-'+offer.id,'Stáhnout PDF','secondary','file'):'')+row('Datum přijetí',rec.accepted||'Neuvedeno')+(offer?btn('email-offer','Připravit e-mail s nabídkou','secondary'):'') ) ;
   }
   function render(reset = true) {
     releasePhotoUrls();
@@ -1490,14 +1501,14 @@ function purLifecycle(record, payment, readiness, flags={}) {
     const { s } = rec;
     const expanded = reset ? [] : [...by('stage').querySelectorAll('details[id][open]')].map((el) => el.id);
     remember(rec.id);
-    const scope = `<div class="jobScope">${agreedScope()}</div>`;
-    const realization = showRealization()
+    const scope = office?'':`<div class="jobScope">${agreedScope()}</div>`;
+    const realization = !office && showRealization()
       ? `<div id="work">${workView()}</div>${signedOff() ? '' : '<div id="handover">' + deliveryView() + '</div>'}`
       : '';
     const tabPanel=(name,content)=>content?`<section class="purJobPanel" data-job-panel="${name}">${content}</section>`:``;
     const wait='<p class="card pad">Čeká na předchozí kroky zakázky.</p>';
     let layout = office
-      ? tabPanel('Poptávka',card('Kontaktní údaje','document',row('Zákazník',s.client.name)+row('Kontakt',s.client.contact)+row('Místo realizace',s.client.worksite))+(document.getElementById('purMailNav')?communication23():''))
+      ? tabPanel('Poptávka',card('Kontaktní údaje','document',row('Kontakt',s.client.contact)+row('Fakturační adresa',rec.form.billing||'Neuvedena')+row('Místo realizace',s.client.worksite))+(document.getElementById('purMailNav')?communication23():''))
       + tabPanel('Nabídka',overview22())
       + tabPanel('Smlouva',contractView())
       + tabPanel('Záloha','<div id="depositLedger">'+paymentReadinessView()+'</div>')
@@ -1524,12 +1535,12 @@ function purLifecycle(record, payment, readiness, flags={}) {
       stage.querySelector('#problem').insertAdjacentHTML('afterend',workflowNav());
       const nav=stage.querySelector('.purLifecycle');nav.classList.add('purJobJump');nav.setAttribute('role','navigation');nav.setAttribute('aria-label','Průběh zakázky');
       const controls=[...stage.querySelectorAll('[data-pur-tab]')];
-      const select=name=>{stage.dataset.jobTab=name;stage.dataset.jobRecord=rec.id;for(const p of panels)p.hidden=p.dataset.jobPanel!==name;for(const b of controls)b.setAttribute('aria-current',String(b.dataset.purTab===name));const ledger=by('commercialPanel'),slot=by(name==='Vyúčtování'?'finalLedger':'depositLedger');if(ledger&&slot)slot.append(ledger);};
+      const select=name=>{stage.dataset.jobTab=name;stage.dataset.jobRecord=rec.id;for(const p of panels)p.hidden=p.dataset.jobPanel!==name;for(const b of controls)b.setAttribute('aria-current',String(b.dataset.purTab===name));const ledger=by('commercialPanel'),slot=by(name==='Vyúčtování'?'finalLedger':'depositLedger');if(ledger&&slot){slot.append(ledger);const totals=ledger.querySelector('.commercialTotals');if(totals)totals.hidden=name==='Vyúčtování';}};
       for(const step of controls){step.dataset.tab=step.dataset.purTab;step.addEventListener('click',()=>{if(stage.dataset.jobTab!==step.dataset.tab&&contractTemplatePending())return warn('Nejdříve uložte změny smluvního textu.');select(step.dataset.tab);if(detailWindow)detailWindow.scrollTop=0;});}
       if(detailWindow){const head=document.createElement('div');head.className='purWorkspaceHead';stage.prepend(head);for(const node of [...stage.children]){if(node===head)continue;if(node.classList.contains('purJobPanel'))break;head.append(node);}}
       const p=PUROrders.paymentSummary(rec),r=PUROrders.readinessStatus(rec);
-      const current=rec.phase<1?'Nabídka':rec.phase===1?'Smlouva':signedOff()?'Vyúčtování':rec.phase>=3?'Předání':p.advanceDue>0?'Záloha':!isScheduled(rec)||!r.ready?'Příprava':'Realizace';
-      select(stage.dataset.jobRecord===rec.id&&panels.some(p=>p.dataset.jobPanel===stage.dataset.jobTab)?stage.dataset.jobTab:current);
+      const current=rec.cancelled?'Dokumenty':rec.phase<1?'Nabídka':rec.phase===1 && !rec.cancelled ? 'Smlouva':signedOff()?'Vyúčtování':rec.phase>=3?'Předání':p.advanceDue>0?'Záloha':!isScheduled(rec)||!r.ready?'Příprava':'Realizace';
+      select(stage.dataset.jobRecord===rec.id&&stage.dataset.jobPhase===String(rec.phase)&&panels.some(p=>p.dataset.jobPanel===stage.dataset.jobTab)?stage.dataset.jobTab:current);stage.dataset.jobPhase=String(rec.phase);
 
     }
     for (const id of expanded) {

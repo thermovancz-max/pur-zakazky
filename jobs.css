@@ -1858,3 +1858,11 @@ button.offerFacts{cursor:pointer}
 
 /* JOB WORKFLOW PRO */
 .purWorkspaceHead .purLifecycle{margin:0 0 8px;padding:6px;background:#f4f7f1}.purWorkspaceHead .purMilestones{display:grid;grid-template-columns:repeat(8,minmax(105px,1fr));overflow-x:auto;gap:5px}.purMilestone[aria-current="true"]{background:#174936;color:white;border-color:#174936}.purMilestone[aria-current="true"] small{color:white}.purJobPanel[hidden]{display:none!important}.purWorkspaceHead .purJobJump{display:block}.purWorkspaceHead .purMilestone{min-height:65px}.purWorkspaceHead .purMilestone strong{white-space:normal}
+
+/* Stabilizace: klidnejsi registr a nezamenitelny vyber etapy. */
+.offerRow .offerTools{justify-content:flex-end;min-width:0}.purMilestone[aria-current="true"]{outline:2px solid #174936;outline-offset:1px}.purMilestone small{line-height:1.2}.purMilestone[aria-current="true"] .purMilestoneDot{background:white;color:#174936}
+
+.purIssuedOfferPreview{background:#e9eee7;padding:8px;margin:12px 0;border-radius:6px}.purIssuedOfferPreview iframe{display:block;width:100%;height:65vh;border:0;background:white}.purIssuedOfferPreview a{display:inline-block;margin-top:8px}
+
+/* Compact offer rows: reserve only an arrow for issued records. */
+#stage[data-offers] .offerRow{grid-template-columns:minmax(0,1fr) 24px}.offerRow .offerTools{padding:0 6px}.offerRow .offerTools svg{width:16px;height:16px}.purJobPanel [hidden]{display:none!important}

@@ -1,0 +1,6 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const source=fs.readFileSync(require.resolve('../js/orders.js'),'utf8');
+const code=source.slice(source.indexOf('async function issuedOfferFile('),source.indexOf('  function jobRows()'));
+test('archived PDF is returned without recalculation',async()=>{const item={pdf:{id:'original'}};const file={name:'original.pdf'};const ctx=vm.createContext({PURWorkspaceSync:{getQuotePdf:x=>{assert.equal(x,item);return file;}}});vm.runInContext(code,ctx);assert.equal(await ctx.issuedOfferFile(item),file);});
+test('legacy PDF refuses price drift',async()=>{const ctx=vm.createContext({DEFAULT:{},PURStorage:{normalize:()=>({job:{},rates:{}})},PURCalculator:{calculate:()=>({errors:[]}),compareVariants:()=>[]},PUROffers:{createOffer:()=>({totals:{total:20,price:10}})}});vm.runInContext(code,ctx);await assert.rejects(ctx.issuedOfferFile({quote:{total:21,price:10}}),/Cena při přepočtu/);});
+test('realization completed before handover',()=>{const f=vm.runInNewContext('('+source.slice(source.indexOf('function purLifecycle('),source.indexOf('  function workflowNav(')).trim()+')');const steps=f({phase:3},{advance:0},{ready:true},{scheduled:true});assert.equal(steps[5].status,'done');assert.equal(steps[6].status,'active');});

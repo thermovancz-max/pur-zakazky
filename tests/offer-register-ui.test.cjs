@@ -46,11 +46,13 @@ test('drafts and issued offers share compact records without group headings and 
   assert.match(quote.querySelector('.amount').textContent, /35 m²/);
   assert.equal(quote.querySelector('.offerPlace').textContent, 'Krnov');
   assert.equal(quote.querySelector('.offerDate').getAttribute('datetime'), issued.state.job.date);
-  for (const action of ['draft-open-' + draftId, 'ux-saved-pdf-' + issued.id, 'quote-accept-' + issued.id]) {
-    const buttons = entries.querySelectorAll('[data-act="' + action + '"]');
-    assert.equal(buttons.length, 1, action);
-    assert(buttons[0].getAttribute('aria-label'));
-  }
+  const draftAction=entries.querySelector('[data-act="draft-open-'+draftId+'"]');
+  assert(draftAction?.getAttribute('aria-label'));
+  assert.equal(quote.querySelectorAll('[data-act^="ux-saved-pdf-"],[data-act^="quote-accept-"]').length,0);
+  await h.act('ux-info-'+issued.id);
+  assert(h.by('modal').querySelector('[data-act="ux-saved-pdf-'+issued.id+'"]'));
+  assert(h.by('modal').querySelector('[data-act="quote-accept-'+issued.id+'"]'));
+  await h.act('close');
   const toolbar = h.by('find').parentElement;
   assert.equal(h.by('offerFilter').parentElement, toolbar);
   assert.equal(h.by('entryCount').parentElement, toolbar);
